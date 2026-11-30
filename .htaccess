@@ -1,5 +1,5 @@
 Options -Indexes
-DirectoryIndex index.html
+DirectoryIndex index.html index.php
 
 <IfModule mod_headers.c>
     Header set X-Content-Type-Options "nosniff"
