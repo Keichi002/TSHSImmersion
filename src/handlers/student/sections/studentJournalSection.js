@@ -1,0 +1,393 @@
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261112_v1';
+import {
+  STUDENT_DOCUMENTS,
+  getDownloadUrl,
+  getDocumentSummary,
+  round,
+  slugify,
+  renderStudentLoadingState,
+  formatDate,
+  formatTime,
+  getHoursFromRecord,
+  getStudentProgressMetrics,
+  getStudentKpis,
+  renderProgressBar,
+  getJournalStatusBadge,
+  getJournalStatusLabel,
+  getJournalStats,
+  getHoursFromRange,
+  getLocalDateYYYYMMDD,
+  normalizeTimeToHHMM,
+  resolveAttendanceShiftInfo
+} from '../studentHelpers.js?v=20261127_v6';
+import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20260922_v1';
+import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
+import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
+import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
+import { getAnnouncementsForRole, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20260922_v1';
+import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAttendanceStorage.js?v=20260922_v1';
+import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
+import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js';
+import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20260922_v1';
+import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20260922_v1';
+
+export function renderStudentReports(ctx = {}) {
+  const currentUser = ctx.currentUser || window.currentUser || {};
+  const currentSection = ctx.currentSection || window.currentSection || 'Dashboard';
+  const section = currentSection;
+  const sectionInfo = ctx.sectionInfo || currentUser?.config?.sections?.[section] || {};
+  const studentAttendanceRecords = ctx.studentAttendanceRecords || studentState.attendanceRecords || [];
+  const studentReports = ctx.studentReports || studentState.reports || [];
+  const studentOpenAttendance = ctx.studentOpenAttendance !== undefined ? ctx.studentOpenAttendance : studentState.openAttendance;
+  const studentModuleViews = ctx.studentModuleViews || studentState.moduleViews || {};
+  const studentJournalView = ctx.studentJournalView || studentState.journalView || 'management';
+  const studentJournalDraft = ctx.studentJournalDraft || studentState.journalDraft || null;
+  const studentJournalEditId = ctx.studentJournalEditId || studentState.journalEditId || null;
+  const studentJournalSearch = ctx.studentJournalSearch || studentState.journalSearch || '';
+  const studentJournalStatusFilter = ctx.studentJournalStatusFilter || studentState.journalStatusFilter || 'all';
+  const studentJournalDateFilter = ctx.studentJournalDateFilter || studentState.journalDateFilter || '';
+  const studentJournalSort = ctx.studentJournalSort || studentState.journalSort || 'newest';
+  const studentJournalPage = ctx.studentJournalPage || studentState.journalPage || 1;
+  const studentDocumentQuery = ctx.studentDocumentQuery || studentState.documentQuery || '';
+  const studentDocumentStatusFilter = ctx.studentDocumentStatusFilter || studentState.documentStatusFilter || 'all';
+  const studentDocumentSort = ctx.studentDocumentSort || studentState.documentSort || 'name';
+  const studentDocumentPage = ctx.studentDocumentPage || studentState.documentPage || 1;
+  const studentAttendanceQuery = ctx.studentAttendanceQuery || studentState.attendanceQuery || '';
+  const studentAttendanceStatusFilter = ctx.studentAttendanceStatusFilter || studentState.attendanceStatusFilter || 'all';
+  const studentAttendanceSort = ctx.studentAttendanceSort || studentState.attendanceSort || 'newest';
+  const studentAttendancePage = ctx.studentAttendancePage || studentState.attendancePage || 1;
+  const moduleSubnav = ctx.moduleSubnav || '';
+  let html = '';
+      const journalEntries = Array.isArray(studentReports)
+        ? studentReports.filter((entry) => entry && (entry.activitySummary || entry.dailyActivity || entry.summary || entry.hoursRendered !== undefined || entry.type === 'journal'))
+        : [];
+      const filteredEntries = journalEntries.filter((entry) => {
+        const query = studentJournalSearch.trim().toLowerCase();
+        const matchesQuery = !query || String(entry.activitySummary || entry.dailyActivity || entry.summary || '').toLowerCase().includes(query) || String(entry.date || '').includes(query);
+        const matchesStatus = studentJournalStatusFilter === 'all' || String(entry.status || 'pending').toLowerCase() === studentJournalStatusFilter;
+        const matchesDate = !studentJournalDateFilter || String(entry.date || '') === studentJournalDateFilter;
+        return matchesQuery && matchesStatus && matchesDate;
+      }).sort((a, b) => {
+        if (studentJournalSort === 'oldest') return new Date(a.date || 0) - new Date(b.date || 0);
+        if (studentJournalSort === 'hours') return (Number(b.hoursRendered) || 0) - (Number(a.hoursRendered) || 0);
+        return new Date(b.date || 0) - new Date(a.date || 0);
+      });
+      const pageSize = 6;
+      const totalPages = Math.max(1, Math.ceil(filteredEntries.length / pageSize));
+      if (studentJournalPage > totalPages) studentJournalPage = totalPages;
+      const startIndex = (studentJournalPage - 1) * pageSize;
+      const pageEntries = filteredEntries.slice(startIndex, startIndex + pageSize);
+      const stats = getJournalStats(journalEntries);
+
+      if (studentJournalView === 'add') {
+        const entry = studentJournalEditId ? journalEntries.find((item) => item.id === studentJournalEditId) : null;
+        const draft = studentJournalDraft || entry || {};
+        const company = currentUser.config?.sections?.Profile?.company || currentUser.config?.sections?.Dashboard?.assignedIndustry || 'Not assigned';
+        const defaultDate = draft.date || getLocalDateYYYYMMDD();
+        const shiftInfo = resolveAttendanceShiftInfo(studentAttendanceRecords, studentOpenAttendance, defaultDate);
+        const isShiftFinished = shiftInfo.isShiftFinished;
+        const isClockedInOnly = shiftInfo.isClockedIn && !shiftInfo.isShiftFinished;
+
+        const timeIn = draft.timeIn ? normalizeTimeToHHMM(draft.timeIn) : (shiftInfo.timeIn || '');
+        const timeOut = draft.timeOut ? normalizeTimeToHHMM(draft.timeOut) : (shiftInfo.isShiftFinished ? shiftInfo.timeOut : '');
+        const computedHours = (draft.hoursRendered !== undefined && Number(draft.hoursRendered) > 0)
+          ? Number(draft.hoursRendered)
+          : (timeIn && timeOut
+              ? (shiftInfo.isShiftFinished && !draft.timeIn && !draft.timeOut ? shiftInfo.hoursRendered : getHoursFromRange(timeIn, timeOut))
+              : 0);
+
+        const helperBg = isShiftFinished ? '#f0fdf4' : (isClockedInOnly ? '#eff6ff' : '#f8fafc');
+        const helperBorder = isShiftFinished ? '#bbf7d0' : (isClockedInOnly ? '#bfdbfe' : '#e2e8f0');
+        const helperColor = isShiftFinished ? '#16a34a' : (isClockedInOnly ? '#1d4ed8' : '#64748b');
+        const helperIcon = isShiftFinished ? 'fa-circle-check' : 'fa-clock';
+        const helperMsg = isShiftFinished
+          ? 'Shift completed for this date: Time In, Time Out, and Hours Rendered have been auto-populated from your attendance record.'
+          : (isClockedInOnly
+              ? `Timed in at ${formatTime(timeIn)} for this date. Time Out and Hours Rendered will auto-populate once you Time Out.`
+              : 'Time In, Time Out, and Hours Rendered will automatically populate from your attendance record.');
+        html += `
+          <div class="journal-shell">
+            <div class="journal-page-header">
+              <div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <p class="eyebrow" style="margin:0;">Immersion Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1}</p>
+                  <span class="student-badge student-badge-info" style="font-weight:700;">Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} of 10</span>
+                </div>
+                <h3 style="margin:4px 0 2px 0;">${studentJournalEditId ? 'Edit Journal Entry' : 'Add Day ' + (typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1) + ' Journal Entry'}</h3>
+                <p class="muted">Capture your Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} workday activities in a structured format for coordinator review.</p>
+              </div>
+            </div>
+            ${moduleSubnav}
+            <div class="journal-form-card">
+              <form id="studentJournalForm" class="student-journal-form">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label>Shift Day</label>
+                    <input type="text" class="form-input" value="Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} of 10" readonly style="font-weight:700; color:#1e3a5f;" />
+                  </div>
+                  <div class="form-group">
+                    <label>Company / Partner Industry</label>
+                    <input type="text" id="journalCompany" class="form-input" value="${sanitizeHTML(company)}" readonly />
+                  </div>
+                  <div class="form-group">
+                    <label>Date</label>
+                    <input type="date" id="journalDate" class="form-input" value="${sanitizeHTML(defaultDate)}" required />
+                  </div>
+                  <div id="journalAttendanceShiftHelper" style="grid-column: 1 / -1; font-size:13.5px; padding:9px 13px; border-radius:8px; display:flex; align-items:center; gap:8px; margin-bottom:4px; color:${helperColor}; background:${helperBg}; border:1px solid ${helperBorder};">
+                    <i class="fa-solid ${helperIcon}" style="color:${helperColor};"></i>
+                    <span>${helperMsg}</span>
+                  </div>
+                  <div class="form-group">
+                    <label>Time In</label>
+                    <input type="time" id="journalTimeIn" class="form-input" value="${sanitizeHTML(timeIn)}" required ${(isShiftFinished || isClockedInOnly) && !draft.timeIn ? 'data-autofilled="1"' : ''} />
+                  </div>
+                  <div class="form-group">
+                    <label>Time Out</label>
+                    <input type="time" id="journalTimeOut" class="form-input" value="${sanitizeHTML(timeOut)}" required ${isShiftFinished && !draft.timeOut ? 'data-autofilled="1"' : ''} />
+                  </div>
+                  <div class="form-group">
+                    <label>Hours Rendered</label>
+                    <input type="text" id="journalHoursRendered" class="form-input" value="${sanitizeHTML(String(computedHours))}" ${isShiftFinished ? 'data-autofilled="1"' : ''} readonly />
+                  </div>
+                  <div class="form-group full-width">
+                    <label>Daily Activity</label>
+                    <textarea id="journalActivity" class="form-input" rows="6" required>${sanitizeHTML(draft.activitySummary || draft.dailyActivity || '')}</textarea>
+                  </div>
+                  <div class="form-group full-width">
+                    <label>Skills Learned</label>
+                    <textarea id="journalSkills" class="form-input" rows="3">${sanitizeHTML(draft.skillsLearned || '')}</textarea>
+                  </div>
+                  <div class="form-group full-width">
+                    <label>Problems Encountered</label>
+                    <textarea id="journalProblems" class="form-input" rows="3">${sanitizeHTML(draft.problemsEncountered || '')}</textarea>
+                  </div>
+                  <div class="form-group full-width">
+                    <label>Solutions Applied</label>
+                    <textarea id="journalSolutions" class="form-input" rows="3">${sanitizeHTML(draft.solutionsApplied || '')}</textarea>
+                  </div>
+                  <div class="form-group full-width" style="border: 1.5px solid #93c5fd; border-radius: 8px; padding: 12px; background: #eff6ff;">
+                    <label style="color: #1d4ed8; font-weight: 700;"><i class="fa-solid fa-lightbulb" style="margin-right: 6px;"></i>Daily Learning Reflection & Insights *</label>
+                    <p class="muted" style="margin: 0 0 8px 0; font-size: 0.85rem;">Reflect on your personal growth, work attitudes, and lessons learned during today's shift.</p>
+                    <textarea id="journalReflection" class="form-input" rows="4" placeholder="What key insights, professional values, or technical lessons did you gain today? How did you adapt to challenges?" required>${sanitizeHTML(draft.reflection || '')}</textarea>
+                  </div>
+                  <div class="form-group full-width">
+                    <label>Supervisor Remarks</label>
+                    <textarea id="journalSupervisorRemarks" class="form-input" rows="3" readonly>${sanitizeHTML(draft.supervisorRemarks || 'Awaiting supervisor review.')}</textarea>
+                  </div>
+                  <div class="form-group full-width">
+                    <label>Attachments</label>
+                    <input type="file" id="journalAttachments" class="form-input" multiple />
+                    <p class="muted">You can attach images or files related to today's work.</p>
+                  </div>
+                </div>
+                <div class="journal-form-actions">
+                  <button class="btn btn-secondary" type="button" onclick="window.handleStudentJournalDraft()">Save Draft</button>
+                  <button class="btn btn-primary" type="submit">Submit Journal</button>
+                  <button class="btn btn-secondary" type="button" onclick="window.openStudentJournalManagement()">Cancel</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        `;
+      } else if (studentJournalView === 'view') {
+        const entry = journalEntries.find((item) => item.id === studentJournalEditId) || null;
+        html += `
+          <div class="journal-shell">
+            <div class="journal-page-header">
+              <div>
+                <p class="eyebrow">Journal Details</p>
+                <h3>${entry ? 'Journal Record' : 'Journal not found'}</h3>
+              </div>
+              <div class="journal-page-actions">
+                <button class="btn btn-secondary" type="button" onclick="window.openStudentJournalManagement()">Back to Journal List</button>
+              </div>
+            </div>
+            ${entry ? `
+              <div class="journal-view-card">
+                <div class="section-heading-row">
+                  <h4>${sanitizeHTML(formatDate(entry.date))}</h4>
+                  <span class="student-badge ${getJournalStatusBadge(entry.status)}">${sanitizeHTML(getJournalStatusLabel(entry.status))}</span>
+                </div>
+                <div class="details-list">
+                  <div class="detail-item"><dt>Company / Partner</dt><dd>${sanitizeHTML(entry.company || company || 'Not assigned')}</dd></div>
+                  <div class="detail-item"><dt>Time In</dt><dd>${sanitizeHTML(entry.timeIn || '—')}</dd></div>
+                  <div class="detail-item"><dt>Time Out</dt><dd>${sanitizeHTML(entry.timeOut || '—')}</dd></div>
+                  <div class="detail-item"><dt>Hours Rendered</dt><dd>${sanitizeHTML(String(entry.hoursRendered || 0))}</dd></div>
+                  <div class="detail-item"><dt>Daily Activity</dt><dd>${sanitizeHTML(entry.activitySummary || entry.dailyActivity || 'No activity recorded')}</dd></div>
+                  <div class="detail-item"><dt>Skills Learned</dt><dd>${sanitizeHTML(entry.skillsLearned || 'No skills listed')}</dd></div>
+                  <div class="detail-item"><dt>Problems Encountered</dt><dd>${sanitizeHTML(entry.problemsEncountered || 'None listed')}</dd></div>
+                  <div class="detail-item"><dt>Solutions Applied</dt><dd>${sanitizeHTML(entry.solutionsApplied || 'None listed')}</dd></div>
+                  <div class="detail-item" style="background: #f0fdf4; border-radius: 6px; padding: 10px; margin: 6px 0;"><dt style="color: #15803d; font-weight: 700;">Learner's Reflection</dt><dd style="color: #166534; font-weight: 500;">${sanitizeHTML(entry.reflection || 'No reflection recorded.')}</dd></div>
+                  <div class="detail-item"><dt>Teacher / Supervisor Remarks</dt><dd>${sanitizeHTML(entry.remarks || entry.supervisorRemarks || 'No remarks yet')}</dd></div>
+                  <div class="detail-item"><dt>Attachments</dt><dd>${sanitizeHTML((entry.attachments || []).join(', ') || 'No attachments')}</dd></div>
+                </div>
+              </div>
+            ` : '<p class="muted">The selected journal entry could not be found.</p>'}
+          </div>
+        `;
+      } else {
+        html += `
+          <div class="journal-shell">
+            <div class="journal-page-header">
+              <div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <p class="eyebrow" style="margin:0;">Journal Management</p>
+                  <span class="student-badge student-badge-info" style="font-weight:700;">Active Immersion: Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} of 10</span>
+                </div>
+                <h3 style="margin:4px 0 2px 0;">Daily Accomplishment Journal</h3>
+                <p class="muted">Track work immersion activities, approvals, and rendered hours for your active immersion shift.</p>
+              </div>
+            </div>
+            ${moduleSubnav}
+
+            <!-- 10-Day Work Immersion Stepper Tracker -->
+            <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px; margin-bottom:16px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <strong style="font-size:15px; color:#0f172a;">10-Day Work Immersion Journey</strong>
+                  <span class="student-badge student-badge-info" style="font-size:13px; font-weight:700;">Active: Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} of 10</span>
+                </div>
+                ${(() => {
+                  const curDay = typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1;
+                  const loggedCount = journalEntries.filter(j => {
+                    const dn = Number(j.dayNumber || j.day_number);
+                    return dn >= 1 && dn < curDay && (j.status === 'submitted' || j.status === 'approved' || j.activitySummary || j.dailyActivity);
+                  }).length;
+                  const pastDaysCount = Math.max(0, curDay - 1);
+                  return `
+                    <span style="font-size:13.5px; color:#64748b;">
+                      ${curDay === 1 
+                        ? 'Day 1 in progress &bull; Days 2-10 locked until respective workday' 
+                        : `${loggedCount} of ${pastDaysCount} past shift days logged &bull; Day ${curDay} in progress`}
+                    </span>
+                  `;
+                })()}
+              </div>
+              <div style="display:flex; gap:8px; overflow-x:auto; padding-bottom:6px;">
+                ${Array.from({ length: 10 }, (_, i) => {
+                  const d = i + 1;
+                  const curDay = typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1;
+                  const isPast = d < curDay;
+                  const isCurrent = d === curDay;
+                  const isFuture = d > curDay;
+                  const entry = journalEntries.find(j => Number(j.dayNumber || j.day_number) === d) || null;
+                  const hasEntry = Boolean(entry && (entry.status === 'submitted' || entry.status === 'approved' || entry.activitySummary || entry.dailyActivity));
+                  const isVerified = Boolean(entry && (entry.status === 'approved' || entry.status === 'Approved'));
+
+                  let border = '#e2e8f0';
+                  let bg = '#f8fafc';
+                  let textColor = '#94a3b8';
+                  let icon = '<i class="fa-solid fa-lock" style="font-size:13px; color:#94a3b8;"></i>';
+                  let subtext = 'Locked';
+
+                  if (isPast) {
+                    if (hasEntry) {
+                      border = isVerified ? '#10b981' : '#3b82f6';
+                      bg = isVerified ? '#f0fdf4' : '#eff6ff';
+                      textColor = isVerified ? '#15803d' : '#1d4ed8';
+                      icon = isVerified 
+                        ? '<i class="fa-solid fa-check" style="font-size:13px; color:#10b981;"></i>' 
+                        : '<i class="fa-solid fa-file-lines" style="font-size:13px; color:#2563eb;"></i>';
+                      subtext = 'Submitted';
+                    } else {
+                      border = '#f59e0b';
+                      bg = '#fffbeb';
+                      textColor = '#b45309';
+                      icon = '<i class="fa-solid fa-circle-exclamation" style="font-size:13px; color:#d97706;"></i>';
+                      subtext = 'Not Logged';
+                    }
+                  } else if (isCurrent) {
+                    border = hasEntry ? '#10b981' : '#2563eb';
+                    bg = hasEntry ? '#f0fdf4' : '#eff6ff';
+                    textColor = hasEntry ? '#15803d' : '#1e40af';
+                    icon = hasEntry 
+                      ? '<i class="fa-solid fa-check" style="font-size:13px; color:#10b981;"></i>' 
+                      : '<i class="fa-solid fa-pen" style="font-size:13px; color:#2563eb;"></i>';
+                    subtext = hasEntry ? 'Submitted' : 'Active Today';
+                  }
+
+                  return `
+                    <div style="flex:1; min-width:68px; border:1.5px solid ${border}; background:${bg}; border-radius:8px; padding:8px 4px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:4px; transition:transform 0.15s;" title="${isFuture ? 'Day ' + d + ' is locked until following day' : 'Day ' + d + (isPast && !hasEntry ? ' (Missed / Not Submitted)' : '')}">
+                      <span style="font-size:13.5px; font-weight:700; color:${textColor};">Day ${d}</span>
+                      <div style="width:22px; height:22px; border-radius:50%; background:#ffffff; display:flex; align-items:center; justify-content:center; border:1px solid ${border};">
+                        ${icon}
+                      </div>
+                      <span style="font-size:11.5px; font-weight:600; color:${textColor}; white-space:nowrap;">${subtext}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="journal-stats-grid">
+              <div class="journal-stat-card"><strong>Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1}</strong><span>Current Immersion Day</span></div>
+              <div class="journal-stat-card"><strong>${stats.total} / 10</strong><span>Journal Days Logged</span></div>
+              <div class="journal-stat-card"><strong>${stats.approved}</strong><span>Approved Entries</span></div>
+              <div class="journal-stat-card"><strong>${stats.hours}h</strong><span>Total Hours Rendered</span></div>
+            </div>
+            <div class="journal-toolbar">
+              <input id="studentJournalSearch" type="text" class="form-input" placeholder="Search by activity or date" value="${sanitizeHTML(studentJournalSearch)}" />
+              <select id="studentJournalStatus" class="form-input">
+                <option value="all" ${studentJournalStatusFilter === 'all' ? 'selected' : ''}>All statuses</option>
+                <option value="approved" ${studentJournalStatusFilter === 'approved' ? 'selected' : ''}>Approved</option>
+                <option value="pending" ${studentJournalStatusFilter === 'pending' ? 'selected' : ''}>Pending</option>
+                <option value="returned" ${studentJournalStatusFilter === 'returned' ? 'selected' : ''}>Returned</option>
+                <option value="rejected" ${studentJournalStatusFilter === 'rejected' ? 'selected' : ''}>Rejected</option>
+              </select>
+              <input id="studentJournalDate" type="date" class="form-input" value="${sanitizeHTML(studentJournalDateFilter)}" />
+              <select id="studentJournalSort" class="form-input">
+                <option value="newest" ${studentJournalSort === 'newest' ? 'selected' : ''}>Newest first</option>
+                <option value="oldest" ${studentJournalSort === 'oldest' ? 'selected' : ''}>Oldest first</option>
+                <option value="hours" ${studentJournalSort === 'hours' ? 'selected' : ''}>Hours</option>
+              </select>
+            </div>
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th class="table-header">Entry #</th>
+                    <th class="table-header">Date</th>
+                    <th class="table-header">Time In</th>
+                    <th class="table-header">Time Out</th>
+                    <th class="table-header">Hours</th>
+                    <th class="table-header">Activity Summary</th>
+                    <th class="table-header">Status</th>
+                    <th class="table-header">Remarks</th>
+                    <th class="table-header">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${pageEntries.length ? pageEntries.map((entry, index) => `
+                    <tr class="table-row">
+                      <td class="table-cell">${sanitizeHTML(String(startIndex + index + 1))}</td>
+                      <td class="table-cell">${sanitizeHTML(formatDate(entry.date))}</td>
+                      <td class="table-cell">${sanitizeHTML(entry.timeIn || '—')}</td>
+                      <td class="table-cell">${sanitizeHTML(entry.timeOut || '—')}</td>
+                      <td class="table-cell">${sanitizeHTML(String(entry.hoursRendered || 0))}h</td>
+                      <td class="table-cell">${sanitizeHTML(entry.activitySummary || entry.dailyActivity || entry.summary || 'No summary')}</td>
+                      <td class="table-cell"><span class="student-badge ${getJournalStatusBadge(entry.status)}">${sanitizeHTML(getJournalStatusLabel(entry.status))}</span></td>
+                      <td class="table-cell">${sanitizeHTML(entry.remarks || 'No remarks yet')}</td>
+                      <td class="table-cell">
+                        <div class="document-action-group">
+                          <button class="btn btn-secondary btn-small" type="button" onclick="window.viewStudentReport('${entry.id}')">View</button>
+                          ${String(entry.status || 'pending').toLowerCase() === 'pending' ? `<button class="btn btn-primary btn-small" type="button" onclick="window.editStudentReport('${entry.id}')">Edit</button>` : ''}
+                          <button class="btn btn-secondary btn-small" type="button" onclick="window.printStudentJournal('${entry.id}')">Print</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join('') : '<tr class="table-row"><td class="table-cell" colspan="9"><div class="student-empty-state"><strong>No journal entries found.</strong><p>Start by adding your first daily journal entry.</p></div></td></tr>'}
+                </tbody>
+              </table>
+            </div>
+            <div class="student-pagination">
+              <span>Page ${studentJournalPage} of ${totalPages}</span>
+              <div class="student-pagination-actions">
+                <button class="btn btn-secondary btn-small" type="button" ${studentJournalPage <= 1 ? 'disabled' : ''} onclick="window.changeStudentJournalPage(${studentJournalPage - 1})">Previous</button>
+                <button class="btn btn-primary btn-small" type="button" ${studentJournalPage >= totalPages ? 'disabled' : ''} onclick="window.changeStudentJournalPage(${studentJournalPage + 1})">Next</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+  return html;
+}

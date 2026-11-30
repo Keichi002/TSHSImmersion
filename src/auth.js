@@ -1,0 +1,214 @@
+import { ensureSchemaVersion } from './storage/localStore.js?v=20260921_v2';
+import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
+
+(function () {
+  ensureSchemaVersion();
+
+  function setSessionUser(user) {
+
+    const safeUser = Object.assign({}, user);
+    delete safeUser.pin;
+    delete safeUser.password;
+    sessionStorage.setItem('user', JSON.stringify(safeUser));
+  }
+
+  function validUsername(value) {
+    return typeof value === 'string' && value.trim().length >= 2;
+  }
+
+  function validPin(value) {
+    return typeof value === 'string' && value.trim().length >= 4;
+  }
+
+  async function waitForAppStart(timeoutMs, onProgress) {
+    if (typeof window.__capstoneStartApp === 'function') {
+      return window.__capstoneStartApp;
+    }
+    var started = Date.now();
+    while (Date.now() - started < timeoutMs) {
+      if (window.__capstoneModuleError) {
+        return null;
+      }
+      await new Promise(function (resolve) { setTimeout(resolve, 60); });
+      var elapsed = Date.now() - started;
+      if (typeof onProgress === 'function') {
+        onProgress(elapsed);
+      }
+      if (typeof window.__capstoneStartApp === 'function') {
+        return window.__capstoneStartApp;
+      }
+    }
+    return null;
+  }
+
+  async function handleLogin(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (e && e.stopPropagation) e.stopPropagation();
+
+    var usernameInput = document.getElementById('username');
+    var pinInput = document.getElementById('pin');
+    var loginMessage = document.getElementById('loginMessage');
+    var loginForm = document.getElementById('loginForm');
+    var loginBtn = loginForm ? loginForm.querySelector('button[type="submit"]') : null;
+    var originalBtnHTML = loginBtn ? loginBtn.innerHTML : 'Sign In';
+
+    var username = String(usernameInput && usernameInput.value ? usernameInput.value : '').toLowerCase().trim();
+    var pin = String(pinInput && pinInput.value ? pinInput.value : '').trim();
+
+    if (!validUsername(username)) {
+      if (loginMessage) {
+        loginMessage.textContent = 'Please enter a valid username.';
+        loginMessage.className = 'message text-red-600';
+      }
+      return;
+    }
+
+    if (!validPin(pin)) {
+      if (loginMessage) {
+        loginMessage.textContent = 'PIN / Password must be at least 4 characters.';
+        loginMessage.className = 'message text-red-600';
+      }
+      return;
+    }
+
+    if (loginBtn) {
+      loginBtn.disabled = true;
+      loginBtn.classList.add('loading');
+      loginBtn.innerHTML = '<span style="display:inline-flex;align-items:center;gap:8px;width:100%;justify-content:center;"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span>Logging in...</span></span>';
+    }
+
+    var user = null;
+    var loginError = null;
+
+    try {
+      const loginUrl = typeof getApiEndpoint === 'function' ? getApiEndpoint('api/login.php') : 'api/login.php';
+      var res = await fetch(loginUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: username, pin: pin })
+      });
+      var apiData = await res.json();
+      if (apiData && apiData.success && apiData.data) {
+        var record = apiData.data;
+        var rRole = String(record.role || 'student').toLowerCase().trim();
+        var rSubRole = String(record.sub_role || record.subRole || '').toLowerCase().trim();
+        var effectiveRole = (rRole === 'monitor' || rSubRole === 'monitor') ? 'monitor' : rRole;
+        user = {
+          id: record.id,
+          dbId: record.id,
+          username: record.username,
+          role: effectiveRole,
+          subRole: rSubRole || null,
+          sub_role: rSubRole || null,
+          displayName: record.fullName || record.username,
+          fullName: record.fullName,
+          studentProfileId: record.studentProfileId || record.student_profile_id || null,
+          email: record.email,
+          companyAssignment: record.companyAssignment || record.company || null,
+          company: record.companyAssignment || record.company || null,
+          sectionAssignment: record.sectionAssignment || record.section || record.advisorySection || null,
+          section: record.section || record.sectionAssignment || record.advisorySection || null,
+          advisorySection: record.advisorySection || record.sectionAssignment || record.section || null,
+          track: record.track || record.strand || null,
+          strand: record.strand || record.track || null,
+          status: record.status,
+          photo: record.photo || null
+        };
+      } else if (apiData && !apiData.success && apiData.error) {
+        loginError = apiData.error;
+      }
+    } catch (apiErr) {
+      loginError = 'Unable to connect to authentication service. Please check your database connection.';
+    }
+
+    if (!user) {
+      if (loginMessage) {
+        loginMessage.textContent = loginError || 'Invalid username or PIN.';
+        loginMessage.className = 'message text-red-600';
+      }
+      if (loginBtn) {
+        loginBtn.disabled = false;
+        loginBtn.classList.remove('loading');
+        loginBtn.innerHTML = originalBtnHTML;
+      }
+      return;
+    }
+
+    if (loginMessage) {
+      loginMessage.textContent = 'Login successful!';
+      loginMessage.className = 'message text-green-600';
+    }
+
+    setSessionUser(user);
+
+    try {
+      window.dispatchEvent(new CustomEvent('capstone:login', { detail: user }));
+    } catch (e) {}
+
+    var appPageEl = document.getElementById('appPage');
+    if (appPageEl && !appPageEl.classList.contains('hidden')) {
+      return;
+    }
+
+    var startApp = await waitForAppStart(16000, function (elapsedMs) {
+      if (elapsedMs > 1800 && loginMessage) {
+        loginMessage.textContent = 'Loading system workspace...';
+        loginMessage.className = 'message text-blue-600';
+      }
+    });
+
+    appPageEl = document.getElementById('appPage');
+    if (appPageEl && !appPageEl.classList.contains('hidden')) {
+      return;
+    }
+
+    if (startApp) {
+      try {
+        await startApp(user);
+        return;
+      } catch (startErr) {
+        console.error('[Capstone] Startup error:', startErr);
+        if (loginMessage) {
+          loginMessage.textContent = 'Workspace error: ' + (startErr.message || startErr);
+          loginMessage.className = 'message text-red-600';
+        }
+        if (loginBtn) {
+          loginBtn.disabled = false;
+          loginBtn.classList.remove('loading');
+          loginBtn.innerHTML = originalBtnHTML;
+        }
+        return;
+      }
+    }
+
+    if (loginMessage) {
+      var modErr = window.__capstoneModuleError;
+      if (modErr) {
+        loginMessage.textContent = 'System script error: ' + (modErr.message || modErr) + '. Please press Ctrl+F5 to reload fresh files.';
+      } else {
+        loginMessage.textContent = 'Application startup timed out. Please press Ctrl+F5 to reload fresh scripts.';
+      }
+      loginMessage.className = 'message text-red-600';
+    }
+    if (loginBtn) {
+      loginBtn.disabled = false;
+      loginBtn.classList.remove('loading');
+      loginBtn.innerHTML = originalBtnHTML;
+    }
+  }
+
+  function bindForm() {
+    var form = document.getElementById('loginForm');
+    if (!form || form.getAttribute('data-auth-bound') === '1') return;
+    form.setAttribute('data-auth-bound', '1');
+    form.addEventListener('submit', handleLogin);
+  }
+
+  window.__capstoneLogin = handleLogin;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bindForm);
+  } else {
+    bindForm();
+  }
+})();

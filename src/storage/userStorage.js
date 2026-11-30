@@ -1,0 +1,428 @@
+import { apiRequest } from './apiClient.js?v=20261107_v7';
+import { load, save, seedIfEmpty, nextId, findById, findByUsername } from './localStore.js';
+import { purgeLocalStudentCaches } from '../utils/studentBulkCleanup.js';
+
+const SEED_USERS = [];
+
+function getUsers() {
+  return load('users') || [];
+}
+
+function persistUsers(users) {
+  save('users', users);
+  try {
+    localStorage.setItem('capstone_users', JSON.stringify(users));
+  } catch (e) {}
+}
+
+export async function getAllUsers(currentUser) {
+  let actor = currentUser;
+  if (!actor && typeof window !== 'undefined' && window.currentUser) actor = window.currentUser;
+  if (!actor && typeof sessionStorage !== 'undefined') {
+    try { actor = JSON.parse(sessionStorage.getItem('user') || 'null'); } catch (e) {}
+  }
+  const actorUsername = actor?.username || 'admin';
+  const actorRole = actor?.role || 'admin';
+
+  let fetchedUsers = null;
+  let isLiveApi = false;
+  try {
+    const json = await apiRequest(`api/users.php?actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}&_t=${Date.now()}`);
+    if (json && json.success && Array.isArray(json.data)) {
+      fetchedUsers = json.data;
+      isLiveApi = true;
+    }
+  } catch (e) {}
+
+  if (!fetchedUsers || !fetchedUsers.length) {
+    if (!isLiveApi) {
+      fetchedUsers = getUsers();
+    } else {
+      fetchedUsers = [];
+    }
+  }
+
+  // When live database is connected, MySQL is the authoritative source of truth.
+  // Purge any stale localStorage caches from dropped tables or deleted teachers/students.
+  if (isLiveApi) {
+    try {
+      const validDbUsernames = new Set(fetchedUsers.map(u => String(u.username || '').toLowerCase()));
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('capstone_teacher_synced_students_')) {
+          const tUser = k.replace('capstone_teacher_synced_students_', '').toLowerCase();
+          if (!validDbUsernames.has(tUser)) {
+            localStorage.removeItem(k);
+          }
+        }
+      }
+    } catch (err) {}
+  } else {
+    // Only in offline fallback mode without database connection do we merge local teacher rosters
+    try {
+      const existingUsernames = new Set(fetchedUsers.map(u => String(u.username || '').toLowerCase()));
+      const existingNames = new Set(fetchedUsers.map(u => String(u.fullName || u.full_name || '').toLowerCase()));
+
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('capstone_teacher_synced_students_')) {
+          const stored = JSON.parse(localStorage.getItem(k) || '{}');
+          Object.entries(stored).forEach(([name, data]) => {
+            const cleanName = String(name || '').trim();
+            if (!cleanName || existingNames.has(cleanName.toLowerCase())) return;
+            const pAccount = data?.portalAccount;
+            if (!pAccount || !pAccount.active) return;
+            const prof = data?.profile || {};
+            const uName = (pAccount.username || prof.email?.split('@')[0] || cleanName.toLowerCase().replace(/[^a-z0-9]/g, '.'));
+            if (existingUsernames.has(uName.toLowerCase())) return;
+
+            const studentUser = {
+              id: 'local_' + Math.random().toString(36).substr(2, 7),
+              fullName: cleanName,
+              username: uName,
+              email: prof.email || prof.contact || `${uName}@gmail.com`,
+              role: 'student',
+              status: 'active',
+              lrn: prof.lrn || '',
+              track: prof.track || 'TVL-ICT',
+              section: prof.section || 'A',
+              companyAssignment: prof.company || '',
+              company: prof.company || '',
+              teacherName: prof.teacherName || '',
+              teacherUsername: prof.teacherUsername || k.replace('capstone_teacher_synced_students_', ''),
+              teacherId: prof.teacherId || null,
+              createdAt: new Date().toISOString()
+            };
+            fetchedUsers.push(studentUser);
+            existingNames.add(cleanName.toLowerCase());
+            existingUsernames.add(uName.toLowerCase());
+          });
+        }
+      }
+    } catch (err) {}
+  }
+
+  // Permanent removal: Student Trainee must NEVER appear or be revived
+  fetchedUsers = (fetchedUsers || []).filter(u => {
+    const fn = String(u.fullName || u.full_name || '').trim().toLowerCase();
+    const un = String(u.username || '').trim().toLowerCase();
+    return fn !== 'student trainee' && !fn.includes('trainee') && un !== 'student';
+  });
+
+  persistUsers(fetchedUsers);
+  return fetchedUsers;
+}
+
+export async function getUserByUsername(username, currentUser) {
+  try {
+    const json = await apiRequest(`api/users.php?username=${encodeURIComponent(username)}`);
+    if (json.success && json.data) return json.data;
+  } catch (e) {}
+  return findByUsername(getUsers(), username);
+}
+
+export async function getUserById(id, currentUser) {
+  try {
+    const json = await apiRequest(`api/users.php?id=${encodeURIComponent(id)}`);
+    if (json.success && json.data) return json.data;
+  } catch (e) {}
+  return findById(getUsers(), id);
+}
+
+export async function createUser(data = {}, currentUser) {
+  let actor = currentUser;
+  if (!actor && typeof window !== 'undefined' && window.currentUser) actor = window.currentUser;
+  if (!actor && typeof sessionStorage !== 'undefined') {
+    try { actor = JSON.parse(sessionStorage.getItem('user') || 'null'); } catch (e) {}
+  }
+  const actorUsername = actor?.username || 'admin';
+  const actorRole = actor?.role || 'admin';
+  const actorId = actor?.id || null;
+
+  const username = String(data.username || data.fullName?.toLowerCase().replace(/\s+/g, '.') || `user_${Date.now()}`).toLowerCase().trim();
+  const payload = {
+    fullName: data.fullName || data.full_name || 'Unnamed User',
+    firstName: data.firstName || data.first_name || '',
+    middleName: data.middleName || data.middle_name || '',
+    lastName: data.lastName || data.last_name || '',
+    suffix: data.suffix || '',
+    username: username,
+    email: data.email || '',
+    role: (data.role || 'student').toLowerCase(),
+    subRole: data.subRole || data.sub_role || ((data.role || '').toLowerCase() === 'monitor' ? 'monitor' : null),
+    pin: data.pin || data.password || '1111',
+    status: (data.status || 'active').toLowerCase(),
+    contactNumber: data.contactNumber || data.contact_number || data.phone || '',
+    lrn: data.lrn || '',
+    track: data.track || '',
+    section: data.section || 'A',
+    sectionAssignment: data.sectionAssignment || data.section_assignment || data.advisorySection || data.section || '',
+    schoolYear: data.schoolYear || data.school_year || '2026-2027',
+    companyAssignment: data.companyAssignment || data.company_assignment || data.company || '',
+    dob: data.dob || data.birthdate || '',
+    gender: data.gender || '',
+    address: data.address || '',
+    guardian: data.guardian || data.parent || '',
+    guardianContact: data.guardianContact || data.guardian_contact || '',
+    teacherId: data.teacherId || data.teacher_id || null,
+    teacherUsername: data.teacherUsername || data.teacher_username || '',
+    teacherName: data.teacherName || data.teacher_name || '',
+    sendEmail: data.sendEmail !== false,
+    actorUsername,
+    actorRole,
+    actorId
+  };
+
+  try {
+    const json = await apiRequest('api/users.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (json && json.success && json.data) {
+      const users = getUsers();
+      users.unshift(json.data);
+      persistUsers(users);
+      return json.data;
+    }
+    if (json && (json.error || json.message)) {
+      const err = new Error(json.error || json.message);
+      if (json.field) err.field = json.field;
+      throw err;
+    }
+    if (!json) throw new Error('Unable to reach server. Please check your connection or server status.');
+  } catch (e) {
+    throw e;
+  }
+
+  const users = getUsers();
+  const normFullName = (payload.fullName || '').trim().toLowerCase();
+  const dupName = users.find(u => String(u.fullName || '').trim().toLowerCase() === normFullName);
+  if (dupName) {
+    const err = new Error(`The full name '${payload.fullName}' is already registered.`);
+    err.field = 'fullName';
+    throw err;
+  }
+  const normEmail = (payload.email || '').trim().toLowerCase();
+  const dupEmail = users.find(u => String(u.email || '').trim().toLowerCase() === normEmail);
+  if (dupEmail) {
+    const err = new Error(`The email address '${payload.email}' is already registered.`);
+    err.field = 'email';
+    throw err;
+  }
+  if (findByUsername(users, username)) {
+    const err = new Error(`The login username '${username}' is already taken.`);
+    err.field = 'username';
+    throw err;
+  }
+  const record = {
+    id: nextId(users),
+    fullName: payload.fullName,
+    firstName: payload.firstName,
+    middleName: payload.middleName,
+    lastName: payload.lastName,
+    suffix: payload.suffix,
+    username: payload.username,
+    role: payload.role,
+    email: payload.email,
+    pin: payload.pin,
+    status: payload.status,
+    createdAt: new Date().toISOString(),
+  };
+  users.push(record);
+  persistUsers(users);
+  return record;
+}
+
+export async function updateUser(id, data = {}, currentUser) {
+  let actor = currentUser;
+  if (!actor && typeof window !== 'undefined' && window.currentUser) actor = window.currentUser;
+  if (!actor && typeof sessionStorage !== 'undefined') {
+    try { actor = JSON.parse(sessionStorage.getItem('user') || 'null'); } catch (e) {}
+  }
+  if (!actor && typeof localStorage !== 'undefined') {
+    try { actor = JSON.parse(localStorage.getItem('currentUser') || localStorage.getItem('user') || 'null'); } catch (e) {}
+  }
+  const actorUsername = actor?.username || 'admin';
+  const actorRole = actor?.role || 'admin';
+
+  const payload = {
+    actorUsername,
+    actorRole
+  };
+  if (data.fullName !== undefined) payload.fullName = data.fullName;
+  if (data.firstName !== undefined) payload.firstName = data.firstName;
+  if (data.middleName !== undefined) payload.middleName = data.middleName;
+  if (data.lastName !== undefined) payload.lastName = data.lastName;
+  if (data.suffix !== undefined) payload.suffix = data.suffix;
+  if (data.username !== undefined) payload.username = data.username;
+  if (data.email !== undefined) payload.email = data.email;
+  if (data.role !== undefined) {
+    payload.role = data.role.toLowerCase();
+    if (payload.role === 'monitor') payload.subRole = 'monitor';
+  }
+  if (data.subRole !== undefined) payload.subRole = data.subRole;
+  if (data.sub_role !== undefined) payload.sub_role = data.sub_role;
+  if (data.companyAssignment !== undefined) payload.companyAssignment = data.companyAssignment;
+  if (data.sectionAssignment !== undefined) payload.sectionAssignment = data.sectionAssignment;
+  if (data.track !== undefined || data.strand !== undefined) payload.track = data.track || data.strand || '';
+  if (data.status !== undefined) payload.status = data.status.toLowerCase();
+  if (data.pin !== undefined || data.password !== undefined) payload.pin = data.pin || data.password;
+  if (data.photo !== undefined) payload.photo = data.photo;
+  if (data.sendCredentials !== undefined) payload.sendCredentials = data.sendCredentials;
+  if (data.send_credentials !== undefined) payload.send_credentials = data.send_credentials;
+
+  try {
+    const json = await apiRequest(`api/users.php?id=${encodeURIComponent(id)}&actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Actor-Username': actorUsername,
+        'X-Actor-Role': actorRole
+      },
+      body: JSON.stringify(payload)
+    });
+    if (json && json.success && json.data) {
+      const users = getUsers();
+      const idx = users.findIndex((u) => String(u.id) === String(id));
+      if (idx !== -1) users[idx] = json.data;
+      persistUsers(users);
+      return json.data;
+    }
+    if (json && (json.error || json.message)) {
+      const err = new Error(json.error || json.message);
+      if (json.field) err.field = json.field;
+      throw err;
+    }
+  } catch (e) {
+    throw e;
+  }
+
+  const users = getUsers();
+  const target = findById(users, id);
+  if (!target) throw new Error('User not found.');
+  if (payload.fullName) {
+    const norm = payload.fullName.trim().toLowerCase();
+    const dup = users.find(u => String(u.id) !== String(id) && String(u.fullName || '').trim().toLowerCase() === norm);
+    if (dup) {
+      const err = new Error(`The full name '${payload.fullName}' is already registered to another user account.`);
+      err.field = 'fullName';
+      throw err;
+    }
+  }
+  if (payload.email) {
+    const norm = payload.email.trim().toLowerCase();
+    const dup = users.find(u => String(u.id) !== String(id) && String(u.email || '').trim().toLowerCase() === norm);
+    if (dup) {
+      const err = new Error(`The email address '${payload.email}' is already registered to another user account.`);
+      err.field = 'email';
+      throw err;
+    }
+  }
+  if (payload.username) {
+    const norm = payload.username.trim().toLowerCase();
+    const dup = users.find(u => String(u.id) !== String(id) && String(u.username || '').trim().toLowerCase() === norm);
+    if (dup) {
+      const err = new Error(`The login username '${payload.username}' is already taken by another user account.`);
+      err.field = 'username';
+      throw err;
+    }
+  }
+
+  Object.assign(target, data);
+  if (data.pin !== undefined) target.pin = String(data.pin);
+  persistUsers(users);
+  return target;
+}
+
+export async function deleteUser(id, currentUser) {
+  const targetStr = String(id ?? '').toLowerCase().trim();
+  let actor = currentUser;
+  if (!actor && typeof window !== 'undefined' && window.currentUser) actor = window.currentUser;
+  if (!actor && typeof sessionStorage !== 'undefined') {
+    try { actor = JSON.parse(sessionStorage.getItem('user') || 'null'); } catch (e) {}
+  }
+  const actorUsername = actor?.username || 'admin';
+  const actorRole = actor?.role || 'admin';
+
+  try {
+    await apiRequest(`api/users.php?username=${encodeURIComponent(id)}&id=${encodeURIComponent(id)}&actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: id, id, actorUsername, actorRole })
+    });
+  } catch (e) {
+    // Continue even if database 404s (e.g. user was only local or already deleted)
+  }
+
+  const users = getUsers().filter((user) =>
+    String(user.id).toLowerCase().trim() !== targetStr &&
+    String(user.username || '').toLowerCase().trim() !== targetStr &&
+    String(user.fullName || '').toLowerCase().trim() !== targetStr &&
+    !String(user.fullName || '').toLowerCase().includes('trainee')
+  );
+  persistUsers(users);
+
+  try {
+    purgeLocalStudentCaches([{ id, userId: id, username: String(id), name: String(id) }]);
+  } catch (e) {}
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const rawAcad = localStorage.getItem('academic');
+      if (rawAcad) {
+        try {
+          const acadList = JSON.parse(rawAcad);
+          if (Array.isArray(acadList)) {
+            let acadChanged = false;
+            const updatedAcad = acadList.map(r => {
+              const tName = String(r?.teacherName || '').toLowerCase().trim();
+              if (tName && (tName === targetStr || tName.includes(targetStr))) {
+                acadChanged = true;
+                return { ...r, teacherName: '' };
+              }
+              return r;
+            });
+            if (acadChanged) {
+              localStorage.setItem('academic', JSON.stringify(updatedAcad));
+            }
+          }
+        } catch (e) {}
+      }
+
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('capstone_teacher_synced_students_')) {
+          try {
+            const stored = JSON.parse(localStorage.getItem(k) || '{}');
+            let changed = false;
+            for (const [name, data] of Object.entries(stored)) {
+              const uName = String(data?.portalAccount?.username || '').toLowerCase();
+              if (name.toLowerCase() === targetStr || uName === targetStr || targetStr.includes('trainee') || name.toLowerCase().includes('trainee')) {
+                delete stored[name];
+                changed = true;
+              }
+            }
+            if (changed) {
+              if (Object.keys(stored).length === 0) localStorage.removeItem(k);
+              else localStorage.setItem(k, JSON.stringify(stored));
+            }
+          } catch (e) {
+            localStorage.removeItem(k);
+          }
+        }
+      }
+    }
+  } catch (e) {}
+
+  return true;
+}
+
+export function formatRole(role) {
+  const map = { admin: 'Admin', teacher: 'Teacher', student: 'Student', supervisor: 'Supervisor' };
+  return map[role] || role;
+}
+
+export function formatStatus(status) {
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}

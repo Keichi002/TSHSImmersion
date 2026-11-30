@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="TSHS Work Immersion Portal - Tagoloan Senior High School" />
+  <meta name="theme-color" content="#1e3a5f" />
+  <script>
+    (function () {
+      try {
+        var rawUser = sessionStorage.getItem('user');
+        if (rawUser) {
+          var user = JSON.parse(rawUser);
+          if (user && user.username) {
+            var themeKey = 'capstone_theme_' + String(user.username).toLowerCase().trim();
+            var cfgKey = 'capstone_theme_config_' + String(user.username).toLowerCase().trim();
+            var userTheme = localStorage.getItem(themeKey);
+            var rawCfg = localStorage.getItem(cfgKey);
+            var isDark = userTheme === 'dark';
+            if (rawCfg) {
+              var parsedCfg = JSON.parse(rawCfg);
+              if (parsedCfg && parsedCfg.base) isDark = parsedCfg.base === 'dark';
+            }
+            if (isDark) {
+              document.documentElement.setAttribute('data-theme', 'dark');
+              var meta = document.querySelector('meta[name="theme-color"]');
+              if (meta) meta.setAttribute('content', '#0b1220');
+              return;
+            }
+          }
+        }
+        document.documentElement.setAttribute('data-theme', 'light');
+      } catch (e) {}
+    })();
+  </script>
+  
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <script>
+    window.__capstoneModuleErrors = [];
+    window.addEventListener('error', function (e) {
+      var msg = e && (e.message || (e.error && e.error.message));
+      if (msg) {
+        window.__capstoneModuleErrors.push(msg);
+        window.__capstoneModuleError = msg;
+        console.warn('[Capstone Early Error]', msg);
+      }
+    });
+
+    window.addEventListener('unhandledrejection', function (e) {
+      var msg = e && (e.reason?.message || e.reason);
+      if (msg) {
+        console.warn('[Capstone Unhandled Rejection]', msg);
+      }
+    });
+
+    try {
+      var rawUser = sessionStorage.getItem('user');
+      if (rawUser) {
+        var parsed = JSON.parse(rawUser);
+        if (parsed && parsed.username) {
+          document.documentElement.classList.add('has-active-session');
+        }
+      }
+    } catch (e) {}
+
+    // Safety watchdog: If actual content has not been revealed after 3s, force-reveal or fall back cleanly
+    setTimeout(function() {
+      var actual = document.getElementById('actualContent');
+      var skeleton = document.getElementById('loadingSkeleton');
+      if (actual && actual.classList.contains('hidden')) {
+        console.warn('[Safety Watchdog] Revealing actual content.');
+        if (skeleton) skeleton.classList.add('hidden');
+        actual.classList.remove('hidden');
+      }
+    }, 3000);
+  </script>
+
+  <style>
+    /* Prevent Flash of Login Screen (FOLS) when user is already logged in */
+    html.has-active-session #loginPage,
+    html.has-active-session .login-page {
+      display: none !important;
+    }
+    html.has-active-session #appPage,
+    html.has-active-session .app-page {
+      display: block !important;
+    }
+  </style>
+
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="shortcut icon" href="favicon.png" />
+
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src 'self' 'unsafe-inline' 'unsafe-eval';
+    style-src 'self' 'unsafe-inline';
+    font-src 'self' data:;
+    img-src 'self' data: blob: http: https:;
+    connect-src 'self' http: https: ws: wss:;
+    media-src 'self' blob:;
+    worker-src 'self' blob:;
+    object-src 'none';
+  " />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin" />
+
+  <title>TSHS Work Immersion Portal</title>
+
+  <!-- Font Awesome 6.5.2 — local -->
+  <link rel="stylesheet" href="libs/fontawesome/css/all.min.css" />
+
+  <!-- Tailwind CSS Browser v4 — local -->
+  <script defer src="libs/tailwind.browser.js"></script>
+
+  <!-- Alpine.js 3.14.1 — local -->
+  <script defer src="libs/alpine.min.js"></script>
+
+  <!-- Open Sans — local -->
+  <link rel="stylesheet" href="libs/fonts/open-sans/open-sans.css" />
+
+  <script src="scripts/face-api.min.js"></script>
+
+  <!-- jsPDF 2.5.1 — local -->
+  <script src="libs/jspdf.umd.min.js"></script>
+  <script src="libs/jspdf.plugin.autotable.min.js"></script>
+
+  <!-- pdf-lib 1.17.1 — local (Official DepEd Portfolio PDF overlay & document merger) -->
+  <script src="libs/pdf-lib.min.js"></script>
+
+  <link rel="stylesheet" href="src/styles/main.css?v=20261129_v6" />
+
+  <link rel="stylesheet" href="src/styles/supervisorVerification.css?v=20261108_v2" />
+
+</head>
+<body>
+  
+  <div id="loginPage" class="login-page">
+    <div class="login-layout">
+      <div class="login-container">
+        <div class="login-header">
+          <div class="school-logo" aria-hidden="true"><i class="fa-solid fa-graduation-cap"></i></div>
+          <h1>TSHS Work Immersion</h1>
+          <p>Tagoloan Senior High School</p>
+        </div>
+        <div class="login-divider"></div>
+        
+        <form id="loginForm" class="login-form" autocomplete="off" method="post" action="#">
+          <div class="form-group">
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username" class="form-input" placeholder="Enter username" required />
+          </div>
+          <div class="form-group">
+            <label for="pin">PIN / Password</label>
+            <input type="password" id="pin" name="pin" class="form-input" placeholder="Enter PIN or Password" required />
+          </div>
+          <button type="submit" class="btn btn-primary">Sign In</button>
+          <p id="loginMessage" class="message"></p>
+        </form>
+      </div>
+    </div>
+    
+    <footer class="login-footer">
+      <p>&copy; 2026 Tagoloan Senior High School — Work Immersion Management System</p>
+    </footer>
+  </div>
+
+  <div id="appPage" class="app-page hidden">
+    
+    <div id="loadingSkeleton" class="loading-skeleton">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="skeleton" style="width: 200px; height: 30px; border-radius: 4px;"></div>
+        </div>
+        <div class="topbar-right">
+          <div class="skeleton" style="width: 100px; height: 30px; border-radius: 4px;"></div>
+        </div>
+      </header>
+
+      <div class="app-layout">
+        <aside class="sidebar">
+          <nav>
+            <div class="skeleton" style="width: 100%; height: 44px; margin-bottom: 10px; border-radius: 8px;"></div>
+            <div class="skeleton" style="width: 100%; height: 44px; margin-bottom: 10px; border-radius: 8px;"></div>
+            <div class="skeleton" style="width: 100%; height: 44px; margin-bottom: 10px; border-radius: 8px;"></div>
+            <div class="skeleton" style="width: 100%; height: 44px; border-radius: 8px;"></div>
+          </nav>
+        </aside>
+
+        <main class="main-content">
+          <div class="page-head">
+            <div class="skeleton" style="width: 180px; height: 24px; border-radius: 6px;"></div>
+            <div class="skeleton" style="width: 90px; height: 22px; border-radius: 999px;"></div>
+          </div>
+
+            <div class="kpi-grid">
+              <div class="skeleton-card">
+                <div class="skeleton" style="width: 60%; height: 14px; margin-bottom: 10px;"></div>
+                <div class="skeleton" style="width: 40%; height: 22px;"></div>
+              </div>
+              <div class="skeleton-card">
+                <div class="skeleton" style="width: 60%; height: 14px; margin-bottom: 10px;"></div>
+                <div class="skeleton" style="width: 40%; height: 22px;"></div>
+              </div>
+              <div class="skeleton-card">
+                <div class="skeleton" style="width: 60%; height: 14px; margin-bottom: 10px;"></div>
+                <div class="skeleton" style="width: 40%; height: 22px;"></div>
+              </div>
+              <div class="skeleton-card">
+                <div class="skeleton" style="width: 60%; height: 14px; margin-bottom: 10px;"></div>
+                <div class="skeleton" style="width: 40%; height: 22px;"></div>
+              </div>
+            </div>
+
+            <div class="action-cards">
+              <div class="skeleton-card" style="height: 58px;"></div>
+              <div class="skeleton-card" style="height: 58px;"></div>
+              <div class="skeleton-card" style="height: 58px;"></div>
+              <div class="skeleton-card" style="height: 58px;"></div>
+            </div>
+
+            <div class="workspace">
+              <div class="skeleton" style="width: 220px; height: 16px; margin-bottom: 14px;"></div>
+              <div class="skeleton" style="width: 100%; height: 240px; border-radius: 12px;"></div>
+            </div>
+        </main>
+      </div>
+    </div>
+
+    <div id="actualContent" class="actual-content hidden">
+      
+      <div id="connectivity-bar"></div>
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menuToggle" class="menu-toggle" aria-label="Toggle menu">
+            <span></span><span></span><span></span>
+          </button>
+          <div class="brand">
+            <h1>TSHS Work Immersion</h1>
+            <span>Tagoloan Senior High School</span>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="notification-shell">
+            <button id="notificationBellBtn" class="notification-bell-btn" type="button" aria-haspopup="true" aria-expanded="false">
+              <i class="fa-solid fa-bell" aria-hidden="true"></i>
+              <span id="notificationBadge" class="notification-badge">0</span>
+            </button>
+            <div id="notificationDropdown" class="notification-dropdown hidden" role="menu">
+              <div class="notification-dropdown-header">
+                <div>
+                  <h4>Notifications</h4>
+                  <p>Recent updates and reminders</p>
+                </div>
+                <button id="markAllReadBtn" class="notification-link-btn" type="button">Mark all as read</button>
+              </div>
+              <div id="notificationList" class="notification-list-panel"></div>
+              <div class="notification-dropdown-footer">
+                <button id="viewAllNotificationsBtn" class="notification-view-all" type="button">View All Notifications</button>
+              </div>
+            </div>
+          </div>
+          <div class="profile-menu-shell" id="profileMenuShell">
+            <button id="profileMenuBtn" class="profile-menu-btn" type="button" aria-haspopup="true" aria-expanded="false">
+              <span class="profile-menu-avatar" id="profileMenuAvatar">
+                <img src="" alt="Profile" id="profileMenuAvatarImg" />
+              </span>
+              <span class="profile-menu-info">
+                <strong id="profileMenuName">User</strong>
+              </span>
+              <span class="profile-menu-caret"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></span>
+            </button>
+            <div id="profileMenuDropdown" class="profile-menu-dropdown hidden" role="menu">
+              <div class="profile-menu-header">
+                <span class="profile-menu-avatar-lg"><img src="" alt="Profile" id="profileMenuAvatarLg" /></span>
+                <div>
+                  <strong id="profileMenuFullName">User</strong>
+                  <span id="profileMenuRoleBadge" class="profile-menu-role-badge">Role</span>
+                  <span class="profile-menu-status"><span class="status-dot"></span> Active</span>
+                </div>
+              </div>
+              <div class="profile-menu-items">
+                <button type="button" data-profile-action="my-profile"><i class="fa-solid fa-user" aria-hidden="true"></i> My Profile</button>
+                <button type="button" data-profile-action="settings"><i class="fa-solid fa-gear" aria-hidden="true"></i> Settings</button>
+                <button type="button" data-profile-action="edit-profile"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Profile</button>
+                <button type="button" data-profile-action="change-password"><i class="fa-solid fa-key" aria-hidden="true"></i> Change Password</button>
+                <div class="profile-menu-divider"></div>
+                <button type="button" data-profile-action="sign-out" class="profile-menu-signout"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sign Out</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div id="sidebarOverlay" class="sidebar-overlay hidden" aria-hidden="true"></div>
+
+      <div class="app-layout">
+        <aside id="sidebar" class="sidebar">
+          <nav id="mainNav"></nav>
+        </aside>
+
+        <main class="main-content">
+          <div class="page-head">
+            <h2 id="sectionTitle">Dashboard</h2>
+            <span id="roleBadge" class="badge badge-primary"></span>
+          </div>
+
+          <div id="kpiGrid" class="kpi-grid"></div>
+
+          <div id="actionCards" class="action-cards"></div>
+
+          <div id="workspaceContent" class="workspace"></div>
+        </main>
+      </div>
+    </div>
+
+    <div id="modal" class="modal hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3 id="modalTitle"></h3>
+          <button id="modalClose" class="modal-close" type="button" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <div id="modalBody" class="modal-body"></div>
+      </div>
+    </div>
+
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+  </div>
+
+  <script src="config.js?v=20261130_v1"></script>
+  <script type="module" src="src/auth.js?v=20261115_v6"></script>
+  <script type="module" src="src/main.js?v=20261129_v9"></script>
+</body>
+</html>

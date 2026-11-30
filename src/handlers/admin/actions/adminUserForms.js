@@ -1,0 +1,1436 @@
+import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
+import { openModal, closeModal } from '../../../utils/security.js?v=20260921_v2';
+import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js';
+import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../../storage/partnerStorage.js';
+import { getAllTracks, getTrackById, createTrack } from '../../../storage/trackStorage.js';
+import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../../storage/auditStorage.js';
+import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../../storage/academicStorage.js';
+import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../../storage/transferStorage.js';
+import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../../storage/dtrStorage.js';
+import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../../storage/evaluationStorage.js';
+import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../../storage/announcementStorage.js?v=20260921_v2';
+import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
+import { renderThemeSettingsCard } from '../../../utils/theme.js';
+import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261123_v2';
+import {
+  showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
+  showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack
+} from '../adminModals.js?v=20261123_v2';
+import {
+  BRIDGE_EVENTS,
+  emitBridgeEvent,
+  notifyStudentDeployed
+} from '../../../storage/connectivityBridge.js';
+
+const DEFAULT_TRACK_STRANDS = [
+  { code: 'TVL-ICT', label: 'TVL - Information and Communications Technology (ICT)' },
+  { code: 'TVL-HE', label: 'TVL - Home Economics (HE)' },
+  { code: 'TVL-IA', label: 'TVL - Industrial Arts (IA)' },
+  { code: 'TVL-AFA', label: 'TVL - Agri-Fishery Arts (AFA)' },
+  { code: 'STEM', label: 'Academic - Science, Technology, Engineering, and Mathematics (STEM)' },
+  { code: 'HUMSS', label: 'Academic - Humanities and Social Sciences (HUMSS)' },
+  { code: 'ABM', label: 'Academic - Accountancy, Business, and Management (ABM)' },
+  { code: 'GAS', label: 'Academic - General Academic Strand (GAS)' },
+  { code: 'Arts & Design', label: 'Arts and Design Track' },
+  { code: 'Sports', label: 'Sports Track' }
+];
+
+function getUnifiedTrackStrands(academicRecords = []) {
+  const strandMap = new Map();
+
+  DEFAULT_TRACK_STRANDS.forEach(s => {
+    strandMap.set(s.code.toUpperCase(), { code: s.code, label: s.label });
+  });
+
+  (academicRecords || []).forEach(r => {
+    const sc = String(r.strandCode || '').trim();
+    if (!sc) return;
+    const scUpper = sc.toUpperCase();
+    const sn = String(r.strandName || '').trim();
+    if (strandMap.has(scUpper)) {
+      const existing = strandMap.get(scUpper);
+      if (sn && !existing.label.toLowerCase().includes(sn.toLowerCase())) {
+        existing.label = `${sc} - ${sn}`;
+      }
+    } else {
+      strandMap.set(scUpper, {
+        code: sc,
+        label: sn ? `${sc} - ${sn}` : sc
+      });
+    }
+  });
+
+  return Array.from(strandMap.values());
+}
+
+function setupTeacherTrackStrandCascading({
+  trackStrandSelect,
+  sectionSelect,
+  academicRecords,
+  occupiedSections,
+  initialTrackStrand = '',
+  initialSection = ''
+}) {
+  if (!trackStrandSelect || !sectionSelect) return;
+
+  const trackStrands = getUnifiedTrackStrands(academicRecords);
+
+  trackStrandSelect.innerHTML = '<option value="">-- Select Track / Strand --</option>';
+  let matchedTrackStrand = '';
+  const initNorm = String(initialTrackStrand || '').trim().toLowerCase();
+
+  trackStrands.forEach(ts => {
+    const opt = document.createElement('option');
+    opt.value = ts.code;
+    opt.textContent = ts.label;
+
+    const tsCodeNorm = ts.code.toLowerCase();
+    const isExact = initNorm && tsCodeNorm === initNorm;
+    const isIncluded = initNorm && (tsCodeNorm.includes(initNorm) || (initNorm.length >= 3 && initNorm.includes(tsCodeNorm)));
+
+    if (!matchedTrackStrand && (isExact || isIncluded)) {
+      opt.selected = true;
+      matchedTrackStrand = ts.code;
+    }
+    trackStrandSelect.appendChild(opt);
+  });
+
+  const updateSectionsForTrackStrand = (selectedStrand, targetSection = '') => {
+    sectionSelect.innerHTML = '';
+    if (!selectedStrand) {
+      sectionSelect.innerHTML = '<option value="">-- Select Track / Strand first --</option>';
+      return;
+    }
+
+    const sNorm = selectedStrand.toLowerCase().trim();
+
+    // Filter sections strictly belonging to this track/strand from academic records
+    const matchingRecs = (academicRecords || []).filter(r => {
+      const rCode = String(r.strandCode || '').toLowerCase().trim();
+      const rName = String(r.strandName || '').toLowerCase().trim();
+      if (!rCode && !rName) return false;
+      return (
+        rCode === sNorm ||
+        (sNorm.includes(rCode) && rCode.length >= 3) ||
+        (rCode.includes(sNorm) && sNorm.length >= 3) ||
+        (rName && rName === sNorm) ||
+        (rName && sNorm.includes(rName) && rName.length >= 4)
+      );
+    });
+
+    const uniqueSecs = Array.from(new Set(matchingRecs.map(r => String(r.sectionName || '').trim()).filter(Boolean)));
+
+    if (uniqueSecs.length === 0) {
+      sectionSelect.innerHTML = '<option value="" disabled>-- No sections found for this track/strand (Add in Academic Setup) --</option>';
+      return;
+    }
+
+    sectionSelect.innerHTML = '<option value="">-- Select Section --</option>';
+    uniqueSecs.forEach(sec => {
+      const isOccupied = occupiedSections.has(sec.toLowerCase());
+      const isCurrent = targetSection && targetSection.toLowerCase() === sec.toLowerCase();
+
+      const opt = document.createElement('option');
+      opt.value = sec;
+      if (isOccupied && !isCurrent) {
+        opt.disabled = true;
+        opt.textContent = `${sec} (Occupied by another teacher)`;
+      } else {
+        opt.textContent = sec;
+      }
+      if (isCurrent) {
+        opt.selected = true;
+      }
+      sectionSelect.appendChild(opt);
+    });
+  };
+
+  trackStrandSelect.addEventListener('change', () => {
+    updateSectionsForTrackStrand(trackStrandSelect.value, '');
+  });
+
+  const curStrand = matchedTrackStrand || trackStrandSelect.value;
+  if (curStrand) {
+    updateSectionsForTrackStrand(curStrand, initialSection);
+  } else {
+    updateSectionsForTrackStrand('', '');
+  }
+}
+
+function getUser() { return window.currentUser || null; }
+
+function parseFullName(fullName = '') {
+  const raw = String(fullName || '').trim();
+  if (!raw) {
+    return { firstName: '', middleName: '', lastName: '', suffix: '' };
+  }
+
+  const suffixList = ['jr.', 'jr', 'sr.', 'sr', 'ii', 'iii', 'iv', 'v', 'vi'];
+  const parts = raw.split(/\s+/);
+  let suffix = '';
+
+  if (parts.length > 1) {
+    const lastPart = parts[parts.length - 1];
+    const cleanLast = lastPart.toLowerCase().replace(/\.$/, '');
+    if (suffixList.includes(cleanLast) || suffixList.includes(lastPart.toLowerCase())) {
+      suffix = parts.pop();
+    }
+  }
+
+  if (parts.length === 1) {
+    return { firstName: parts[0], middleName: '', lastName: '', suffix };
+  }
+  if (parts.length === 2) {
+    return { firstName: parts[0], middleName: '', lastName: parts[1], suffix };
+  }
+  if (parts.length === 3) {
+    return { firstName: parts[0], middleName: parts[1], lastName: parts[2], suffix };
+  }
+
+  return {
+    firstName: parts.slice(0, -2).join(' '),
+    middleName: parts[parts.length - 2],
+    lastName: parts[parts.length - 1],
+    suffix
+  };
+}
+
+const openUserForm = async (mode = 'create', initialValues = {}) => {
+  let selectedRole = initialValues.role || 'Teacher';
+  if (selectedRole.toLowerCase() === 'admin') {
+    selectedRole = 'Teacher';
+  }
+  const selectedStatus = initialValues.status || 'Active';
+  const currentUser = getUser();
+
+  const parsedInitName = parseFullName(initialValues.fullName || '');
+  const initFirstName = initialValues.firstName || parsedInitName.firstName || '';
+  const initMiddleName = initialValues.middleName || parsedInitName.middleName || '';
+  const initLastName = initialValues.lastName || parsedInitName.lastName || '';
+  const initSuffix = initialValues.suffix || parsedInitName.suffix || '';
+
+  let allUsers = [];
+  try { allUsers = await getAllUsers(); } catch (e) { allUsers = []; }
+
+  let userRecord = null;
+  const targetId = initialValues.id;
+  const targetUname = String(initialValues.username || '').toLowerCase();
+  if (targetId || targetUname) {
+    userRecord = allUsers.find(u => (targetId && String(u.id) === String(targetId)) || (targetUname && String(u.username).toLowerCase() === targetUname));
+  }
+
+  let partners = [];
+  try {
+    partners = await getAllPartners();
+  } catch (e) {
+    partners = [];
+  }
+
+  let academicRecords = [];
+  try {
+    academicRecords = await getAllAcademicRecords();
+  } catch (e) {
+    academicRecords = [];
+  }
+
+  const currentSection = String(initialValues.sectionAssignment || initialValues.section || '').trim();
+  const occupiedSections = new Set(
+    (allUsers || [])
+      .filter(u => ['teacher', 'adviser'].includes(String(u.role || '').toLowerCase()) && String(u.status || 'active').toLowerCase() !== 'deleted' && String(u.status || '').toLowerCase() !== 'inactive')
+      .map(u => String(u.sectionAssignment || u.section_assignment || u.advisorySection || u.section || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  const partnerOptions = (partners || []).map(p => {
+    const pName = p.companyName || p.name || '';
+    const isSel = (initialValues.companyAssignment || initialValues.company) === pName;
+    return `<option value="${escapeHtml(pName)}" ${isSel ? 'selected' : ''}>${escapeHtml(pName)}</option>`;
+  }).join('');
+
+  const currentTeacherStrand = String(initialValues.track || initialValues.strand || '').trim();
+
+  const content = `
+    <div class="user-modal-wrapper">
+      <div class="user-modal-header">
+        <div class="user-modal-icon">
+          <i class="fa-solid fa-user-plus"></i>
+        </div>
+        <div class="user-modal-header-text">
+          <h4>Add New User Account</h4>
+          <p>Register a new user, assign portal roles, and configure initial credentials.</p>
+        </div>
+        <button type="button" class="user-modal-close-btn" data-admin-cancel-modal aria-label="Close modal">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="adminUserForm" class="user-modal-form" novalidate autocomplete="off">
+        <!-- Section 1: Personal Information -->
+        <div class="user-form-section">
+          <div class="user-form-section-title">
+            <i class="fa-solid fa-id-card"></i> Personal Information &amp; Credentials
+          </div>
+          <div class="user-form-grid">
+            <div class="user-field-group">
+              <label for="userFirstName">First Name <span class="required-star">*</span></label>
+              <div class="user-input-icon-wrap">
+                <input type="text" id="userFirstName" name="firstName" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Juan" value="${escapeHtml(initFirstName)}" required autocomplete="off" />
+                <i class="fa-solid fa-user input-icon"></i>
+              </div>
+              <span class="user-field-hint">Legal given name</span>
+            </div>
+
+            <div class="user-field-group">
+              <label for="userLastName">Last Name <span class="required-star">*</span></label>
+              <div class="user-input-icon-wrap">
+                <input type="text" id="userLastName" name="lastName" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Variacion" value="${escapeHtml(initLastName)}" required autocomplete="off" />
+                <i class="fa-solid fa-user input-icon"></i>
+              </div>
+              <span class="user-field-hint">Family name / Surname</span>
+            </div>
+
+            <div class="user-field-group">
+              <label for="userMiddleName">Middle Name</label>
+              <div class="user-input-icon-wrap">
+                <input type="text" id="userMiddleName" name="middleName" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Santos (Optional)" value="${escapeHtml(initMiddleName)}" autocomplete="off" />
+                <i class="fa-solid fa-user input-icon"></i>
+              </div>
+              <span class="user-field-hint">Middle name or initial (Optional)</span>
+            </div>
+
+            <div class="user-field-group">
+              <label for="userSuffix">Suffix (Optional)</label>
+              <div class="user-input-icon-wrap">
+                <input type="text" id="userSuffix" name="suffix" list="userSuffixOptions" pattern="[A-Za-z0-9\\.\\s]*" placeholder="e.g. Jr., III" value="${escapeHtml(initSuffix)}" autocomplete="off" />
+                <i class="fa-solid fa-user-tag input-icon"></i>
+              </div>
+              <datalist id="userSuffixOptions">
+                <option value="Jr."></option>
+                <option value="Sr."></option>
+                <option value="II"></option>
+                <option value="III"></option>
+                <option value="IV"></option>
+              </datalist>
+              <span class="user-field-hint">Name extension if applicable (e.g. Jr., III)</span>
+            </div>
+
+            <div class="user-field-group">
+              <label for="userEmail">Email Address <span class="required-star">*</span></label>
+              <div class="user-input-icon-wrap">
+                <input type="email" id="userEmail" name="email" placeholder="e.g. user@deped.gov.ph or user@gmail.com" value="${escapeHtml(initialValues.email || '')}" required autocomplete="off" />
+                <i class="fa-solid fa-envelope input-icon"></i>
+              </div>
+              <span class="user-field-hint">Enter any valid email address containing @ (e.g. @deped.gov.ph, @gmail.com)</span>
+            </div>
+
+            <div class="user-field-group">
+              <label for="userUsername">Login Username <span class="required-star">*</span></label>
+              <div class="user-input-icon-wrap">
+                <input type="text" id="userUsername" name="userLoginUsername" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. juan.delacruz" value="${escapeHtml(initialValues.username || '')}" required />
+                <i class="fa-solid fa-at input-icon"></i>
+              </div>
+              <span class="user-field-hint">Unique username required to log into the portal</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Access Role -->
+        <div class="user-form-section">
+          <div class="user-form-section-title">
+            <i class="fa-solid fa-shield-halved"></i> Access Role &amp; Permissions
+          </div>
+          <input type="hidden" id="userRoleInput" name="role" value="${escapeHtml(selectedRole)}" />
+          <div class="role-cards-grid" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));">
+            <div class="role-card ${selectedRole.toLowerCase() === 'teacher' ? 'active' : ''}" data-role="Teacher">
+              <div class="role-card-header">
+                <div class="role-badge role-badge-teacher"><i class="fa-solid fa-chalkboard-user"></i></div>
+                <i class="fa-solid fa-circle-check role-check"></i>
+              </div>
+              <strong>Teacher Adviser</strong>
+              <p>Manages section rosters &amp; verifies DTR</p>
+            </div>
+
+            <div class="role-card ${selectedRole.toLowerCase() === 'monitor' ? 'active' : ''}" data-role="Monitor">
+              <div class="role-card-header">
+                <div class="role-badge" style="background: rgba(15, 118, 110, 0.12); color: #0f766e;"><i class="fa-solid fa-clipboard-user"></i></div>
+                <i class="fa-solid fa-circle-check role-check"></i>
+              </div>
+              <strong>Teacher Monitor</strong>
+              <p>MOA, Accomplishments, Monitoring &amp; Evaluation</p>
+            </div>
+
+            <div class="role-card ${selectedRole.toLowerCase() === 'supervisor' ? 'active' : ''}" data-role="Supervisor">
+              <div class="role-card-header">
+                <div class="role-badge role-badge-supervisor"><i class="fa-solid fa-building-user"></i></div>
+                <i class="fa-solid fa-circle-check role-check"></i>
+              </div>
+              <strong>Industry Supervisor</strong>
+              <p>Approves hours &amp; conducts evaluations</p>
+            </div>
+
+
+          </div>
+        </div>
+
+        <!-- Role Specific: Supervisor Partner Company -->
+        <div id="supervisorCompanyWrap" class="user-form-section" style="${selectedRole.toLowerCase() === 'supervisor' ? '' : 'display:none;'}">
+          <div class="user-form-section-title">
+            <i class="fa-solid fa-building"></i> Partner Host Company <span class="required-star">*</span>
+          </div>
+          <div class="user-form-grid">
+            <div class="user-field-group full-width">
+              <label for="userCompanyAssignment">Assigned Partner Host Company <span class="required-star">*</span></label>
+              <select id="userCompanyAssignment" name="companyAssignment" class="user-input-field" style="width:100%; padding:10px 14px; border-radius:8px; border:1px solid #cbd5e1; font-size:15px; font-weight:600; color:#1e293b; background:#ffffff;">
+                <option value="">-- Select Partner Industry --</option>
+                ${partnerOptions}
+              </select>
+              <span class="user-field-hint">The industry host where this supervisor oversees student immersion</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Role Specific: Teacher Advisory Section, Track & Strand -->
+        <div id="teacherSectionWrap" class="user-form-section" style="${['teacher', 'adviser'].includes(selectedRole.toLowerCase()) ? '' : 'display:none;'}">
+          <div class="user-form-section-title">
+            <i class="fa-solid fa-chalkboard-user"></i> Teacher Track / Strand &amp; Advisory Section Assignment
+          </div>
+          <div class="user-form-grid">
+            <div class="user-field-group">
+              <label for="userTrackAssignment">Track / Strand <span class="required-star">*</span></label>
+              <div class="user-input-icon-wrap">
+                <select id="userTrackAssignment" name="track" class="user-input-field" style="width:100%; padding:10px 14px; border-radius:8px; border:1px solid #cbd5e1; font-size:15px; font-weight:600; color:#1e293b; background:#ffffff;">
+                  <option value="">-- Select Track / Strand --</option>
+                </select>
+                <i class="fa-solid fa-graduation-cap input-icon"></i>
+              </div>
+              <span class="user-field-hint">Senior High Track &amp; Strand</span>
+            </div>
+
+            <div class="user-field-group">
+              <label for="userSectionAssignment">Assigned Section <span class="required-star">*</span></label>
+              <div class="user-input-icon-wrap">
+                <select id="userSectionAssignment" name="sectionAssignment" class="user-input-field" style="width:100%; padding:10px 14px; border-radius:8px; border:1px solid #cbd5e1; font-size:15px; font-weight:600; color:#1e293b; background:#ffffff;">
+                  <option value="">-- Select Track / Strand first --</option>
+                </select>
+                <i class="fa-solid fa-users-rectangle input-icon"></i>
+              </div>
+              <span class="user-field-hint">Only sections belonging to the selected track/strand appear</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Credentials -->
+        <div class="user-form-section">
+          <div class="user-form-section-title">
+            <i class="fa-solid fa-key"></i> Initial Security PIN / Password
+          </div>
+          <div class="user-form-grid">
+            <div class="user-field-group full-width">
+              <div class="label-with-action">
+                <label for="userPassword">Initial Password / PIN <span class="required-star">*</span></label>
+                <button type="button" id="btnGenPassword" class="btn-gen-pass">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate PIN
+                </button>
+              </div>
+              <div class="user-input-icon-wrap">
+                <input type="password" id="userPassword" name="password" autocomplete="new-password" placeholder="Enter password or 4-digit PIN" value="${escapeHtml(initialValues.password || '')}" required />
+                <i class="fa-solid fa-lock input-icon"></i>
+                <button type="button" id="btnTogglePassword" class="btn-toggle-pass" aria-label="Toggle password visibility">
+                  <i class="fa-solid fa-eye"></i>
+                </button>
+              </div>
+              <span class="user-field-hint">Initial credential provided to the user for first login</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Default Active Status Hidden Input -->
+        <input type="hidden" id="userStatusInput" name="status" value="Active" />
+
+        <!-- Footer Actions -->
+        <div class="user-modal-footer">
+          <button type="button" class="user-btn-cancel" data-admin-cancel-modal>
+            <i class="fa-solid fa-xmark"></i> Cancel
+          </button>
+          <button type="submit" class="user-btn-submit">
+            <i class="fa-solid fa-user-plus"></i>
+            <span>Create Account</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  openInteractiveModal('Add New User', content, () => {
+    const form = document.getElementById('adminUserForm');
+    const roleInput = document.getElementById('userRoleInput');
+    const statusInput = document.getElementById('userStatusInput');
+    const passInput = document.getElementById('userPassword');
+    const togglePassBtn = document.getElementById('btnTogglePassword');
+    const genPassBtn = document.getElementById('btnGenPassword');
+    const firstNameInput = document.getElementById('userFirstName');
+    const lastNameInput = document.getElementById('userLastName');
+    const middleNameInput = document.getElementById('userMiddleName');
+    const suffixInput = document.getElementById('userSuffix');
+    const emailInput = document.getElementById('userEmail');
+    const usernameInput = document.getElementById('userUsername');
+
+    const supWrap = document.getElementById('supervisorCompanyWrap');
+    const teachWrap = document.getElementById('teacherSectionWrap');
+
+    const updateSuggestedUsername = () => {
+      if (usernameInput && usernameInput.dataset.userEdited === '1') return;
+      let handle = '';
+      if (emailInput && emailInput.value.includes('@')) {
+        handle = emailInput.value.split('@')[0].toLowerCase().replace(/[^a-z0-9_.]/g, '');
+      } else {
+        const first = firstNameInput ? firstNameInput.value.trim() : '';
+        const last = lastNameInput ? lastNameInput.value.trim() : '';
+        if (first || last) {
+          handle = `${first} ${last}`.trim().toLowerCase().replace(/\s+/g, '.').replace(/[^a-z0-9_.]/g, '');
+        }
+      }
+      if (handle && handle !== 'admin' && usernameInput) {
+        usernameInput.value = handle;
+      }
+    };
+
+    if (usernameInput) {
+      usernameInput.addEventListener('input', () => {
+        usernameInput.dataset.userEdited = '1';
+      });
+    }
+
+    if (firstNameInput) firstNameInput.addEventListener('input', updateSuggestedUsername);
+    if (lastNameInput) lastNameInput.addEventListener('input', updateSuggestedUsername);
+    if (emailInput) {
+      emailInput.addEventListener('input', () => {
+        emailInput.dataset.userEdited = '1';
+        updateSuggestedUsername();
+      });
+    }
+
+    if (passInput) {
+      passInput.addEventListener('input', () => {
+        passInput.dataset.userEdited = '1';
+      });
+    }
+
+    // Prevent browser password manager from auto-injecting logged-in admin credentials
+    if (mode === 'create' && !initialValues.username) {
+      if (usernameInput) {
+        usernameInput.value = '';
+        delete usernameInput.dataset.userEdited;
+      }
+      if (passInput && !initialValues.password) {
+        passInput.value = '';
+        delete passInput.dataset.userEdited;
+      }
+      const clearAdminAutofill = () => {
+        if (usernameInput && !usernameInput.dataset.userEdited && usernameInput.value.toLowerCase() === 'admin') {
+          usernameInput.value = '';
+        }
+        if (emailInput && !emailInput.dataset.userEdited && emailInput.value.toLowerCase().includes('admin@')) {
+          emailInput.value = '';
+        }
+        if (passInput && !passInput.dataset.userEdited && !initialValues.password) {
+          passInput.value = '';
+        }
+      };
+      clearAdminAutofill();
+      setTimeout(clearAdminAutofill, 60);
+      setTimeout(clearAdminAutofill, 200);
+      setTimeout(clearAdminAutofill, 500);
+    }
+
+    document.querySelectorAll('[data-admin-cancel-modal]').forEach((btn) => {
+      btn.addEventListener('click', closeModal);
+    });
+
+    document.querySelectorAll('.role-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const role = card.dataset.role;
+        if (!role) return;
+        if (roleInput) roleInput.value = role;
+        document.querySelectorAll('.role-card').forEach((c) => c.classList.remove('active'));
+        card.classList.add('active');
+
+        const roleLower = role.toLowerCase();
+        const isTeacherAdviser = ['teacher', 'adviser'].includes(roleLower);
+        if (supWrap) supWrap.style.display = roleLower === 'supervisor' ? 'block' : 'none';
+        if (teachWrap) teachWrap.style.display = isTeacherAdviser ? 'block' : 'none';
+        if (!isTeacherAdviser) {
+          const trackSelect = document.getElementById('userTrackAssignment');
+          const sectionSelect = document.getElementById('userSectionAssignment');
+          if (trackSelect) trackSelect.value = '';
+          if (sectionSelect) sectionSelect.value = '';
+        }
+        if (roleLower !== 'supervisor') {
+          const companySelect = document.getElementById('userCompanyAssignment');
+          if (companySelect) companySelect.value = '';
+        }
+      });
+    });
+
+    setupTeacherTrackStrandCascading({
+      trackStrandSelect: document.getElementById('userTrackAssignment'),
+      sectionSelect: document.getElementById('userSectionAssignment'),
+      academicRecords,
+      occupiedSections,
+      initialTrackStrand: String(initialValues.track || initialValues.strand || '').trim(),
+      initialSection: String(initialValues.sectionAssignment || initialValues.section || '').trim()
+    });
+
+    if (togglePassBtn && passInput) {
+      togglePassBtn.addEventListener('click', () => {
+        const isPass = passInput.type === 'password';
+        passInput.type = isPass ? 'text' : 'password';
+        togglePassBtn.innerHTML = `<i class="fa-solid ${isPass ? 'fa-eye-slash' : 'fa-eye'}"></i>`;
+      });
+    }
+
+    if (genPassBtn && passInput) {
+      genPassBtn.addEventListener('click', () => {
+        const randomPin = Math.floor(1000 + Math.random() * 9000).toString();
+        passInput.value = randomPin;
+        passInput.type = 'text';
+        if (togglePassBtn) togglePassBtn.innerHTML = '<i class="fa-solid fa-eye-slash"></i>';
+        showToast(`Generated temporary PIN: ${randomPin}`, 'info');
+      });
+    }
+
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearFormErrors(form);
+      const values = Object.fromEntries(new FormData(form).entries());
+      const rawUser = String(values.userLoginUsername || values.username || '').trim();
+      const targetUsername = rawUser.toLowerCase();
+
+      const firstName = String(values.firstName || '').trim();
+      const lastName = String(values.lastName || '').trim();
+      const middleName = String(values.middleName || '').trim();
+      const suffix = String(values.suffix || '').trim();
+      const cleanSuffix = (suffix === 'None' ? '' : suffix);
+      const computedFullName = [firstName, middleName, lastName, cleanSuffix].filter(Boolean).join(' ');
+
+      const errors = [];
+      if (!firstName) {
+        errors.push({ field: 'firstName', message: 'First name is required.' });
+      } else if (/\d/.test(firstName)) {
+        errors.push({ field: 'firstName', message: 'First name cannot contain numbers.' });
+      }
+      if (!lastName) {
+        errors.push({ field: 'lastName', message: 'Last name is required.' });
+      } else if (/\d/.test(lastName)) {
+        errors.push({ field: 'lastName', message: 'Last name cannot contain numbers.' });
+      }
+      if (middleName && /\d/.test(middleName)) {
+        errors.push({ field: 'middleName', message: 'Middle name cannot contain numbers.' });
+      }
+      if (!rawUser) {
+        errors.push({ field: 'userLoginUsername', message: 'Username is required.' });
+      } else if (mode === 'create' && targetUsername === 'admin') {
+        errors.push({ field: 'userLoginUsername', message: 'The username "admin" is reserved for the primary system administrator. Please enter a unique username for this new account.' });
+      }
+      const emailVal = String(values.email || '').trim().toLowerCase();
+      if (!emailVal) {
+        errors.push({ field: 'email', message: 'Email is required.' });
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+        errors.push({ field: 'email', message: 'Please enter a valid email address (e.g. user@deped.gov.ph or user@gmail.com).' });
+      }
+      const passVal = String(values.password || '').trim();
+      if (!passVal) {
+        errors.push({ field: 'password', message: 'PIN / Password is required.' });
+      } else if (!/^\d{4}$/.test(passVal)) {
+        errors.push({ field: 'password', message: 'PIN must be exactly 4 digits (e.g. 1234).' });
+      }
+
+      const roleLower = String(values.role || selectedRole || 'teacher').toLowerCase();
+      if (mode === 'create' && roleLower === 'admin') {
+        errors.push({ field: 'role', message: 'Only one system administrator account is allowed.' });
+      }
+      if (['teacher', 'adviser'].includes(roleLower) && values.sectionAssignment) {
+        const secLower = String(values.sectionAssignment).trim().toLowerCase();
+        if (occupiedSections.has(secLower)) {
+          errors.push({ field: 'sectionAssignment', message: `Section "${values.sectionAssignment}" is already occupied by another teacher. Only one teacher is allowed per section.` });
+        }
+      }
+      if (roleLower === 'teacher') {
+        if (!values.track?.toString().trim()) errors.push({ field: 'track', message: 'Track / Strand is required for teacher accounts.' });
+        if (!values.sectionAssignment?.toString().trim()) errors.push({ field: 'sectionAssignment', message: 'Assigned Section is required.' });
+      }
+      if (roleLower === 'supervisor' && !values.companyAssignment?.toString().trim()) {
+        errors.push({ field: 'companyAssignment', message: 'Partner host company assignment is required for Supervisor accounts.' });
+      }
+
+      // DepEd Compliance Guard: Expired MOA blocks student deployments
+      if (roleLower === 'student' && values.companyAssignment?.toString().trim()) {
+        const chosenPartner = (partners || []).find(p => (p.companyName || p.name) === values.companyAssignment);
+        if (chosenPartner && String(chosenPartner.moaStatus || chosenPartner.moa_status || '').toLowerCase() === 'expired') {
+          errors.push({ field: 'companyAssignment', message: `Cannot deploy students to "${values.companyAssignment}": The MOA for this partner company has expired. Renew MOA first.` });
+        }
+      }
+
+      // Refresh current users list to check against latest database state
+      try {
+        const latestUsers = await getAllUsers();
+        if (Array.isArray(latestUsers) && latestUsers.length > 0) {
+          allUsers = latestUsers;
+        }
+      } catch (e) {}
+
+      // 1. Strict Duplicate Check: Full Name (case-insensitive)
+      if (computedFullName) {
+        const normFullName = computedFullName.toLowerCase().replace(/\s+/g, ' ');
+        const dupName = (allUsers || []).find(u => {
+          const s = String(u.status || '').toLowerCase();
+          if (s === 'deleted') return false;
+          const uFull = String(u.fullName || u.full_name || u.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+          return uFull && uFull === normFullName;
+        });
+        if (dupName) {
+          errors.push({
+            field: 'firstName',
+            message: `The full name "${computedFullName}" is already registered (assigned to user @${dupName.username || dupName.email}).`
+          });
+        }
+      }
+
+      // 2. Strict Duplicate Check: Email Address (case-insensitive)
+      if (emailVal) {
+        const dupEmail = (allUsers || []).find(u => {
+          const s = String(u.status || '').toLowerCase();
+          if (s === 'deleted') return false;
+          const uMail = String(u.email || '').trim().toLowerCase();
+          return uMail && uMail === emailVal;
+        });
+        if (dupEmail) {
+          errors.push({
+            field: 'email',
+            message: `The email address "${emailVal}" is already registered to user "${dupEmail.fullName || dupEmail.username}".`
+          });
+        }
+      }
+
+      // 3. Strict Duplicate Check: Login Username (case-insensitive)
+      if (targetUsername) {
+        const dupUsername = (allUsers || []).find(u => {
+          const s = String(u.status || '').toLowerCase();
+          if (s === 'deleted') return false;
+          const uName = String(u.username || '').trim().toLowerCase();
+          return uName && uName === targetUsername;
+        });
+        if (dupUsername) {
+          errors.push({
+            field: 'userLoginUsername',
+            message: `The login username "${targetUsername}" is already taken.`
+          });
+        }
+      }
+
+      if (errors.length) return showFormErrors(form, errors);
+
+      const submitBtn = form.querySelector('.user-btn-submit');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> <span>Creating...</span>`;
+      }
+
+      try {
+        const isTeacherAdviser = ['teacher', 'adviser'].includes(roleLower);
+        const savedRecord = await createUser({
+          firstName,
+          lastName,
+          middleName,
+          suffix: cleanSuffix,
+          fullName: computedFullName,
+          username: targetUsername,
+          email: values.email.trim(),
+          role: roleLower,
+          pin: values.password.trim(),
+          status: values.status || 'active',
+          companyAssignment: (roleLower === 'supervisor' || roleLower === 'student') ? (values.companyAssignment || '') : '',
+          sectionAssignment: isTeacherAdviser ? (values.sectionAssignment || '') : '',
+          lrn: values.lrn || '',
+          track: (isTeacherAdviser || roleLower === 'student') ? (values.track || '') : '',
+          section: roleLower === 'student' ? (values.section || 'Rizal') : (isTeacherAdviser ? (values.sectionAssignment || '') : '')
+        }, currentUser);
+
+        // — Bridge: Notify Supervisor and Teacher portals if a student is deployed —
+        if (roleLower === 'student' && values.companyAssignment) {
+          notifyStudentDeployed({
+            studentId: savedRecord?.id || null,
+            studentName: computedFullName,
+            studentUsername: targetUsername,
+            companyName: values.companyAssignment,
+            teacherUsername: values.teacherUsername || ''
+          }, currentUser);
+        }
+
+        emitBridgeEvent(BRIDGE_EVENTS.USER_CREATED, {
+          username: targetUsername,
+          role: roleLower,
+          status: values.status || 'active'
+        }, currentUser);
+
+        updateAdminSection(currentUser, 'User Accounts', (sectionData) => {
+
+          const rows = Array.isArray(sectionData?.table?.rows) ? sectionData.table.rows : [];
+          const roleDisplay = savedRecord?.role ? (savedRecord.role.charAt(0).toUpperCase() + savedRecord.role.slice(1)) : (values.role || 'Teacher');
+          const statusDisplay = savedRecord?.status ? (savedRecord.status.charAt(0).toUpperCase() + savedRecord.status.slice(1)) : (values.status || 'Active');
+          const nextRow = [
+            savedRecord?.fullName || computedFullName,
+            roleDisplay,
+            savedRecord?.email || values.email || '',
+            targetUsername,
+            statusDisplay,
+            'Manage'
+          ];
+          nextRow._user = savedRecord || {
+            id: savedRecord?.id || '',
+            fullName: computedFullName,
+            firstName,
+            lastName,
+            middleName,
+            suffix: cleanSuffix,
+            role: roleLower,
+            email: values.email,
+            username: targetUsername,
+            status: values.status || 'active',
+            companyAssignment: (roleLower === 'supervisor' || roleLower === 'student') ? (values.companyAssignment || '') : '',
+            sectionAssignment: isTeacherAdviser ? (values.sectionAssignment || '') : ''
+          };
+          nextRow._id = savedRecord?.id || '';
+          sectionData.table.rows = [nextRow, ...rows];
+        });
+
+        logAction('Created account', currentUser, 'user', savedRecord?.id || null, `User: ${computedFullName} (Username: ${targetUsername})`).catch(() => {});
+        closeModal();
+        showToast(`Account created! Username: "${targetUsername}" &bull; PIN: ${values.password}`, 'success');
+        refreshAdminWorkspace();
+      } catch (err) {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = `<i class="fa-solid fa-user-plus"></i> <span>Create Account</span>`;
+        }
+        const serverField = err.field || (
+          /full\s*name/i.test(err.message) ? 'firstName' :
+          /email/i.test(err.message) ? 'email' :
+          /username/i.test(err.message) ? 'userLoginUsername' : null
+        );
+        if (serverField) {
+          showFormErrors(form, [{ field: serverField, message: err.message }]);
+        }
+        showToast(err.message || 'Unable to create user account.', 'error');
+      }
+    });
+  });
+};
+
+const openEditUserModal = async (initialValues = {}) => {
+  const currentUser = getUser();
+  const fullName = initialValues.fullName || '';
+  const email = initialValues.email || '';
+  const rawRole = String(initialValues.role || '').toLowerCase();
+  const normRole = rawRole.includes('admin') ? 'admin' :
+                   (rawRole.includes('monitor') ? 'monitor' :
+                   (rawRole.includes('teacher') || rawRole.includes('adviser') ? 'teacher' :
+                   (rawRole.includes('supervisor') ? 'supervisor' : (rawRole || 'student'))));
+  const role = normRole.charAt(0).toUpperCase() + normRole.slice(1);
+  const status = initialValues.status || 'Active';
+  const username = initialValues.username || (email ? email.split('@')[0] : fullName.toLowerCase().replace(/\s+/g, '.'));
+  const initials = fullName ? fullName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'U';
+
+  let allUsers = [];
+  try { allUsers = await getAllUsers(); } catch (e) { allUsers = []; }
+
+  let userRecord = null;
+  const targetId = initialValues.id;
+  const targetUname = String(initialValues.username || '').toLowerCase();
+  if (targetId || targetUname) {
+    userRecord = allUsers.find(u => (targetId && String(u.id) === String(targetId)) || (targetUname && String(u.username).toLowerCase() === targetUname));
+  }
+
+  const parsedNames = parseFullName(fullName);
+  const firstName = initialValues.firstName || userRecord?.firstName || parsedNames.firstName || '';
+  const middleName = initialValues.middleName || userRecord?.middleName || parsedNames.middleName || '';
+  const lastName = initialValues.lastName || userRecord?.lastName || parsedNames.lastName || '';
+  const suffix = initialValues.suffix || userRecord?.suffix || parsedNames.suffix || '';
+
+  let partners = [];
+  try {
+    partners = await getAllPartners();
+  } catch (e) {
+    partners = [];
+  }
+
+  let academicRecords = [];
+  try {
+    academicRecords = await getAllAcademicRecords();
+  } catch (e) {
+    academicRecords = [];
+  }
+
+  const currentCompany = initialValues.companyAssignment || initialValues.company || '';
+  const currentSection = (initialValues.sectionAssignment || initialValues.section || userRecord?.sectionAssignment || userRecord?.section || '').trim();
+  const editingUserId = initialValues.id;
+  const editingUsername = String(initialValues.username || '').toLowerCase();
+
+  const occupiedSections = new Set(
+    (allUsers || [])
+      .filter(u => {
+        if (!['teacher', 'adviser'].includes(String(u.role || '').toLowerCase())) return false;
+        if (String(u.status || '').toLowerCase() === 'deleted' || String(u.status || '').toLowerCase() === 'inactive') return false;
+        if (editingUserId && String(u.id) === String(editingUserId)) return false;
+        if (editingUsername && String(u.username || '').toLowerCase() === editingUsername) return false;
+        return true;
+      })
+      .map(u => String(u.sectionAssignment || u.section_assignment || u.advisorySection || u.section || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  const partnerOptions = (partners || []).map(p => {
+    const pName = p.companyName || p.name || '';
+    const isSel = currentCompany.toLowerCase() === pName.toLowerCase();
+    return `<option value="${escapeHtml(pName)}" ${isSel ? 'selected' : ''}>${escapeHtml(pName)}</option>`;
+  }).join('');
+
+  const content = `
+    <div class="user-modal-wrapper edit-user-wrapper">
+      <div class="user-modal-header" style="border-bottom: 1px solid #e2e8f0; padding-bottom: 18px;">
+        <div class="user-modal-icon" style="background: rgba(24, 47, 76, 0.08); color: #182f4c;">
+          <i class="fa-solid fa-user-pen"></i>
+        </div>
+        <div class="user-modal-header-text">
+          <h4>Edit User Account</h4>
+          <p>Modify user details, assign system roles, and manage credentials.</p>
+        </div>
+        <button type="button" class="user-modal-close-btn" data-admin-cancel-modal aria-label="Close modal">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="adminEditUserForm" class="user-modal-form" novalidate>
+        <!-- 1. Identity Profile Card -->
+        <div class="edit-user-hero-card">
+          ${(initialValues.photo && (!initialValues.photo.startsWith('data:image') || initialValues.photo.length >= 100))
+            ? `<div class="edit-user-avatar" style="padding:0; overflow:hidden;"><img src="${escapeHtml(initialValues.photo)}" alt="Avatar" style="width:100%; height:100%; object-fit:cover; border-radius:50%;" /></div>`
+            : `<div class="edit-user-avatar">${escapeHtml(initials)}</div>`
+          }
+          <div class="edit-user-info-text">
+            <div class="edit-user-name-row">
+              <span class="edit-user-title">${escapeHtml(fullName || 'User Account')}</span>
+              <span class="user-table-role-chip role-badge-${role.toLowerCase()}">${escapeHtml(role)}</span>
+            </div>
+            <div class="edit-user-meta-row">
+              <span><i class="fa-solid fa-at"></i> ${escapeHtml(username)}</span>
+              <span>&bull;</span>
+              <span><i class="fa-solid fa-envelope"></i> ${escapeHtml(email || 'No email registered')}</span>
+              <span>&bull;</span>
+              <span style="display:inline-flex; align-items:center; gap:4px; font-weight:600; color:${status.toLowerCase() === 'active' ? '#10b981' : '#ef4444'};">
+                <span class="status-dot status-dot-${status.toLowerCase()}"></span> ${escapeHtml(status)}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Account & Contact Details -->
+        <div class="user-form-section">
+          <div class="user-form-section-title">
+            <i class="fa-solid fa-address-card"></i> Account Details
+          </div>
+          <div class="user-form-grid">
+            <div class="user-field-group">
+              <label for="editUserFirstName">First Name <span class="required-star">*</span></label>
+              <div class="user-input-icon-wrap">
+                <input type="text" id="editUserFirstName" name="firstName" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Juan" value="${escapeHtml(firstName)}" required />
+                <i class="fa-solid fa-user input-icon"></i>
+              </div>
+              <span class="user-field-hint">Legal given name</span>
+            </div>
+
+            <div class="user-field-group">
+              <label for="editUserLastName">Last Name <span class="required-star">*</span></label>
+              <div class="user-input-icon-wrap">
+                <input type="text" id="editUserLastName" name="lastName" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Dela Cruz" value="${escapeHtml(lastName)}" required />
+                <i class="fa-solid fa-user input-icon"></i>
+              </div>
+              <span class="user-field-hint">Family name / Surname</span>
+            </div>
+
+            <div class="user-field-group">
+              <label for="editUserMiddleName">Middle Name</label>
+              <div class="user-input-icon-wrap">
+                <input type="text" id="editUserMiddleName" name="middleName" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Santos (Optional)" value="${escapeHtml(middleName)}" />
+                <i class="fa-solid fa-user input-icon"></i>
+              </div>
+              <span class="user-field-hint">Middle name or initial (Optional)</span>
+            </div>
+
+            <div class="user-field-group">
+              <label for="editUserSuffix">Suffix (Optional)</label>
+              <div class="user-input-icon-wrap">
+                <input type="text" id="editUserSuffix" name="suffix" list="editUserSuffixOptions" pattern="[A-Za-z0-9\\.\\s]*" placeholder="e.g. Jr., III" value="${escapeHtml(suffix)}" />
+                <i class="fa-solid fa-user-tag input-icon"></i>
+              </div>
+              <datalist id="editUserSuffixOptions">
+                <option value="Jr."></option>
+                <option value="Sr."></option>
+                <option value="II"></option>
+                <option value="III"></option>
+                <option value="IV"></option>
+              </datalist>
+              <span class="user-field-hint">Name extension if applicable (e.g. Jr., III)</span>
+            </div>
+
+            <div class="user-field-group">
+              <label for="editUserEmail">Email Address <span class="required-star">*</span></label>
+              <div class="user-input-icon-wrap">
+                <input type="email" id="editUserEmail" name="email" placeholder="e.g. user@deped.gov.ph or user@gmail.com" value="${escapeHtml(email)}" required />
+                <i class="fa-solid fa-envelope input-icon"></i>
+              </div>
+              <span class="user-field-hint">Enter any valid email address containing @ (e.g. @deped.gov.ph, @gmail.com)</span>
+            </div>
+
+            <div class="user-field-group">
+              <label for="editUserUsername">Login Username <span class="required-star">*</span></label>
+              <div class="user-input-icon-wrap">
+                <input type="text" id="editUserUsername" name="username" placeholder="e.g. juan.delacruz" value="${escapeHtml(username)}" required />
+                <i class="fa-solid fa-at input-icon"></i>
+              </div>
+              <span class="user-field-hint">Unique system username used for authentication</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Role & Account Status -->
+        <div class="user-form-section">
+          <div class="user-form-section-title">
+            <i class="fa-solid fa-shield-halved"></i> Role &amp; Access Permissions
+          </div>
+          <div class="user-form-grid">
+            <div class="user-field-group">
+              <label for="editUserRole">Portal Role</label>
+              <select id="editUserRole" name="role" class="user-input-field" style="width:100%; padding:10px 14px; border-radius:8px; border:1px solid #cbd5e1; font-size:15px; font-weight:600; color:#1e293b; background:#ffffff;">
+                <option value="Student" ${role.toLowerCase() === 'student' ? 'selected' : ''}>Student Intern</option>
+                <option value="Teacher" ${role.toLowerCase() === 'teacher' ? 'selected' : ''}>Teacher Adviser</option>
+                <option value="Monitor" ${role.toLowerCase() === 'monitor' ? 'selected' : ''}>Teacher Monitor</option>
+                <option value="Supervisor" ${role.toLowerCase() === 'supervisor' ? 'selected' : ''}>Industry Supervisor</option>
+                ${role.toLowerCase() === 'admin' ? '<option value="Admin" selected>Institutional Administrator (Locked)</option>' : ''}
+              </select>
+            </div>
+
+            <div class="user-field-group">
+              <label for="editUserStatus">Account Status</label>
+              <select id="editUserStatus" name="status" class="user-input-field" style="width:100%; padding:10px 14px; border-radius:8px; border:1px solid #cbd5e1; font-size:15px; font-weight:600; color:#1e293b; background:#ffffff;">
+                <option value="Active" ${status.toLowerCase() === 'active' ? 'selected' : ''}>Active (Full Access)</option>
+                <option value="Pending" ${status.toLowerCase() === 'pending' ? 'selected' : ''}>Pending (Awaiting Verification)</option>
+                <option value="Inactive" ${status.toLowerCase() === 'inactive' ? 'selected' : ''}>Inactive (Disabled)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic Role Assignment Field: Supervisor Company -->
+        <div id="editSupervisorCompanyWrap" class="user-form-section" style="${role.toLowerCase() === 'supervisor' ? '' : 'display:none;'}">
+          <div class="user-form-section-title">
+            <i class="fa-solid fa-building"></i> Partner Host Company Assignment
+          </div>
+          <div class="user-form-grid">
+            <div class="user-field-group full-width">
+              <label for="editUserCompanyAssignment">Assigned Partner Host Company</label>
+              <select id="editUserCompanyAssignment" name="companyAssignment" class="user-input-field" style="width:100%; padding:10px 14px; border-radius:8px; border:1px solid #cbd5e1; font-size:15px; font-weight:600; color:#1e293b; background:#ffffff;">
+                <option value="">-- Select Partner Industry --</option>
+                ${partnerOptions}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic Role Assignment Field: Teacher Advisory Section, Track & Strand -->
+        <div id="editTeacherSectionWrap" class="user-form-section" style="${['teacher', 'adviser'].includes(role.toLowerCase()) ? '' : 'display:none;'}">
+          <div class="user-form-section-title">
+            <i class="fa-solid fa-chalkboard-user"></i> Teacher Track / Strand &amp; Advisory Section Assignment
+          </div>
+          <div class="user-form-grid">
+            <div class="user-field-group">
+              <label for="editUserTrackAssignment">Track / Strand <span class="required-star">*</span></label>
+              <div class="user-input-icon-wrap">
+                <select id="editUserTrackAssignment" name="track" class="user-input-field" style="width:100%; padding:10px 14px; border-radius:8px; border:1px solid #cbd5e1; font-size:15px; font-weight:600; color:#1e293b; background:#ffffff;">
+                  <option value="">-- Select Track / Strand --</option>
+                </select>
+                <i class="fa-solid fa-graduation-cap input-icon"></i>
+              </div>
+              <span class="user-field-hint">Senior High Track &amp; Strand</span>
+            </div>
+
+            <div class="user-field-group">
+              <label for="editUserSectionAssignment">Assigned Section <span class="required-star">*</span></label>
+              <div class="user-input-icon-wrap">
+                <select id="editUserSectionAssignment" name="sectionAssignment" class="user-input-field" style="width:100%; padding:10px 14px; border-radius:8px; border:1px solid #cbd5e1; font-size:15px; font-weight:600; color:#1e293b; background:#ffffff;">
+                  <option value="">-- Select Track / Strand first --</option>
+                </select>
+                <i class="fa-solid fa-users-rectangle input-icon"></i>
+              </div>
+              <span class="user-field-hint">Only sections belonging to the selected track/strand appear</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Password / Credential Reset -->
+        <div class="user-form-section">
+          <div class="edit-user-security-card">
+            <div class="edit-user-security-header">
+              <span class="edit-user-security-title">
+                <i class="fa-solid fa-key" style="color:#182f4c;"></i> Reset Password / PIN
+              </span>
+              <button type="button" id="btnEditGenPassword" class="btn-gen-pass" style="font-size:13.5px; padding:4px 10px;">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate PIN
+              </button>
+            </div>
+            <p class="edit-user-security-note">Leave this field blank to keep the user's existing login password unchanged. Enter a new password or 4-digit PIN only if you need to reset their credentials.</p>
+            <div class="user-input-icon-wrap">
+              <input type="password" id="editUserPassword" name="password" placeholder="Enter new password to reset (or leave blank)" />
+              <i class="fa-solid fa-lock input-icon"></i>
+              <button type="button" id="btnEditTogglePassword" class="btn-toggle-pass" aria-label="Toggle password visibility">
+                <i class="fa-solid fa-eye"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="user-modal-footer" style="margin-top:20px; padding-top:16px; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; align-items:center; gap:12px;">
+          <button type="button" class="user-btn-cancel" data-admin-cancel-modal>
+            <i class="fa-solid fa-xmark"></i> Cancel
+          </button>
+          <button type="submit" class="user-btn-submit" style="background: linear-gradient(135deg, #0f766e 0%, #182f4c 100%); color: #ffffff; padding: 10px 24px; border-radius: 10px; font-weight: 700; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 14px -2px rgba(15, 118, 110, 0.45);">
+            <i class="fa-solid fa-paper-plane"></i>
+            <span>Send and Save Changes</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  openInteractiveModal(`Edit User — ${fullName}`, content, () => {
+    const form = document.getElementById('adminEditUserForm');
+    const roleSelect = document.getElementById('editUserRole');
+    const passInput = document.getElementById('editUserPassword');
+    const togglePassBtn = document.getElementById('btnEditTogglePassword');
+    const genPassBtn = document.getElementById('btnEditGenPassword');
+    const editSupWrap = document.getElementById('editSupervisorCompanyWrap');
+    const editTeachWrap = document.getElementById('editTeacherSectionWrap');
+
+    const editFirstNameInput = document.getElementById('editUserFirstName');
+    const editLastNameInput = document.getElementById('editUserLastName');
+    const editMiddleNameInput = document.getElementById('editUserMiddleName');
+    const editSuffixInput = document.getElementById('editUserSuffix');
+    const editTitleEl = document.querySelector('.edit-user-title');
+
+    const updateLiveTitle = () => {
+      if (!editTitleEl) return;
+      const f = editFirstNameInput?.value.trim() || '';
+      const m = editMiddleNameInput?.value.trim() || '';
+      const l = editLastNameInput?.value.trim() || '';
+      const s = editSuffixInput?.value.trim() || '';
+      const live = [f, m, l, s === 'None' ? '' : s].filter(Boolean).join(' ');
+      editTitleEl.textContent = live || 'User Account';
+    };
+
+    if (editFirstNameInput) editFirstNameInput.addEventListener('input', updateLiveTitle);
+    if (editLastNameInput) editLastNameInput.addEventListener('input', updateLiveTitle);
+    if (editMiddleNameInput) editMiddleNameInput.addEventListener('input', updateLiveTitle);
+    if (editSuffixInput) editSuffixInput.addEventListener('input', updateLiveTitle);
+
+    if (roleSelect && role.toLowerCase() === 'admin') {
+      roleSelect.disabled = true;
+      roleSelect.title = 'The primary administrator account role cannot be changed.';
+    }
+
+    if (roleSelect) {
+      roleSelect.addEventListener('change', () => {
+        const val = roleSelect.value.toLowerCase();
+        const isTeacherAdviser = ['teacher', 'adviser'].includes(val);
+        if (editSupWrap) editSupWrap.style.display = val === 'supervisor' ? 'block' : 'none';
+        if (editTeachWrap) editTeachWrap.style.display = isTeacherAdviser ? 'block' : 'none';
+        if (!isTeacherAdviser) {
+          const trackSelect = document.getElementById('editUserTrackAssignment');
+          const sectionSelect = document.getElementById('editUserSectionAssignment');
+          if (trackSelect) trackSelect.value = '';
+          if (sectionSelect) sectionSelect.value = '';
+        }
+        if (val !== 'supervisor' && val !== 'student') {
+          const companySelect = document.getElementById('editUserCompanyAssignment');
+          if (companySelect) companySelect.value = '';
+        }
+      });
+    }
+
+    setupTeacherTrackStrandCascading({
+      trackStrandSelect: document.getElementById('editUserTrackAssignment'),
+      sectionSelect: document.getElementById('editUserSectionAssignment'),
+      academicRecords,
+      occupiedSections,
+      initialTrackStrand: String(initialValues.track || initialValues.strand || userRecord?.track || userRecord?.strand || '').trim(),
+      initialSection: String(currentSection || '').trim()
+    });
+
+    document.querySelectorAll('[data-admin-cancel-modal]').forEach((btn) => {
+      btn.addEventListener('click', closeModal);
+    });
+
+    if (togglePassBtn && passInput) {
+      togglePassBtn.addEventListener('click', () => {
+        const isPass = passInput.type === 'password';
+        passInput.type = isPass ? 'text' : 'password';
+        togglePassBtn.innerHTML = `<i class="fa-solid ${isPass ? 'fa-eye-slash' : 'fa-eye'}"></i>`;
+      });
+    }
+
+    if (genPassBtn && passInput) {
+      genPassBtn.addEventListener('click', () => {
+        const randomPin = Math.floor(1000 + Math.random() * 9000).toString();
+        passInput.value = randomPin;
+        passInput.type = 'text';
+        if (togglePassBtn) togglePassBtn.innerHTML = '<i class="fa-solid fa-eye-slash"></i>';
+        showToast(`Generated reset PIN: ${randomPin}`, 'info');
+      });
+    }
+
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearFormErrors(form);
+      const values = Object.fromEntries(new FormData(form).entries());
+      const rawUser = String(values.username || values.userLoginUsername || '').trim();
+      const targetUsername = rawUser.toLowerCase();
+
+      const editFirst = String(values.firstName || '').trim();
+      const editLast = String(values.lastName || '').trim();
+      const editMiddle = String(values.middleName || '').trim();
+      const editSuffix = String(values.suffix || '').trim();
+      const cleanEditSuffix = (editSuffix === 'None' ? '' : editSuffix);
+      const computedFullName = [editFirst, editMiddle, editLast, cleanEditSuffix].filter(Boolean).join(' ');
+
+      const errors = [];
+      if (!editFirst) {
+        errors.push({ field: 'firstName', message: 'First name is required.' });
+      } else if (/\d/.test(editFirst)) {
+        errors.push({ field: 'firstName', message: 'First name cannot contain numbers.' });
+      }
+      if (!editLast) {
+        errors.push({ field: 'lastName', message: 'Last name is required.' });
+      } else if (/\d/.test(editLast)) {
+        errors.push({ field: 'lastName', message: 'Last name cannot contain numbers.' });
+      }
+      if (editMiddle && /\d/.test(editMiddle)) {
+        errors.push({ field: 'middleName', message: 'Middle name cannot contain numbers.' });
+      }
+      if (!values.username?.toString().trim()) errors.push({ field: 'username', message: 'Username is required.' });
+      const emailVal = String(values.email || '').trim().toLowerCase();
+      if (!emailVal) {
+        errors.push({ field: 'email', message: 'Email is required.' });
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+        errors.push({ field: 'email', message: 'Please enter a valid email address (e.g. user@deped.gov.ph or user@gmail.com).' });
+      }
+
+      const roleLower = role.toLowerCase() === 'admin' ? 'admin' : String(values.role || role || '').toLowerCase();
+      if (['teacher', 'adviser'].includes(roleLower) && values.sectionAssignment) {
+        const secLower = String(values.sectionAssignment).trim().toLowerCase();
+        if (occupiedSections.has(secLower)) {
+          errors.push({ field: 'sectionAssignment', message: `Section "${values.sectionAssignment}" is already occupied by another teacher. Only one teacher is allowed per section.` });
+        }
+      }
+      if (roleLower === 'teacher') {
+        if (!values.track?.toString().trim()) errors.push({ field: 'track', message: 'Track / Strand is required for teacher accounts.' });
+        if (!values.sectionAssignment?.toString().trim()) errors.push({ field: 'sectionAssignment', message: 'Assigned Section is required.' });
+      }
+      if (roleLower === 'supervisor' && !values.companyAssignment?.toString().trim()) {
+        errors.push({ field: 'companyAssignment', message: 'Assigned Partner Company is required for Supervisors.' });
+      }
+
+      // DepEd Compliance Guard: Expired MOA blocks student deployments
+      if (roleLower === 'student' && values.companyAssignment?.toString().trim()) {
+        const chosenPartner = (partners || []).find(p => (p.companyName || p.name) === values.companyAssignment);
+        if (chosenPartner && String(chosenPartner.moaStatus || chosenPartner.moa_status || '').toLowerCase() === 'expired') {
+          errors.push({ field: 'companyAssignment', message: `Cannot deploy students to "${values.companyAssignment}": The MOA for this partner company has expired. Renew MOA first.` });
+        }
+      }
+
+      // Refresh current users list to check against latest database state
+      try {
+        const latestUsers = await getAllUsers();
+        if (Array.isArray(latestUsers) && latestUsers.length > 0) {
+          allUsers = latestUsers;
+        }
+      } catch (e) {}
+
+      // Self-exclusion: Exclude this user's own current record when checking for duplicates
+      const isSelf = (u) => {
+        if (editingUserId && String(u.id) === String(editingUserId)) return true;
+        if (editingUsername && String(u.username || '').toLowerCase().trim() === editingUsername) return true;
+        if (userRecord?.id && String(u.id) === String(userRecord.id)) return true;
+        return false;
+      };
+
+      // 1. Strict Duplicate Check: Full Name (case-insensitive, excluding self)
+      if (computedFullName) {
+        const normFullName = computedFullName.toLowerCase().replace(/\s+/g, ' ');
+        const dupName = (allUsers || []).find(u => {
+          if (isSelf(u)) return false;
+          const s = String(u.status || '').toLowerCase();
+          if (s === 'deleted') return false;
+          const uFull = String(u.fullName || u.full_name || u.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+          return uFull && uFull === normFullName;
+        });
+        if (dupName) {
+          errors.push({
+            field: 'firstName',
+            message: `The full name "${computedFullName}" is already registered to user account @${dupName.username || dupName.email}.`
+          });
+        }
+      }
+
+      // 2. Strict Duplicate Check: Email Address (case-insensitive, excluding self)
+      if (emailVal) {
+        const dupEmail = (allUsers || []).find(u => {
+          if (isSelf(u)) return false;
+          const s = String(u.status || '').toLowerCase();
+          if (s === 'deleted') return false;
+          const uMail = String(u.email || '').trim().toLowerCase();
+          return uMail && uMail === emailVal;
+        });
+        if (dupEmail) {
+          errors.push({
+            field: 'email',
+            message: `The email address "${emailVal}" is already registered to user "${dupEmail.fullName || dupEmail.username}".`
+          });
+        }
+      }
+
+      // 3. Strict Duplicate Check: Login Username (case-insensitive, excluding self)
+      if (targetUsername) {
+        const dupUsername = (allUsers || []).find(u => {
+          if (isSelf(u)) return false;
+          const s = String(u.status || '').toLowerCase();
+          if (s === 'deleted') return false;
+          const uName = String(u.username || '').trim().toLowerCase();
+          return uName && uName === targetUsername;
+        });
+        if (dupUsername) {
+          errors.push({
+            field: 'username',
+            message: `The login username "${targetUsername}" is already taken by another user account.`
+          });
+        }
+      }
+
+      if (errors.length) return showFormErrors(form, errors);
+
+      const submitBtn = form.querySelector('.user-btn-submit');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> <span>Saving & Sending...</span>`;
+      }
+
+      try {
+        const isTeacherAdviser = ['teacher', 'adviser'].includes(roleLower);
+        const updatePayload = {
+          firstName: editFirst,
+          lastName: editLast,
+          middleName: editMiddle,
+          suffix: cleanEditSuffix,
+          fullName: computedFullName,
+          username: targetUsername,
+          email: values.email.trim(),
+          role: roleLower,
+          status: values.status || 'active',
+          companyAssignment: (roleLower === 'supervisor' || roleLower === 'student') ? (values.companyAssignment || '') : '',
+          sectionAssignment: isTeacherAdviser ? (values.sectionAssignment || '') : '',
+          track: (isTeacherAdviser || roleLower === 'student') ? (values.track || '') : '',
+          sendCredentials: true
+        };
+        if (values.password && values.password.trim()) {
+          updatePayload.pin = values.password.trim();
+        }
+
+        const savedRecord = await updateUser(initialValues.id || initialValues.username || targetUsername, updatePayload, currentUser);
+
+        // — Bridge: Notify Supervisor and Teacher if student's placement was updated —
+        if (roleLower === 'student' && values.companyAssignment) {
+          notifyStudentDeployed({
+            studentId: savedRecord?.id || initialValues.id || null,
+            studentName: computedFullName,
+            studentUsername: targetUsername,
+            companyName: values.companyAssignment
+          }, currentUser);
+        }
+
+        if (values.status && values.status !== initialValues.status) {
+          emitBridgeEvent(values.status.toLowerCase() === 'active' ? BRIDGE_EVENTS.USER_ACTIVATED : BRIDGE_EVENTS.USER_DEACTIVATED, {
+            username: targetUsername,
+            role: roleLower,
+            status: values.status
+          }, currentUser);
+        }
+
+
+        updateAdminSection(currentUser, 'User Accounts', (sectionData) => {
+          const rows = Array.isArray(sectionData?.table?.rows) ? sectionData.table.rows : [];
+          const nextRow = [
+            savedRecord?.fullName || computedFullName,
+            savedRecord?.role ? (savedRecord.role.charAt(0).toUpperCase() + savedRecord.role.slice(1)) : (values.role || 'Student'),
+            savedRecord?.email || values.email || '',
+            targetUsername,
+            savedRecord?.status ? (savedRecord.status.charAt(0).toUpperCase() + savedRecord.status.slice(1)) : (values.status || 'Active'),
+            'Manage'
+          ];
+          nextRow._user = savedRecord || {
+            id: initialValues.id || savedRecord?.id || '',
+            fullName: computedFullName,
+            firstName: editFirst,
+            lastName: editLast,
+            middleName: editMiddle,
+            suffix: cleanEditSuffix,
+            role: roleLower,
+            email: values.email,
+            username: targetUsername,
+            status: values.status || 'active',
+            companyAssignment: (roleLower === 'supervisor' || roleLower === 'student') ? (values.companyAssignment || '') : '',
+            sectionAssignment: isTeacherAdviser ? (values.sectionAssignment || '') : ''
+          };
+          nextRow._id = initialValues.id || savedRecord?.id || '';
+          sectionData.table.rows = rows.map((row) => (String(row[0]) === String(initialValues.fullName || '') || String(row[0]).toLowerCase() === String(computedFullName || '').toLowerCase() ? nextRow : row));
+        });
+
+        logAction('Edited user account', currentUser, 'user', savedRecord?.id || null, `User: ${computedFullName} (${targetUsername})`).catch(() => {});
+        closeModal();
+        let successMsg = 'User account updated successfully.';
+        if (savedRecord?.emailSent) {
+          successMsg = `User account updated and credentials sent to ${savedRecord.targetEmail || values.email.trim()}.`;
+        } else if (savedRecord?.emailWarning) {
+          successMsg = `User account updated, but email delivery noted: ${savedRecord.emailWarning}`;
+        }
+        showToast(successMsg, 'success');
+        refreshAdminWorkspace();
+      } catch (err) {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> <span>Send and Save Changes</span>`;
+        }
+        const serverField = err.field || (
+          /full\s*name/i.test(err.message) ? 'firstName' :
+          /email/i.test(err.message) ? 'email' :
+          /username/i.test(err.message) ? 'username' : null
+        );
+        if (serverField) {
+          showFormErrors(form, [{ field: serverField, message: err.message }]);
+        }
+        showToast(err.message || 'Unable to update user account.', 'error');
+      }
+    });
+  });
+};
+
+export { openUserForm, openEditUserModal, parseFullName };
