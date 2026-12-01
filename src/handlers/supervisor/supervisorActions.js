@@ -761,7 +761,7 @@ window.supervisorUpdatePassword = async function (form) {
   const newPin = document.getElementById('supNewPin')?.value.trim();
   const confirmPin = document.getElementById('supConfirmPin')?.value.trim();
   if (!currentPin || !newPin || !confirmPin) return showToast('Please enter all PIN fields.', 'warning');
-  if (!/^[0-9]{4}$/.test(newPin)) return showToast('PIN must be exactly 4 digits.', 'warning');
+  if (newPin.length < 4) return showToast('Password / PIN must be at least 4 characters.', 'warning');
   if (newPin !== confirmPin) return showToast('New PIN and confirmation do not match.', 'warning');
   if (currentPin !== String(ctx.pin || '')) return showToast('Current PIN is incorrect.', 'error');
   try {

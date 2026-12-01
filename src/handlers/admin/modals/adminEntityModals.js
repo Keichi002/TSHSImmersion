@@ -225,7 +225,7 @@ async function showEditAccount(id, name) {
       </div>
       <div class="form-group">
         <label class="text-xs font-medium">Reset PIN</label>
-        <input name="pin" type="password" class="w-full mt-1 p-2 border rounded" placeholder="Leave blank to keep current PIN" maxlength="4" pattern="[0-9]{4}" />
+        <input name="pin" type="password" class="w-full mt-1 p-2 border rounded" placeholder="Leave blank to keep current password/PIN" minlength="4" />
         <p class="text-xs text-slate-400 mt-1">Leave blank to keep the current PIN</p>
       </div>
       <div class="flex gap-2">

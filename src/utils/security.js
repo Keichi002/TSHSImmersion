@@ -14,7 +14,7 @@ export function validateInput(value, type) {
   if (!value) return false;
   switch (type) {
     case 'username': return /^[a-zA-Z0-9_]{3,20}$/.test(value);
-    case 'pin': return /^[0-9]{4}$/.test(value);
+    case 'pin': return String(value).trim().length >= 4;
     default: return true;
   }
 }

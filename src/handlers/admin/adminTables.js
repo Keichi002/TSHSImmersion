@@ -2437,11 +2437,11 @@ if (typeof window !== 'undefined') {
 
   window.adminResetUserPinPrompt = async function(userId, username, fullName) {
     const generatedPin = Math.floor(1000 + Math.random() * 9000).toString();
-    const inputPin = prompt(`Enter new 4-digit PIN for ${fullName || username}:`, generatedPin);
+    const inputPin = prompt(`Enter new password or PIN (min 4 characters) for ${fullName || username}:`, generatedPin);
     if (!inputPin) return;
     const cleanPin = inputPin.trim();
-    if (!/^[0-9]{4}$/.test(cleanPin)) {
-      showToast('PIN must be exactly 4 digits.', 'error');
+    if (cleanPin.length < 4) {
+      showToast('Password / PIN must be at least 4 characters.', 'error');
       return;
     }
     try {

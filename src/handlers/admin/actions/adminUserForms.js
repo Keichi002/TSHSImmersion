@@ -642,8 +642,8 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
       const passVal = String(values.password || '').trim();
       if (!passVal) {
         errors.push({ field: 'password', message: 'PIN / Password is required.' });
-      } else if (!/^\d{4}$/.test(passVal)) {
-        errors.push({ field: 'password', message: 'PIN must be exactly 4 digits (e.g. 1234).' });
+      } else if (passVal.length < 4) {
+        errors.push({ field: 'password', message: 'Password / PIN must be at least 4 characters.' });
       }
 
       const roleLower = String(values.role || selectedRole || 'teacher').toLowerCase();

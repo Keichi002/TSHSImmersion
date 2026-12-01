@@ -368,17 +368,17 @@ function handleProfileAction(action) {
         showToast('Please log in to change your security PIN.', 'warning');
         break;
       }
-      openModal('Change Security PIN', `
+      openModal('Change Password / Security PIN', `
         <div class="admin-modal-body">
-          <h4>Change Security PIN</h4>
-          <p>Update your 4-digit security PIN used to log into the Work Immersion portal.</p>
+          <h4>Change Password / Security PIN</h4>
+          <p>Update your password or security PIN used to log into the Work Immersion portal.</p>
           <form id="adminChangePasswordForm" class="admin-form" novalidate>
-            <label><span>Current 4-Digit PIN</span><input name="currentPassword" type="password" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="Enter current 4-digit PIN" required /></label>
-            <label><span>New 4-Digit PIN</span><input name="newPassword" type="password" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="Enter new 4-digit PIN" required /></label>
-            <label><span>Confirm New PIN</span><input name="confirmPassword" type="password" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" placeholder="Re-enter new 4-digit PIN" required /></label>
-            <div class="admin-field-hint">PIN must be exactly 4 digits. Confirmation must match.</div>
+            <label><span>Current Password / PIN</span><input name="currentPassword" type="password" placeholder="Enter current password or PIN" required /></label>
+            <label><span>New Password / PIN</span><input name="newPassword" type="password" minlength="4" placeholder="Enter new password or PIN (min 4 chars)" required /></label>
+            <label><span>Confirm New Password / PIN</span><input name="confirmPassword" type="password" minlength="4" placeholder="Re-enter new password or PIN" required /></label>
+            <div class="admin-field-hint">Must be at least 4 characters (letters, numbers, or symbols). Confirmation must match.</div>
             <div class="admin-action-row">
-              <button class="admin-btn admin-btn-primary" type="submit">Update PIN</button>
+              <button class="admin-btn admin-btn-primary" type="submit">Update Password</button>
               <button class="admin-btn admin-btn-secondary" type="button" data-admin-cancel-modal>Cancel</button>
             </div>
           </form>
@@ -393,11 +393,11 @@ function handleProfileAction(action) {
           const confirmPin = form.confirmPassword.value.trim();
 
           if (!currentPin || !newPin || !confirmPin) {
-            showToast('All PIN fields are required.', 'warning');
+            showToast('All password fields are required.', 'warning');
             return;
           }
-          if (!/^[0-9]{4}$/.test(newPin)) {
-            showToast('PIN must be exactly 4 digits.', 'warning');
+          if (newPin.length < 4) {
+            showToast('Password / PIN must be at least 4 characters.', 'warning');
             return;
           }
           if (newPin !== confirmPin) {

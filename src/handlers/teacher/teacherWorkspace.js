@@ -55,7 +55,7 @@ import {
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
 } from './actions/teacherStudentBulkDelete.js';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261128_v10';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261202_v1';
 import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261114_v2';
 
 if (typeof window !== 'undefined') {
@@ -3584,16 +3584,16 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
             <h4>Change Account PIN / Password</h4>
             <form id="teacherPasswordForm" class="teacher-form space-y-3">
               <div>
-                <label style="font-size:14.5px; font-weight:600;">Current PIN (4 digits)</label>
-                <input id="teacherCurrentPassword" type="password" class="form-input" maxlength="4" placeholder="Enter current 4-digit PIN" required />
+                <label style="font-size:14.5px; font-weight:600;">Current Password / PIN</label>
+                <input id="teacherCurrentPassword" type="password" class="form-input" placeholder="Enter current password or PIN" required />
               </div>
               <div>
-                <label style="font-size:14.5px; font-weight:600;">New PIN (4 digits)</label>
-                <input id="teacherNewPassword" type="password" class="form-input" maxlength="4" placeholder="Enter new 4-digit PIN" required />
+                <label style="font-size:14.5px; font-weight:600;">New Password / PIN (Min 4 chars)</label>
+                <input id="teacherNewPassword" type="password" class="form-input" minlength="4" placeholder="Enter new password or PIN" required />
               </div>
               <div>
-                <label style="font-size:14.5px; font-weight:600;">Confirm New PIN</label>
-                <input id="teacherConfirmPassword" type="password" class="form-input" maxlength="4" placeholder="Confirm new 4-digit PIN" required />
+                <label style="font-size:14.5px; font-weight:600;">Confirm New Password / PIN</label>
+                <input id="teacherConfirmPassword" type="password" class="form-input" minlength="4" placeholder="Confirm new password or PIN" required />
               </div>
               <button class="btn btn-primary" type="submit"><i class="fa-solid fa-key"></i> Update Security PIN in Database</button>
             </form>
@@ -3646,8 +3646,8 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
               showToast('New PIN and confirmation do not match.', 'danger');
               return;
             }
-            if (!/^[0-9]{4}$/.test(n1)) {
-              showToast('PIN must be exactly 4 digits.', 'warning');
+            if (n1.length < 4) {
+              showToast('Password / PIN must be at least 4 characters.', 'warning');
               return;
             }
 
@@ -7493,8 +7493,8 @@ window.createStudentAccount = async function(studentName) {
         <span style="font-size:13.5px; color:#64748b; margin-top:3px; display:block;">Credentials will be delivered directly to this inbox.</span>
       </div>
       <div>
-        <label style="font-weight:600; font-size:14.5px;">Assign 4-Digit Security PIN <span style="color:#ef4444;">*</span></label>
-        <input type="text" id="accPin" class="form-input" value="${defaultPin}" maxlength="4" pattern="[0-9]{4}" title="Please enter a 4-digit numeric PIN" required />
+        <label style="font-weight:600; font-size:14.5px;">Assign Password / Security PIN <span style="color:#ef4444;">*</span></label>
+        <input type="text" id="accPin" class="form-input" value="${defaultPin}" minlength="4" title="Please enter a password or PIN (minimum 4 characters)" required />
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
@@ -7522,8 +7522,8 @@ window.createStudentAccount = async function(studentName) {
           return;
         }
 
-        if (!uPin || !/^\d{4}$/.test(uPin)) {
-          showToast('Please enter a valid 4-digit numeric PIN.', 'error');
+        if (!uPin || uPin.length < 4) {
+          showToast('Password / PIN must be at least 4 characters.', 'error');
           document.getElementById('accPin')?.focus();
           return;
         }
@@ -7596,8 +7596,8 @@ window.resetStudentPassword = function(studentName) {
   openModal(`Reset PIN for ${studentName}`, `
     <form id="resetPinForm" class="teacher-form space-y-4" style="padding:8px;">
       <div>
-        <label style="font-weight:600; font-size:14.5px;">Enter New 4-Digit PIN for ${studentName}</label>
-        <input type="text" id="resetNewPin" class="form-input" value="1111" maxlength="4" required />
+        <label style="font-weight:600; font-size:14.5px;">Enter New Password / PIN for ${studentName}</label>
+        <input type="text" id="resetNewPin" class="form-input" value="1111" minlength="4" required />
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>

@@ -145,16 +145,17 @@ export function isNumericInput(el) {
   const dataType = (el.dataset?.type || '').toLowerCase();
   const inputMode = (el.inputMode || el.getAttribute('inputmode') || '').toLowerCase();
 
+  if (type === 'password') return false;
   if (type === 'number' || inputMode === 'numeric' || dataType === 'numeric') return true;
   if (isLrnInput(el) || isPhoneInput(el)) return true;
 
   const id = (el.id || '').toLowerCase();
   const name = (el.name || '').toLowerCase();
-  if (id.includes('search') || id.includes('filter') || id.includes('username') || id.includes('password') || id.includes('email')) {
+  if (id.includes('search') || id.includes('filter') || id.includes('username') || id.includes('password') || id.includes('pin') || id.includes('email')) {
     return false;
   }
 
-  return /(hour|hours|score|rating|pin|tin)/i.test(id) || /(hour|hours|score|rating|pin|tin)/i.test(name);
+  return /(hour|hours|score|rating|tin)/i.test(id) || /(hour|hours|score|rating|tin)/i.test(name);
 }
 
 function applyValuePreservingSelection(el, nextValue, deltaCharsBeforeCursor = 0) {
@@ -220,12 +221,6 @@ export function sanitizeInputByRules(el) {
 
   if (isNumericInput(el)) {
     // Numbers only, letters completely forbidden
-    const id = (el.id || '').toLowerCase();
-    if (id.includes('pin')) {
-      const cleaned = raw.replace(/\D/g, '').slice(0, 6);
-      if (raw !== cleaned) el.value = cleaned;
-      return;
-    }
     // Allow digits and at most one decimal point
     let cleaned = raw.replace(/[A-Za-z]/g, '').replace(/[^0-9.]/g, '');
     const parts = cleaned.split('.');

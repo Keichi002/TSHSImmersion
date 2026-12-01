@@ -70,8 +70,8 @@ window.handleStudentPasswordSubmit = async function(event) {
     showToast('New PIN and confirmation do not match.', 'warning');
     return;
   }
-  if (!/^[0-9]{4}$/.test(newPin)) {
-    showToast('PIN must be exactly 4 digits.', 'warning');
+  if (newPin.length < 4) {
+    showToast('Password / PIN must be at least 4 characters.', 'warning');
     return;
   }
 

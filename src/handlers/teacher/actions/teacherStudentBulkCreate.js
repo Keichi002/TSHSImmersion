@@ -347,7 +347,7 @@ export function showBulkCreateStudentAccountsModal() {
             <option value="custom">Shared Default PIN</option>
           </select>
           <div id="bulkCreateCustomPinWrap" style="display:none; align-items:center; gap:6px;">
-            <input type="text" id="bulkCreateCustomPin" class="form-input" value="1234" maxlength="4" pattern="[0-9]{4}" placeholder="1234" style="width:74px; text-align:center; font-family:monospace; font-weight:700; font-size:13px;" />
+            <input type="text" id="bulkCreateCustomPin" class="form-input" value="1234" minlength="4" placeholder="1234" style="width:110px; text-align:center; font-family:monospace; font-weight:700; font-size:13px;" />
           </div>
         </div>
       </div>
@@ -584,8 +584,8 @@ export function showBulkCreateStudentAccountsModal() {
 
       const pinMode = pinModeSel?.value === 'custom' ? 'custom' : 'auto';
       const defaultPin = (customPinInput?.value || '').trim();
-      if (pinMode === 'custom' && !/^\d{4}$/.test(defaultPin)) {
-        showToast('Please enter a valid 4-digit numeric default PIN.', 'error');
+      if (pinMode === 'custom' && defaultPin.length < 4) {
+        showToast('Custom default password / PIN must be at least 4 characters.', 'error');
         customPinInput?.focus();
         return;
       }

@@ -50,7 +50,7 @@ import {
 } from './teacherStudentBulkDelete.js';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261128_v10';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261202_v1';
 import { showBulkDeployStudentsModal } from './teacherStudentBulkDeploy.js?v=20261114_v2';
 
 export function initTeacherStudentActions() {
@@ -1278,8 +1278,8 @@ window.createStudentAccount = async function(studentName) {
         <span style="font-size:11.5px; color:#64748b; margin-top:3px; display:block;">Credentials will be delivered directly to this inbox.</span>
       </div>
       <div>
-        <label style="font-weight:600; font-size:13px;">Assign 4-Digit Security PIN <span style="color:#ef4444;">*</span></label>
-        <input type="text" id="accPin" class="form-input" value="${defaultPin}" maxlength="4" pattern="[0-9]{4}" title="Please enter a 4-digit numeric PIN" required />
+        <label style="font-weight:600; font-size:13px;">Assign Password / Security PIN <span style="color:#ef4444;">*</span></label>
+        <input type="text" id="accPin" class="form-input" value="${defaultPin}" minlength="4" title="Please enter a password or PIN (minimum 4 characters)" required />
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
@@ -1307,8 +1307,8 @@ window.createStudentAccount = async function(studentName) {
           return;
         }
 
-        if (!uPin || !/^\d{4}$/.test(uPin)) {
-          showToast('Please enter a valid 4-digit numeric PIN.', 'error');
+        if (!uPin || uPin.length < 4) {
+          showToast('Password / PIN must be at least 4 characters.', 'error');
           document.getElementById('accPin')?.focus();
           return;
         }
@@ -1386,8 +1386,8 @@ window.resetStudentPassword = function(studentName) {
   openModal(`Reset PIN for ${studentName}`, `
     <form id="resetPinForm" class="teacher-form space-y-4" style="padding:8px;">
       <div>
-        <label style="font-weight:600; font-size:13px;">Enter New 4-Digit PIN for ${studentName}</label>
-        <input type="text" id="resetNewPin" class="form-input" value="1111" maxlength="4" required />
+        <label style="font-weight:600; font-size:13px;">Enter New Password / PIN for ${studentName}</label>
+        <input type="text" id="resetNewPin" class="form-input" value="1111" minlength="4" required />
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
