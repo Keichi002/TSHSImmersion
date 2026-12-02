@@ -4,7 +4,7 @@ import { syncTeacherDataFromDatabase } from './teacherData.js?v=20261202_v3';
 
 import './actions/teacherAttendanceActions.js?v=20260925_v6';
 import './actions/teacherStudentActions.js?v=20261128_v10';
-import './actions/teacherDocumentActions.js?v=20261202_v3';
+import './actions/teacherDocumentActions.js?v=20261202_v4';
 import './actions/teacherJournalActions.js?v=20260925_v6';
 import './actions/teacherEvaluationActions.js?v=20260925_v6';
 import './actions/teacherTransferReportActions.js?v=20260925_v6';

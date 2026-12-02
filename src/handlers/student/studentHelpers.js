@@ -25,16 +25,21 @@ function getDownloadUrl(file) {
   if (!file) return '#';
   const u = getUser();
   const appendActor = (baseUrl) => {
-    if (!baseUrl || !String(baseUrl).includes('api/download.php')) return baseUrl;
-    if (!u || !u.username || String(baseUrl).includes('actorUsername=')) return baseUrl;
-    const sep = String(baseUrl).includes('?') ? '&' : '?';
+    if (!baseUrl) return baseUrl;
+    let normalizedUrl = String(baseUrl);
+    if (normalizedUrl.includes('api/download.php')) {
+      normalizedUrl = normalizedUrl.replace('api/download.php?', 'api/files.php?action=download&').replace('api/download.php', 'api/files.php?action=download');
+    }
+    if (!normalizedUrl.includes('api/files.php')) return normalizedUrl;
+    if (!u || !u.username || normalizedUrl.includes('actorUsername=')) return normalizedUrl;
+    const sep = normalizedUrl.includes('?') ? '&' : '?';
     const role = encodeURIComponent(u.role || 'student');
     const actorUser = encodeURIComponent(u.username);
     const actorId = u.id ? `&actorId=${encodeURIComponent(u.id)}` : '';
-    return `${baseUrl}${sep}actorUsername=${actorUser}&actorRole=${role}${actorId}`;
+    return `${normalizedUrl}${sep}actorUsername=${actorUser}&actorRole=${role}${actorId}`;
   };
   if (file.fileUrl) return getApiEndpoint(appendActor(file.fileUrl));
-  if (file.id) return getApiEndpoint(appendActor(`api/download.php?id=${encodeURIComponent(file.id)}`));
+  if (file.id) return getApiEndpoint(appendActor(`api/files.php?action=download&id=${encodeURIComponent(file.id)}`));
   if (file.fileData) return file.fileData;
   if (!file.file_path) return '#';
   const storedName = String(file.file_path).split(/[/\\]/).pop();

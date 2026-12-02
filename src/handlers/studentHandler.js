@@ -16,8 +16,8 @@ import {
 } from './student/studentState.js?v=20261123_v6';
 import {
   checkStudentCompliance
-} from './student/studentHelpers.js?v=20261128_v11';
-import { checkStudentLateStatus } from './student/studentActions.js?v=20261128_v11';
+} from './student/studentHelpers.js?v=20261202_v4';
+import { checkStudentLateStatus } from './student/studentActions.js?v=20261202_v4';
 
 
 const STUDENT_ACTION_MAP = {

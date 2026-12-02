@@ -198,7 +198,7 @@ window.openTeacherStudentDocs = function(studentName) {
                     <td style="padding:10px 12px; text-align:right; white-space:nowrap;">
                       <div style="display:inline-flex; align-items:center; gap:5px; justify-content:flex-end;">
                         ${fileId ? `
-                          <button class="btn btn-secondary btn-small" type="button" onclick="window.previewTeacherDocument(${fileId}, '${docName.replace(/'/g, "\\'")}', '${(match.fileName || 'document.pdf').replace(/'/g, "\\'")}', '${studentName.replace(/'/g, "\\'")}', '${(match.fileUrl || ('api/download.php?id=' + fileId)).replace(/'/g, "\\'")}')" title="Preview and inspect document" style="font-size:11px; padding:4px 7px; display:inline-flex; align-items:center; gap:3px; font-weight:600; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe;">
+                          <button class="btn btn-secondary btn-small" type="button" onclick="window.previewTeacherDocument(${fileId}, '${docName.replace(/'/g, "\\'")}', '${(match.fileName || 'document.pdf').replace(/'/g, "\\'")}', '${studentName.replace(/'/g, "\\'")}', '${(match.fileUrl || ('api/files.php?action=download&id=' + fileId)).replace(/'/g, "\\'")}')" title="Preview and inspect document" style="font-size:11px; padding:4px 7px; display:inline-flex; align-items:center; gap:3px; font-weight:600; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe;">
                             <i class="fa-solid fa-eye"></i> View
                           </button>
                           ${isPending ? `
@@ -256,13 +256,13 @@ window.previewTeacherDocument = function(fileId, docName, fileName, studentName,
   const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext);
   const isPdf = ext === 'pdf';
   
-  const authUrl = getApiEndpoint(`api/download.php?id=${encodeURIComponent(fileId)}&actorUsername=${encodeURIComponent(teacherUser)}&actorRole=teacher&actorId=${encodeURIComponent(teacherId)}`);
+  const authUrl = getApiEndpoint(`api/files.php?action=download&id=${encodeURIComponent(fileId)}&actorUsername=${encodeURIComponent(teacherUser)}&actorRole=teacher&actorId=${encodeURIComponent(teacherId)}`);
   const liveMatch = (window.__teacherLiveFiles || []).find(f => Number(f.id) === Number(fileId));
   const isDocApproved = Boolean(liveMatch && liveMatch.status === 'approved');
   const isDocRejected = Boolean(liveMatch && (liveMatch.status === 'rejected' || liveMatch.status === 'returned'));
   const existingRemarks = liveMatch?.remarks || '';
 
-  openModal(`Preview: ${sanitizeHTML(docName)} &bull; ${sanitizeHTML(studentName)}`, `
+  openModal(`Preview: ${docName} • ${studentName}`, `
     <div style="padding:4px; max-width:880px; width:100%;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; padding:10px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
         <div style="display:flex; align-items:center; gap:8px;">
