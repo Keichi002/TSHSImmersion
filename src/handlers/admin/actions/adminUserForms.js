@@ -23,31 +23,14 @@ import {
   notifyStudentDeployed
 } from '../../../storage/connectivityBridge.js';
 
-const DEFAULT_TRACK_STRANDS = [
-  { code: 'TVL-ICT', label: 'TVL - Information and Communications Technology (ICT)' },
-  { code: 'TVL-HE', label: 'TVL - Home Economics (HE)' },
-  { code: 'TVL-IA', label: 'TVL - Industrial Arts (IA)' },
-  { code: 'TVL-AFA', label: 'TVL - Agri-Fishery Arts (AFA)' },
-  { code: 'STEM', label: 'Academic - Science, Technology, Engineering, and Mathematics (STEM)' },
-  { code: 'HUMSS', label: 'Academic - Humanities and Social Sciences (HUMSS)' },
-  { code: 'ABM', label: 'Academic - Accountancy, Business, and Management (ABM)' },
-  { code: 'GAS', label: 'Academic - General Academic Strand (GAS)' },
-  { code: 'Arts & Design', label: 'Arts and Design Track' },
-  { code: 'Sports', label: 'Sports Track' }
-];
-
 function getUnifiedTrackStrands(academicRecords = []) {
   const strandMap = new Map();
 
-  DEFAULT_TRACK_STRANDS.forEach(s => {
-    strandMap.set(s.code.toUpperCase(), { code: s.code, label: s.label });
-  });
-
   (academicRecords || []).forEach(r => {
-    const sc = String(r.strandCode || '').trim();
+    const sc = String(r.strandCode || r.strand_code || '').trim();
     if (!sc) return;
     const scUpper = sc.toUpperCase();
-    const sn = String(r.strandName || '').trim();
+    const sn = String(r.strandName || r.strand_name || '').trim();
     if (strandMap.has(scUpper)) {
       const existing = strandMap.get(scUpper);
       if (sn && !existing.label.toLowerCase().includes(sn.toLowerCase())) {
@@ -76,7 +59,11 @@ function setupTeacherTrackStrandCascading({
 
   const trackStrands = getUnifiedTrackStrands(academicRecords);
 
-  trackStrandSelect.innerHTML = '<option value="">-- Select Track / Strand --</option>';
+  if (trackStrands.length === 0) {
+    trackStrandSelect.innerHTML = '<option value="">-- No track / strand found (Add in Academic Setup) --</option>';
+  } else {
+    trackStrandSelect.innerHTML = '<option value="">-- Select Track / Strand --</option>';
+  }
   let matchedTrackStrand = '';
   const initNorm = String(initialTrackStrand || '').trim().toLowerCase();
 

@@ -46,4 +46,4 @@ export {
   setAdminContext,
   loadAdminKpis,
   ensureDatabaseReady
-} from './admin/adminActions.js?v=20261128_v10';
+} from './admin/adminActions.js?v=20261202_v2';
