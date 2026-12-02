@@ -35,7 +35,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261112_v1';
+} from '../teacherData.js?v=20261202_v3';
 import { BRIDGE_EVENTS, emitBridgeEvent } from '../../../storage/connectivityBridge.js';
 
 
@@ -52,7 +52,7 @@ window.openTeacherStudentDocs = function(studentName) {
     'Industry Assignment'
   ];
 
-  fetch(`api/files.php`).then(r => r.json()).then(json => {
+  fetch(getApiEndpoint('api/files.php')).then(r => r.json()).then(json => {
     const files = (json.success && Array.isArray(json.data)) ? json.data : [];
     if (files.length > 0) {
       window.__teacherLiveFiles = files;
@@ -507,40 +507,44 @@ window.approveStudentDocInDb = function(fileId, studentName, customRemarks = nul
       const teacherUser = currentUser?.username || 'flores';
       const teacherId = currentUser?.id || 9;
 
-      fetch('api/files.php', {
+      fetch(getApiEndpoint('api/files.php'), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: fileId, status: 'approved', remarks, actorUsername: teacherUser, actorRole: 'teacher', actorId: teacherId })
       }).then(r => r.json()).then(res => {
         if (res && res.success) {
           showToast('Document approved successfully.', 'success');
-          // — Bridge: notify Student and Admin that requirement was approved —
-          emitBridgeEvent(BRIDGE_EVENTS.DOCUMENT_APPROVED, {
-            fileId,
-            studentName,
-            status: 'approved',
-            remarks
-          }, currentUser);
+          try {
+            // — Bridge: notify Student and Admin that requirement was approved —
+            emitBridgeEvent(BRIDGE_EVENTS.DOCUMENT_APPROVED, {
+              fileId,
+              studentName,
+              status: 'approved',
+              remarks
+            }, currentUser);
 
-          if (Array.isArray(window.__teacherLiveFiles)) {
-            window.__teacherLiveFiles.forEach(f => {
-              if (Number(f.id) === Number(fileId)) {
-                f.status = 'approved';
-                if (remarks) f.remarks = remarks;
-              }
-            });
-            try { localStorage.setItem(`capstone_teacher_files_${teacherUser}`, JSON.stringify(window.__teacherLiveFiles)); } catch (e) {}
-          }
+            if (Array.isArray(window.__teacherLiveFiles)) {
+              window.__teacherLiveFiles.forEach(f => {
+                if (Number(f.id) === Number(fileId)) {
+                  f.status = 'approved';
+                  if (remarks) f.remarks = remarks;
+                }
+              });
+              try { localStorage.setItem(`capstone_teacher_files_${teacherUser}`, JSON.stringify(window.__teacherLiveFiles)); } catch (e) {}
+            }
 
-          if (typeof syncTeacherDataFromDatabase === 'function') {
-            syncTeacherDataFromDatabase(currentUser, true).finally(() => {
+            if (typeof syncTeacherDataFromDatabase === 'function') {
+              syncTeacherDataFromDatabase(currentUser, true).finally(() => {
+                window.openTeacherStudentDocs(studentName);
+                if (typeof window.refreshTeacherRosterDocBadges === 'function') window.refreshTeacherRosterDocBadges();
+                if (typeof window.renderWorkspace === 'function') window.renderWorkspace();
+              });
+            } else {
               window.openTeacherStudentDocs(studentName);
               if (typeof window.refreshTeacherRosterDocBadges === 'function') window.refreshTeacherRosterDocBadges();
-              if (typeof window.renderWorkspace === 'function') window.renderWorkspace();
-            });
-          } else {
-            window.openTeacherStudentDocs(studentName);
-            if (typeof window.refreshTeacherRosterDocBadges === 'function') window.refreshTeacherRosterDocBadges();
+            }
+          } catch (syncErr) {
+            console.warn('Post-approve UI refresh error:', syncErr);
           }
         } else {
           showToast(res.error || 'Failed to approve document.', 'error');
@@ -573,7 +577,7 @@ window.returnStudentDocInDb = function(fileId, studentName, customRemarks = null
       const teacherUser = currentUser?.username || 'teacher1';
       const teacherId = currentUser?.id || 55;
 
-      fetch('api/files.php', {
+      fetch(getApiEndpoint('api/files.php'), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: fileId, status: 'rejected', remarks, actorUsername: teacherUser, actorRole: 'teacher', actorId: teacherId })
@@ -659,7 +663,7 @@ window.approveAllStudentDocsInDb = function(fileIds, studentName, returnToStuden
 
       showToast(`Approving ${eligibleIds.length} pending document(s)...`, 'info');
 
-      fetch('api/files.php', {
+      fetch(getApiEndpoint('api/files.php'), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -675,34 +679,38 @@ window.approveAllStudentDocsInDb = function(fileIds, studentName, returnToStuden
       .then(res => {
         if (res && res.success) {
           showToast(`Successfully approved all ${eligibleIds.length} document(s).`, 'success');
-          emitBridgeEvent(BRIDGE_EVENTS.DOCUMENT_APPROVED, {
-            batch: true,
-            fileIds: eligibleIds,
-            studentName,
-            status: 'approved',
-            remarks
-          }, currentUser);
+          try {
+            emitBridgeEvent(BRIDGE_EVENTS.DOCUMENT_APPROVED, {
+              batch: true,
+              fileIds: eligibleIds,
+              studentName,
+              status: 'approved',
+              remarks
+            }, currentUser);
 
-          if (Array.isArray(window.__teacherLiveFiles)) {
-            window.__teacherLiveFiles.forEach(f => {
-              if (eligibleIds.includes(Number(f.id))) {
-                f.status = 'approved';
-                if (remarks) f.remarks = remarks;
-              }
-            });
-            try { localStorage.setItem(`capstone_teacher_files_${teacherUser}`, JSON.stringify(window.__teacherLiveFiles)); } catch (e) {}
-          }
-          if (typeof syncTeacherDataFromDatabase === 'function') {
-            syncTeacherDataFromDatabase(currentUser, true).finally(() => {
+            if (Array.isArray(window.__teacherLiveFiles)) {
+              window.__teacherLiveFiles.forEach(f => {
+                if (eligibleIds.includes(Number(f.id))) {
+                  f.status = 'approved';
+                  if (remarks) f.remarks = remarks;
+                }
+              });
+              try { localStorage.setItem(`capstone_teacher_files_${teacherUser}`, JSON.stringify(window.__teacherLiveFiles)); } catch (e) {}
+            }
+            if (typeof syncTeacherDataFromDatabase === 'function') {
+              syncTeacherDataFromDatabase(currentUser, true).finally(() => {
+                if (returnToStudentModal) window.openTeacherStudentDocs(studentName);
+                else closeModal();
+                if (typeof window.refreshTeacherRosterDocBadges === 'function') window.refreshTeacherRosterDocBadges();
+                if (typeof window.renderWorkspace === 'function') window.renderWorkspace();
+              });
+            } else {
               if (returnToStudentModal) window.openTeacherStudentDocs(studentName);
               else closeModal();
               if (typeof window.refreshTeacherRosterDocBadges === 'function') window.refreshTeacherRosterDocBadges();
-              if (typeof window.renderWorkspace === 'function') window.renderWorkspace();
-            });
-          } else {
-            if (returnToStudentModal) window.openTeacherStudentDocs(studentName);
-            else closeModal();
-            if (typeof window.refreshTeacherRosterDocBadges === 'function') window.refreshTeacherRosterDocBadges();
+            }
+          } catch (syncErr) {
+            console.warn('Post-approve UI refresh error:', syncErr);
           }
         } else {
           showToast(res?.error || 'Failed to approve documents.', 'error');
@@ -739,7 +747,7 @@ window.returnAllStudentDocsInDb = function(fileIds, studentName, returnToStudent
 
       showToast(`Denying ${fileIds.length} document(s)...`, 'info');
       const promises = fileIds.map(id => {
-        return fetch('api/files.php', {
+        return fetch(getApiEndpoint('api/files.php'), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id, status: 'rejected', remarks: reason, actorUsername: teacherUser, actorRole: 'teacher', actorId: teacherId })

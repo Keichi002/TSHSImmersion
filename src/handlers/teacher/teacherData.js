@@ -826,7 +826,7 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
     // 8. Sync Custom Teacher Activities from MySQL
   const actQs = new URLSearchParams({ include_hidden: '1' });
   if (teacherUser) actQs.set('actorUsername', teacherUser);
-  if (activeUser?.role) actQs.set('actorRole', activeUser.role);
+  if (resolvedTeacher?.role) actQs.set('actorRole', resolvedTeacher.role);
   if (teacherId) actQs.set('actorId', String(teacherId));
   const pCustomActs = fetch(getApiEndpoint(`api/teacher-activities.php?${actQs.toString()}`)).then(r => r.json()).then(res => {
     if (res && res.success && Array.isArray(res.data?.activities)) {

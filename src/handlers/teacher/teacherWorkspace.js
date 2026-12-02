@@ -40,7 +40,7 @@ import {
   hasStudentCompletedDocs,
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261128_v6';
+} from './teacherData.js?v=20261202_v3';
 import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261128_v3';
 import { getAllPartners, createPartner, updatePartner } from '../../storage/partnerStorage.js';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
@@ -2081,9 +2081,6 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
             <!-- Group expand/collapse buttons -->
             <button type="button" id="btnJournalExpandAll" class="btn btn-secondary btn-small" onclick="window.expandAllStudentJournalGroups()" title="Expand all student sections" style="font-size:13.5px; height:34px; border-radius:6px;">Expand All</button>
             <button type="button" id="btnJournalCollapseAll" class="btn btn-secondary btn-small" onclick="window.collapseAllStudentJournalGroups()" title="Collapse all student sections" style="font-size:13.5px; height:34px; border-radius:6px;">Collapse All</button>
-            <button type="button" class="btn btn-secondary btn-small" onclick="window.navigateToSection ? window.navigateToSection('Activity Bank') : (window.selectSection && window.selectSection('Activity Bank'))" title="Manage Custom Activities in Activity Bank" style="font-size:13.5px; height:34px; border-radius:6px; display:inline-flex; align-items:center; gap:6px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-weight:600;">
-              ${faIcon('layer-group')} Activity Bank
-            </button>
           </div>
         </div>
 
@@ -7303,7 +7300,7 @@ window.approveAllStudentDocsInDb = function(fileIds, studentName, returnToStuden
 
       showToast(`Approving ${eligibleIds.length} pending document(s)...`, 'info');
 
-      fetch('api/files.php', {
+      fetch(getApiEndpoint('api/files.php'), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -7319,26 +7316,30 @@ window.approveAllStudentDocsInDb = function(fileIds, studentName, returnToStuden
       .then(res => {
         if (res && res.success) {
           showToast(`Successfully approved all ${eligibleIds.length} document(s).`, 'success');
-          if (Array.isArray(window.__teacherLiveFiles)) {
-            window.__teacherLiveFiles.forEach(f => {
-              if (eligibleIds.includes(Number(f.id))) {
-                f.status = 'approved';
-                if (remarks) f.remarks = remarks;
-              }
-            });
-            try { localStorage.setItem(`capstone_teacher_files_${teacherUser}`, JSON.stringify(window.__teacherLiveFiles)); } catch (e) {}
-          }
-          if (typeof syncTeacherDataFromDatabase === 'function') {
-            syncTeacherDataFromDatabase(currentUser, true).finally(() => {
+          try {
+            if (Array.isArray(window.__teacherLiveFiles)) {
+              window.__teacherLiveFiles.forEach(f => {
+                if (eligibleIds.includes(Number(f.id))) {
+                  f.status = 'approved';
+                  if (remarks) f.remarks = remarks;
+                }
+              });
+              try { localStorage.setItem(`capstone_teacher_files_${teacherUser}`, JSON.stringify(window.__teacherLiveFiles)); } catch (e) {}
+            }
+            if (typeof syncTeacherDataFromDatabase === 'function') {
+              syncTeacherDataFromDatabase(currentUser, true).finally(() => {
+                if (returnToStudentModal) window.openTeacherStudentDocs(studentName);
+                else closeModal();
+                if (typeof window.refreshTeacherRosterDocBadges === 'function') window.refreshTeacherRosterDocBadges();
+                if (typeof window.renderWorkspace === 'function') window.renderWorkspace();
+              });
+            } else {
               if (returnToStudentModal) window.openTeacherStudentDocs(studentName);
               else closeModal();
               if (typeof window.refreshTeacherRosterDocBadges === 'function') window.refreshTeacherRosterDocBadges();
-              if (typeof window.renderWorkspace === 'function') window.renderWorkspace();
-            });
-          } else {
-            if (returnToStudentModal) window.openTeacherStudentDocs(studentName);
-            else closeModal();
-            if (typeof window.refreshTeacherRosterDocBadges === 'function') window.refreshTeacherRosterDocBadges();
+            }
+          } catch (syncErr) {
+            console.warn('Post-approve UI refresh error:', syncErr);
           }
         } else {
           showToast(res?.error || 'Failed to approve documents.', 'error');
