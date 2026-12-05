@@ -63,8 +63,27 @@ export async function checkStudentInfoSheetStatus(user = null) {
   }
 
   try {
-    const res = await fetch('api/student-info-sheet.php', {
+    const profile = activeUser.config?.sections?.Profile || {};
+    const params = new URLSearchParams();
+    if (username) {
+      params.set('username', username);
+      params.set('actorUsername', username);
+    }
+    if (activeUser.role) params.set('actorRole', activeUser.role);
+    if (activeUser.id || activeUser.userId) {
+      const uid = String(activeUser.id || activeUser.userId);
+      params.set('userId', uid);
+      params.set('actorId', uid);
+    }
+    if (activeUser.lrn || profile.lrn) params.set('lrn', String(activeUser.lrn || profile.lrn));
+    const displayName = activeUser.fullName || activeUser.displayName || profile.fullName || '';
+    if (displayName) params.set('studentName', displayName);
+    const email = activeUser.email || profile.email || '';
+    if (email) params.set('email', email);
+    const qStr = params.toString() ? `?${params.toString()}` : '';
+    const res = await fetch(`api/student-info-sheet.php${qStr}`, {
       method: 'GET',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' }
     });
     if (res.ok) {
@@ -93,6 +112,10 @@ export async function openStudentInfoSheetModal(targetSection = null) {
 
   const activeUser = window.currentUser || {};
   const currentUsername = String(activeUser.username || '').trim().toLowerCase();
+
+  if (activeUser.role === 'student' && !window.__studentInfoSheetData) {
+    await checkStudentInfoSheetStatus(activeUser);
+  }
 
   const profile = activeUser.config?.sections?.Profile || {};
   const sheet = window.__studentInfoSheetData || {};
@@ -750,10 +773,23 @@ export async function openStudentInfoSheetModal(targetSection = null) {
       }
 
       try {
+        const submitUser = window.currentUser || activeUser || {};
+        const submitProfile = submitUser.config?.sections?.Profile || {};
+        const submitBody = {
+          ...payload,
+          actorUsername: submitUser.username || '',
+          actorRole: submitUser.role || 'student',
+          actorId: submitUser.id || submitUser.userId || null,
+          actorEmail: submitUser.email || submitProfile.email || payload.email_address || '',
+          username: submitUser.username || '',
+          userId: submitUser.id || submitUser.userId || null,
+          lrn: submitUser.lrn || submitProfile.lrn || ''
+        };
         const res = await fetch('api/student-info-sheet.php', {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(submitBody)
         });
 
         const data = await res.json();
@@ -866,6 +902,7 @@ export async function viewStudentInfoSheet(studentId, studentName = 'Student', m
   `);
 
   try {
+    const viewerUser = window.currentUser || {};
     const params = new URLSearchParams();
     if (studentId !== undefined && studentId !== null && String(studentId).trim() !== '') {
       params.set('studentId', String(studentId).trim());
@@ -879,7 +916,16 @@ export async function viewStudentInfoSheet(studentId, studentName = 'Student', m
     if (meta && meta.username) {
       params.set('username', String(meta.username).trim());
     }
-    const res = await fetch(`api/student-info-sheet.php?${params.toString()}`);
+    if (meta && meta.email) {
+      params.set('email', String(meta.email).trim());
+    }
+    if (viewerUser.username) params.set('actorUsername', String(viewerUser.username));
+    if (viewerUser.role) params.set('actorRole', String(viewerUser.role));
+    if (viewerUser.id || viewerUser.userId) params.set('actorId', String(viewerUser.id || viewerUser.userId));
+    const res = await fetch(`api/student-info-sheet.php?${params.toString()}`, {
+      method: 'GET',
+      credentials: 'include'
+    });
     const data = await res.json();
     if (!res.ok || !data.success || !data.data?.exists) {
       openModal(`Student Information Sheet - ${sanitizeHTML(studentName)}`, `

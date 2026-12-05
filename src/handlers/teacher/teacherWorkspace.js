@@ -6374,7 +6374,7 @@ window.openTeacherStudentDossier = async function(studentName) {
                 <i class="fa-solid fa-user-pen"></i> Edit Details
               </button>
               ${hasSis && studentIdForSis ? `
-                <button type="button" class="btn btn-secondary btn-small" onclick="window.viewStudentInfoSheet(${studentIdForSis}, '${safeName}')" style="font-size:13.5px; padding:3px 8px; background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;">
+                <button type="button" class="btn btn-secondary btn-small" onclick="window.viewStudentInfoSheet('${sanitizeHTML(String(studentIdForSis))}', '${safeName}', { lrn: '${sanitizeHTML(prof.lrn || '')}', username: '${sanitizeHTML(dbStudent?.portal_username || prof.username || '')}', email: '${sanitizeHTML(prof.email || '')}' })" style="font-size:13.5px; padding:3px 8px; background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;">
                   <i class="fa-solid fa-id-card"></i> View Full Info Sheet
                 </button>
               ` : ''}

@@ -7,15 +7,15 @@ import { checkStudentLateStatus } from './studentActions.js?v=20261205_v5';
 import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20261205_v5';
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20261205_v5';
 
-import { renderStudentDashboard, renderStudentExecutiveOverview } from './sections/studentDashboardSection.js?v=20261129_v1';
-import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261205_v5';
-import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261128_v11';
-import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261128_v4';
-import { renderStudentReports } from './sections/studentJournalSection.js?v=20261128_v4';
-import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261205_v5';
-import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261128_v4';
-import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261129_v1';
-import { renderStudentSettings } from './sections/studentSettingsSection.js?v=20261205_v2';
+import { renderStudentDashboard, renderStudentExecutiveOverview } from './sections/studentDashboardSection.js?v=20261205_v8';
+import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261205_v8';
+import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261205_v8';
+import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261205_v8';
+import { renderStudentReports } from './sections/studentJournalSection.js?v=20261205_v8';
+import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261205_v8';
+import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261205_v8';
+import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261205_v8';
+import { renderStudentSettings } from './sections/studentSettingsSection.js?v=20261205_v8';
 import { renderStudentHelp } from './sections/studentHelpSection.js?v=20261128_v4';
 
 let currentUser = window.currentUser || null;

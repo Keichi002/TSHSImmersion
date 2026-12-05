@@ -193,7 +193,7 @@ function openStudentDossier(studentId) {
           <button class="btn btn-primary" type="button" onclick="window.supervisorOpenAppraisal('${sanitizeHTML(student.id)}')">${faIcon('clipboard-user', 'solid')} Open Evaluation</button>
         `}
 
-        <button class="btn btn-secondary" type="button" onclick="window.viewStudentInfoSheet('${sanitizeHTML(student.dbId || student.id || student.name)}', '${sanitizeHTML(student.name)}', { lrn: '${sanitizeHTML(student.lrn || '')}', username: '${sanitizeHTML(student.username || '')}' })">${faIcon('id-card', 'solid')} View Info Sheet</button>
+        <button class="btn btn-secondary" type="button" onclick="window.viewStudentInfoSheet('${sanitizeHTML(student.dbId || student.id || student.name)}', '${sanitizeHTML(student.name)}', { lrn: '${sanitizeHTML(student.lrn || '')}', username: '${sanitizeHTML(student.username || '')}', email: '${sanitizeHTML(student.email || '')}' })">${faIcon('id-card', 'solid')} View Info Sheet</button>
         <button class="btn btn-secondary" type="button" onclick="window.supervisorViewStudentActivities('${sanitizeHTML(student.dbId || student.id || student.name)}', '${sanitizeHTML(student.name)}')">${faIcon('book-bookmark', 'solid')} Activities</button>
 
 
