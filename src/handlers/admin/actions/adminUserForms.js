@@ -59,7 +59,7 @@ function parseCompanyAssignmentsList(raw) {
   return out;
 }
 
-function buildCompanyChecklistMarkup({ prefix, partners = [], selectedList = [] }) {
+function buildCompanyChecklistMarkup({ prefix, partners = [], selectedList = [], isRequired = false }) {
   const selectedNorm = new Set(selectedList.map(c => String(c || '').trim().toLowerCase()).filter(Boolean));
   const seenNorm = new Set();
   const companyNames = [];
@@ -80,9 +80,13 @@ function buildCompanyChecklistMarkup({ prefix, partners = [], selectedList = [] 
     companyNames.push(clean);
   });
 
+  const placeholderText = isRequired
+    ? '-- Required: Select Partner Company / Companies --'
+    : '-- Optional: Select Partner Company / Companies --';
+
   const renderTriggerPills = (selected) => {
     if (!selected || selected.length === 0) {
-      return `<span style="color:#64748b; font-weight:500; font-size:14px;">-- Optional: Select Partner Company / Companies --</span>`;
+      return `<span style="color:#64748b; font-weight:500; font-size:14px;">${placeholderText}</span>`;
     }
     return selected.map((name) => (
       `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; background:#0f766e; color:#ffffff; font-size:12.5px; font-weight:600; box-shadow:0 1px 2px rgba(15,118,110,0.2);">
@@ -108,13 +112,21 @@ function buildCompanyChecklistMarkup({ prefix, partners = [], selectedList = [] 
           </label>
         `;
       }).join('')
-    : `<div style="padding:14px; text-align:center; color:#64748b; font-size:13.5px;">No partner companies found yet. Add partner companies in Industry Partners first, or leave unassigned.</div>`;
+    : `<div style="padding:14px; text-align:center; color:#64748b; font-size:13.5px;">No partner companies found yet. Add partner companies in Industry Partners first.</div>`;
+
+  const reqBadgeHtml = isRequired
+    ? `<span class="required-star">*</span> <span style="font-weight:500; color:#64748b; font-size:13px;">(Required &bull; Multi-Select Dropdown)</span>`
+    : `<span style="font-weight:500; color:#64748b; font-size:13px;">(Optional &bull; Multi-Select Dropdown)</span>`;
+
+  const hintText = isRequired
+    ? 'Required for Teacher Monitor: Select at least one partner company from the dropdown (selected options highlight in teal). Only selected companies will appear on their MOA page (1 MOA per assigned company).'
+    : 'Optional: Click the dropdown above to pick one or more partner companies (selected options highlight in teal). Only selected companies will appear on their MOA page (1 MOA per assigned company).';
 
   return `
-    <div class="user-field-group full-width" id="${prefix}CompanyDropdownRoot" style="position:relative;">
+    <div class="user-field-group full-width" id="${prefix}CompanyDropdownRoot" data-required="${isRequired ? '1' : '0'}" style="position:relative;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
         <label for="${prefix}CompanyDropdownTrigger" style="margin:0;">
-          Assigned Partner Company / Companies <span style="font-weight:500; color:#64748b; font-size:13px;">(Optional &bull; Multi-Select Dropdown)</span>
+          Assigned Partner Company / Companies <span id="${prefix}CompanyReqTag">${reqBadgeHtml}</span>
         </label>
         <div style="display:flex; align-items:center; gap:8px;">
           <span id="${prefix}CompanyCountBadge" style="font-size:12.5px; font-weight:700; color:#0f766e; background:rgba(13,148,136,0.1); padding:3px 9px; border-radius:999px;">
@@ -150,15 +162,20 @@ function buildCompanyChecklistMarkup({ prefix, partners = [], selectedList = [] 
         </div>
       </div>
 
-      <span class="user-field-hint">Optional: Click the dropdown above to pick one or more partner companies (selected options highlight in teal). Only selected companies will appear on their MOA page.</span>
+      <span id="${prefix}CompanyFieldHint" class="user-field-hint">${hintText}</span>
     </div>
   `;
 }
 
 function syncCompanyDropdownVisuals(prefix) {
+  const rootEl = document.getElementById(`${prefix}CompanyDropdownRoot`);
   const listContainer = document.getElementById(`${prefix}CompanyListContainer`);
   const countBadge = document.getElementById(`${prefix}CompanyCountBadge`);
   const triggerContent = document.getElementById(`${prefix}CompanyTriggerContent`);
+  const isRequired = rootEl?.dataset?.required === '1';
+  const placeholderText = isRequired
+    ? '-- Required: Select Partner Company / Companies --'
+    : '-- Optional: Select Partner Company / Companies --';
   const checkboxes = listContainer ? Array.from(listContainer.querySelectorAll(`.${prefix}-company-checkbox`)) : [];
   const selectedNames = [];
 
@@ -187,7 +204,7 @@ function syncCompanyDropdownVisuals(prefix) {
   if (countBadge) countBadge.textContent = `${selectedNames.length} selected`;
   if (triggerContent) {
     if (selectedNames.length === 0) {
-      triggerContent.innerHTML = `<span style="color:#64748b; font-weight:500; font-size:14px;">-- Optional: Select Partner Company / Companies --</span>`;
+      triggerContent.innerHTML = `<span style="color:#64748b; font-weight:500; font-size:14px;">${placeholderText}</span>`;
     } else {
       triggerContent.innerHTML = selectedNames.map((name) => (
         `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; background:#0f766e; color:#ffffff; font-size:12.5px; font-weight:600; box-shadow:0 1px 2px rgba(15,118,110,0.2);">
@@ -197,6 +214,30 @@ function syncCompanyDropdownVisuals(prefix) {
       )).join('');
     }
   }
+}
+
+function setCompanyChecklistRequired(prefix, isRequired) {
+  const rootEl = document.getElementById(`${prefix}CompanyDropdownRoot`);
+  if (rootEl) rootEl.dataset.required = isRequired ? '1' : '0';
+  const reqTagEl = document.getElementById(`${prefix}CompanyReqTag`);
+  if (reqTagEl) {
+    reqTagEl.innerHTML = isRequired
+      ? `<span class="required-star">*</span> <span style="font-weight:500; color:#64748b; font-size:13px;">(Required &bull; Multi-Select Dropdown)</span>`
+      : `<span style="font-weight:500; color:#64748b; font-size:13px;">(Optional &bull; Multi-Select Dropdown)</span>`;
+  }
+  const secTagEl = document.getElementById(`${prefix}CompanySectionReqTag`);
+  if (secTagEl) {
+    secTagEl.innerHTML = isRequired
+      ? `<span class="required-star">*</span> <span style="font-weight:600; font-size:13px; color:#b91c1c; margin-left:4px;">(Required for Teacher Monitor)</span>`
+      : `<span style="font-weight:500; font-size:13px; color:#64748b; margin-left:6px;">(Optional)</span>`;
+  }
+  const hintEl = document.getElementById(`${prefix}CompanyFieldHint`);
+  if (hintEl) {
+    hintEl.textContent = isRequired
+      ? 'Required for Teacher Monitor: Select at least one partner company from the dropdown (selected options highlight in teal). Only selected companies will appear on their MOA page (1 MOA per assigned company).'
+      : 'Optional: Click the dropdown above to pick one or more partner companies (selected options highlight in teal). Only selected companies will appear on their MOA page (1 MOA per assigned company).';
+  }
+  syncCompanyDropdownVisuals(prefix);
 }
 
 function bindCompanyChecklistWidget(prefix) {
@@ -522,10 +563,12 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
     return `<option value="${escapeHtml(pName)}" ${isSel ? 'selected' : ''}>${escapeHtml(pName)}</option>`;
   }).join('');
 
+  const isCreateMonRequired = selectedRole.toLowerCase() === 'monitor';
   const addMonCompanyChecklistHtml = buildCompanyChecklistMarkup({
     prefix: 'addMon',
     partners,
-    selectedList: initialMonCompanies
+    selectedList: initialMonCompanies,
+    isRequired: isCreateMonRequired
   });
 
   const currentTeacherStrand = String(initialValues.track || initialValues.strand || '').trim();
@@ -700,10 +743,10 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
           </div>
         </div>
 
-        <!-- Role Specific: Teacher / Monitor Partner Companies (Optional Multi-Select) -->
+        <!-- Role Specific: Teacher / Monitor Partner Companies -->
         <div id="teacherMonitorCompanyWrap" class="user-form-section" style="${['teacher', 'adviser', 'monitor'].includes(selectedRole.toLowerCase()) ? '' : 'display:none;'}">
           <div class="user-form-section-title">
-            <i class="fa-solid fa-building-shield"></i> MOA Monitoring Company Assignment <span style="font-weight:500; font-size:13px; color:#64748b; margin-left:6px;">(Optional)</span>
+            <i class="fa-solid fa-building-shield"></i> MOA Monitoring Company Assignment <span id="addMonCompanySectionReqTag">${selectedRole.toLowerCase() === 'monitor' ? '<span class="required-star">*</span> <span style="font-weight:600; font-size:13px; color:#b91c1c; margin-left:4px;">(Required for Teacher Monitor)</span>' : '<span style="font-weight:500; font-size:13px; color:#64748b; margin-left:6px;">(Optional)</span>'}</span>
           </div>
           <div class="user-form-grid">
             ${addMonCompanyChecklistHtml}
@@ -854,6 +897,7 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
         if (supWrap) supWrap.style.display = roleLower === 'supervisor' ? 'block' : 'none';
         if (teachWrap) teachWrap.style.display = isTeacherAdviser ? 'block' : 'none';
         if (monCompWrap) monCompWrap.style.display = isMoaMonitorRole ? 'block' : 'none';
+        setCompanyChecklistRequired('addMon', roleLower === 'monitor');
         if (!isTeacherAdviser) {
           const trackSelect = document.getElementById('userTrackAssignment');
           const sectionSelect = document.getElementById('userSectionAssignment');
@@ -957,6 +1001,9 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
       if (roleLower === 'teacher') {
         if (!values.track?.toString().trim()) errors.push({ field: 'track', message: 'Track / Strand is required for teacher accounts.' });
         if (!values.sectionAssignment?.toString().trim()) errors.push({ field: 'sectionAssignment', message: 'Assigned Section is required.' });
+      }
+      if (roleLower === 'monitor' && getCreateMonitorCompanies().length === 0) {
+        errors.push({ field: 'addMonCompanyDropdownTrigger', message: 'At least one Partner Host Company is required for Teacher Monitor accounts.' });
       }
       if (roleLower === 'supervisor' && !values.companyAssignment?.toString().trim()) {
         errors.push({ field: 'companyAssignment', message: 'Partner host company assignment is required for Supervisor accounts.' });
@@ -1216,7 +1263,8 @@ const openEditUserModal = async (initialValues = {}) => {
   const editMonCompanyChecklistHtml = buildCompanyChecklistMarkup({
     prefix: 'editMon',
     partners,
-    selectedList: initialEditMonCompanies
+    selectedList: initialEditMonCompanies,
+    isRequired: role.toLowerCase() === 'monitor'
   });
 
   const content = `
@@ -1401,10 +1449,10 @@ const openEditUserModal = async (initialValues = {}) => {
           </div>
         </div>
 
-        <!-- Dynamic Role Assignment Field: Teacher / Monitor Partner Companies (Optional Multi-Select) -->
+        <!-- Dynamic Role Assignment Field: Teacher / Monitor Partner Companies -->
         <div id="editTeacherMonitorCompanyWrap" class="user-form-section" style="${['teacher', 'adviser', 'monitor'].includes(role.toLowerCase()) ? '' : 'display:none;'}">
           <div class="user-form-section-title">
-            <i class="fa-solid fa-building-shield"></i> MOA Monitoring Company Assignment <span style="font-weight:500; font-size:13px; color:#64748b; margin-left:6px;">(Optional)</span>
+            <i class="fa-solid fa-building-shield"></i> MOA Monitoring Company Assignment <span id="editMonCompanySectionReqTag">${role.toLowerCase() === 'monitor' ? '<span class="required-star">*</span> <span style="font-weight:600; font-size:13px; color:#b91c1c; margin-left:4px;">(Required for Teacher Monitor)</span>' : '<span style="font-weight:500; font-size:13px; color:#64748b; margin-left:6px;">(Optional)</span>'}</span>
           </div>
           <div class="user-form-grid">
             ${editMonCompanyChecklistHtml}
@@ -1492,6 +1540,7 @@ const openEditUserModal = async (initialValues = {}) => {
         if (editSupWrap) editSupWrap.style.display = val === 'supervisor' ? 'block' : 'none';
         if (editTeachWrap) editTeachWrap.style.display = isTeacherAdviser ? 'block' : 'none';
         if (editMonCompWrap) editMonCompWrap.style.display = isMoaMonitorRole ? 'block' : 'none';
+        setCompanyChecklistRequired('editMon', val === 'monitor');
         if (!isTeacherAdviser) {
           const trackSelect = document.getElementById('editUserTrackAssignment');
           const sectionSelect = document.getElementById('editUserSectionAssignment');
@@ -1585,6 +1634,9 @@ const openEditUserModal = async (initialValues = {}) => {
       if (roleLower === 'teacher') {
         if (!values.track?.toString().trim()) errors.push({ field: 'track', message: 'Track / Strand is required for teacher accounts.' });
         if (!values.sectionAssignment?.toString().trim()) errors.push({ field: 'sectionAssignment', message: 'Assigned Section is required.' });
+      }
+      if (roleLower === 'monitor' && getEditMonitorCompanies().length === 0) {
+        errors.push({ field: 'editMonCompanyDropdownTrigger', message: 'At least one Partner Host Company is required for Teacher Monitor accounts.' });
       }
       if (roleLower === 'supervisor' && !values.companyAssignment?.toString().trim()) {
         errors.push({ field: 'companyAssignment', message: 'Assigned Partner Company is required for Supervisors.' });
