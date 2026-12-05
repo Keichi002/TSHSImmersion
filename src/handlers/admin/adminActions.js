@@ -274,7 +274,7 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
 
           openConfirmModal({
             title: `Send Account Information — ${name}`,
-            message: `Dispatch real account credentials and newly generated PIN to ${name} (${email})?`,
+            message: `Dispatch real account credentials and newly generated password to ${name} (${email})?`,
             confirmLabel: 'Send Credentials Email',
             onConfirm: async () => {
               try {
@@ -305,7 +305,7 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
         case 'send-all-accounts': {
           openConfirmModal({
             title: 'Send All User Accounts',
-            message: 'Dispatch login credentials and active PINs to ALL active system users with registered email addresses? This runs real background email delivery.',
+            message: 'Dispatch login credentials and newly generated passwords to ALL active system users with registered email addresses? This runs real background email delivery.',
             confirmLabel: 'Start Bulk Email Dispatch',
             onConfirm: async () => {
               try {

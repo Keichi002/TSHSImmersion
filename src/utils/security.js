@@ -10,11 +10,66 @@ export function sanitizeHTML(str) {
   return s.replace(/[&<>"'/]/g, char => map[char]);
 }
 
+export function generateComplexPassword(length = 12) {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnopqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '!@#$%*?';
+  const all = upper + lower + digits + symbols;
+  const targetLen = Math.max(8, Number(length) || 12);
+
+  const randInt = (max) => {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      const limit = Math.floor(0x100000000 / max) * max;
+      let val;
+      do {
+        crypto.getRandomValues(buf);
+        val = buf[0];
+      } while (val >= limit);
+      return val % max;
+    }
+    return Math.floor(Math.random() * max);
+  };
+
+  const pick = (pool) => pool[randInt(pool.length)];
+  const chars = [
+    pick(upper), pick(upper),
+    pick(lower), pick(lower),
+    pick(digits), pick(digits),
+    pick(symbols), pick(symbols),
+  ];
+
+  while (chars.length < targetLen) {
+    chars.push(pick(all));
+  }
+
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = randInt(i + 1);
+    const tmp = chars[i];
+    chars[i] = chars[j];
+    chars[j] = tmp;
+  }
+
+  return chars.join('');
+}
+
+export function validateComplexPassword(password) {
+  const value = String(password || '');
+  if (value.length < 8) {
+    return 'Password must be at least 8 characters long.';
+  }
+  if (!/[A-Z]/.test(value) || !/[a-z]/.test(value) || !/[0-9]/.test(value) || !/[^a-zA-Z0-9\s]/.test(value)) {
+    return 'Password must include uppercase, lowercase, a number, and a special character.';
+  }
+  return null;
+}
+
 export function validateInput(value, type) {
   if (!value) return false;
   switch (type) {
     case 'username': return /^[a-zA-Z0-9_]{3,20}$/.test(value);
-    case 'pin': return String(value).trim().length >= 4;
+    case 'password': return String(value).trim().length >= 4;
     default: return true;
   }
 }
@@ -181,6 +236,8 @@ if (typeof window !== 'undefined') {
   window.showToast = showToast;
   window.confirmAction = confirmAction;
   window.sanitizeHTML = sanitizeHTML;
+  window.generateComplexPassword = generateComplexPassword;
+  window.validateComplexPassword = validateComplexPassword;
 
   
   document.addEventListener('click', (e) => {

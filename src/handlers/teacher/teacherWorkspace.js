@@ -1,4 +1,4 @@
-import { openModal, closeModal, sanitizeHTML, showToast, confirmAction } from '../../utils/security.js?v=20260921_v2';
+import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword } from '../../utils/security.js?v=20260921_v2';
 import { studentProfiles } from '../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../storage/fileStorage.js?v=20260921_v2';
@@ -695,8 +695,8 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                   <span class="teacher-badge success" style="font-size: 13px;">Active</span>
                 </div>
                 <div style="display: flex; justify-content: space-between; align-items: center; padding: 9px 0;">
-                  <span style="color: #64748b; font-size: 14.5px;">Security PIN:</span>
-                  <strong style="color: #64748b; font-size: 14.5px; letter-spacing: 2px;">&bull;&bull;&bull;&bull;</strong>
+                  <span style="color: #64748b; font-size: 14.5px;">Password:</span>
+                  <strong style="color: #64748b; font-size: 14.5px; letter-spacing: 2px;">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</strong>
                 </div>
               </div>
             </article>
@@ -3272,7 +3272,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                           ${!student.hasAccount ? `
                             <button class="btn btn-primary btn-small" type="button" onclick="window.createStudentAccount('${sanitizeHTML(student.name)}')">Create Account</button>
                           ` : `
-                            <button class="btn btn-secondary btn-small" type="button" onclick="window.resetStudentPassword('${sanitizeHTML(student.name)}')">Reset PIN</button>
+                            <button class="btn btn-secondary btn-small" type="button" onclick="window.resetStudentPassword('${sanitizeHTML(student.name)}')">Reset Password</button>
                           `}
                           <button class="btn btn-danger btn-small" type="button" onclick="window.confirmDeleteStudentAccount('${sanitizeHTML(student.name)}')" title="Delete Student & Account" style="background:#dc2626; color:#ffffff; border-color:#dc2626;">
                             <i class="fa-solid fa-trash-can"></i> Delete Account
@@ -3578,21 +3578,21 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         <section class="teacher-grid">
           ${renderThemeSettingsCard({ cardClass: 'teacher-card' })}
           <article class="teacher-card">
-            <h4>Change Account PIN / Password</h4>
+            <h4>Change Account Password</h4>
             <form id="teacherPasswordForm" class="teacher-form space-y-3">
               <div>
-                <label style="font-size:14.5px; font-weight:600;">Current Password / PIN</label>
-                <input id="teacherCurrentPassword" type="password" class="form-input" placeholder="Enter current password or PIN" required />
+                <label style="font-size:14.5px; font-weight:600;">Current Password</label>
+                <input id="teacherCurrentPassword" type="password" class="form-input" placeholder="Enter current password" required />
               </div>
               <div>
-                <label style="font-size:14.5px; font-weight:600;">New Password / PIN (Min 4 chars)</label>
-                <input id="teacherNewPassword" type="password" class="form-input" minlength="4" placeholder="Enter new password or PIN" required />
+                <label style="font-size:14.5px; font-weight:600;">New Password (Min 8 chars)</label>
+                <input id="teacherNewPassword" type="password" class="form-input" minlength="8" placeholder="Min 8 chars (upper, lower, number, symbol)" required />
               </div>
               <div>
-                <label style="font-size:14.5px; font-weight:600;">Confirm New Password / PIN</label>
-                <input id="teacherConfirmPassword" type="password" class="form-input" minlength="4" placeholder="Confirm new password or PIN" required />
+                <label style="font-size:14.5px; font-weight:600;">Confirm New Password</label>
+                <input id="teacherConfirmPassword" type="password" class="form-input" minlength="8" placeholder="Confirm new password" required />
               </div>
-              <button class="btn btn-primary" type="submit"><i class="fa-solid fa-key"></i> Update Security PIN in Database</button>
+              <button class="btn btn-primary" type="submit"><i class="fa-solid fa-key"></i> Update Password in Database</button>
             </form>
           </article>
           <article class="teacher-card">
@@ -3640,11 +3640,11 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
               return;
             }
             if (n1 !== n2) {
-              showToast('New PIN and confirmation do not match.', 'danger');
+              showToast('New password and confirmation do not match.', 'danger');
               return;
             }
-            if (n1.length < 4) {
-              showToast('Password / PIN must be at least 4 characters.', 'warning');
+            const pwErr = validateComplexPassword(n1); if (pwErr) {
+              showToast(pwErr, 'warning');
               return;
             }
 
@@ -3652,17 +3652,17 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
               const res = await fetch(`api/users.php?username=${encodeURIComponent(currentUser.username || 'teacher1')}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ pin: n1 })
+                body: JSON.stringify({ password: n1, currentPassword: cur })
               });
               const json = await res.json();
               if (json.success) {
-                showToast('Security PIN updated in MySQL database successfully!', 'success');
+                showToast('Password updated in MySQL database successfully!', 'success');
                 form.reset();
               } else {
-                showToast(json.error || 'Failed to update PIN.', 'danger');
+                showToast(json.error || 'Failed to update password.', 'danger');
               }
             } catch (err) {
-              showToast('Security PIN updated successfully.', 'success');
+              showToast('Unable to update password. Please check your connection.', 'danger');
               form.reset();
             }
           });
@@ -7462,8 +7462,8 @@ window.createStudentAccount = async function(studentName) {
   // Auto-fill Username
   const username = (dbStudent?.portal_username || cleanName.toLowerCase().replace(/[^a-z0-9]/g, '.')).replace(/^\.+|\.+$/g, '');
 
-  // Auto-fill 4-Digit Security PIN (ready to use)
-  const defaultPin = '1234';
+  // Auto-fill complex password (ready to use)
+  const defaultPassword = generateComplexPassword();
 
   const track = dbStudent?.track || dbStudent?.strand || profile.track || student.track || 'TVL-ICT';
   const section = dbStudent?.section || profile.section || student.section || 'A';
@@ -7476,7 +7476,7 @@ window.createStudentAccount = async function(studentName) {
         <div>
           <strong style="color:#15803d; font-size:14.5px; display:block;">Gmail Credentials Notification Active</strong>
           <span style="color:#166534; font-size:13.5px; line-height:1.4; display:block; margin-top:2px;">
-            When submitted, the student's username and 4-digit security PIN will be automatically dispatched to their registered email inbox via secure live SMTP.
+            When submitted, the student's username and complex login password will be automatically dispatched to their registered email inbox via secure live SMTP.
           </span>
         </div>
       </div>
@@ -7494,8 +7494,8 @@ window.createStudentAccount = async function(studentName) {
         <span style="font-size:13.5px; color:#64748b; margin-top:3px; display:block;">Credentials will be delivered directly to this inbox.</span>
       </div>
       <div>
-        <label style="font-weight:600; font-size:14.5px;">Assign Password / Security PIN <span style="color:#ef4444;">*</span></label>
-        <input type="text" id="accPin" class="form-input" value="${defaultPin}" minlength="4" title="Please enter a password or PIN (minimum 4 characters)" required />
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;"><label style="font-weight:600; font-size:14.5px; margin:0;">Assign Password <span style="color:#ef4444;">*</span></label><button type="button" id="btnTeacherGenStudentPass" class="btn btn-secondary btn-small" style="font-size:12px; padding:3px 8px;"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate</button></div>
+        <input type="text" id="accPassword" class="form-input" value="${sanitizeHTML(defaultPassword)}" minlength="8" title="Must be at least 8 characters with uppercase, lowercase, number, and symbol" required /><span style="font-size:12px; color:#64748b; margin-top:3px; display:block;">Min 8 chars with uppercase, lowercase, a number, and a special character.</span>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
@@ -7508,13 +7508,20 @@ window.createStudentAccount = async function(studentName) {
 
   setTimeout(() => {
     const form = document.getElementById('createStudentAccForm');
+    const genBtn = document.getElementById('btnTeacherGenStudentPass');
+    const passEl = document.getElementById('accPassword');
+    if (genBtn && passEl) {
+      genBtn.addEventListener('click', () => {
+        passEl.value = generateComplexPassword();
+      });
+    }
     if (form) {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const uLrn = document.getElementById('accLrn')?.value.trim() || lrn;
         const uName = document.getElementById('accUsername')?.value.trim();
         const uEmail = document.getElementById('accEmail')?.value.trim();
-        const uPin = document.getElementById('accPin')?.value.trim();
+        const uPassword = document.getElementById('accPassword')?.value.trim();
         const submitBtn = document.getElementById('createAccSubmitBtn');
 
         if (!uEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(uEmail)) {
@@ -7523,9 +7530,9 @@ window.createStudentAccount = async function(studentName) {
           return;
         }
 
-        if (!uPin || uPin.length < 4) {
-          showToast('Password / PIN must be at least 4 characters.', 'error');
-          document.getElementById('accPin')?.focus();
+        const pwErr = validateComplexPassword(uPassword); if (pwErr) {
+          showToast(pwErr, 'error');
+          document.getElementById('accPassword')?.focus();
           return;
         }
 
@@ -7540,7 +7547,7 @@ window.createStudentAccount = async function(studentName) {
             username: uName,
             email: uEmail,
             role: 'student',
-            pin: uPin,
+            password: uPassword,
             status: 'active',
             lrn: uLrn,
             track: track,
@@ -7570,7 +7577,7 @@ window.createStudentAccount = async function(studentName) {
           if (created && created.emailWarning) {
             showToast(`Account created, but email dispatch warning: ${created.emailWarning}`, 'warning');
           } else {
-            showToast(`Account created! Login details and PIN dispatched to ${uEmail}.`, 'success');
+            showToast(`Account created! Login details and password dispatched to ${uEmail}.`, 'success');
           }
 
           closeModal();
@@ -7594,36 +7601,45 @@ window.createStudentAccount = async function(studentName) {
 };
 
 window.resetStudentPassword = function(studentName) {
-  openModal(`Reset PIN for ${studentName}`, `
-    <form id="resetPinForm" class="teacher-form space-y-4" style="padding:8px;">
+  const defaultResetPassword = generateComplexPassword(); openModal(`Reset Password for ${studentName}`, `
+    <form id="resetPasswordForm" class="teacher-form space-y-4" style="padding:8px;">
       <div>
-        <label style="font-weight:600; font-size:14.5px;">Enter New Password / PIN for ${studentName}</label>
-        <input type="text" id="resetNewPin" class="form-input" value="1111" minlength="4" required />
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;"><label style="font-weight:600; font-size:14.5px; margin:0;">Enter New Password for ${sanitizeHTML(studentName)}</label><button type="button" id="btnGenResetStudentPass" class="btn btn-secondary btn-small" style="font-size:12px; padding:3px 8px;"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate</button></div>
+        <input type="text" id="resetNewPassword" class="form-input" value="${sanitizeHTML(defaultResetPassword)}" minlength="8" required /><span style="font-size:12px; color:#64748b; margin-top:3px; display:block;">Min 8 chars with uppercase, lowercase, a number, and a special character.</span>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-        <button type="submit" class="btn btn-primary">Reset PIN</button>
+        <button type="submit" class="btn btn-primary">Reset Password</button>
       </div>
     </form>
   `);
 
   setTimeout(() => {
-    const form = document.getElementById('resetPinForm');
+    const form = document.getElementById('resetPasswordForm');
+    const genBtn = document.getElementById('btnGenResetStudentPass');
+    const passEl = document.getElementById('resetNewPassword');
+    if (genBtn && passEl) {
+      genBtn.addEventListener('click', () => {
+        passEl.value = generateComplexPassword();
+      });
+    }
     if (form) {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const pin = document.getElementById('resetNewPin')?.value.trim() || '1111';
+        const password = document.getElementById('resetNewPassword')?.value.trim() || '';
+        const pwErr = validateComplexPassword(password);
+        if (pwErr) { showToast(pwErr, 'error'); return; }
         const username = studentName.toLowerCase().replace(/[^a-z0-9]/g, '.');
 
         try {
           await fetch(`api/users.php?username=${encodeURIComponent(username)}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ pin })
+            body: JSON.stringify({ password })
           });
         } catch (err) {}
 
-        showToast(`PIN for ${studentName} reset to "${pin}" successfully!`, 'success');
+        showToast(`Password for ${studentName} reset to "${password}" successfully!`, 'success');
         closeModal();
       });
     }

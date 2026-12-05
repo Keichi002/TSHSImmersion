@@ -1,5 +1,5 @@
 import { avatarDataUri } from '../utils/icons.js?v=20260922_v1';
-import { showToast, openModal, closeModal, sanitizeHTML, setSession } from '../utils/security.js?v=20260922_v1';
+import { showToast, openModal, closeModal, sanitizeHTML, setSession, validateComplexPassword } from '../utils/security.js?v=20260922_v1';
 
 let currentUser = null;
 export function setProfileMenuUser(u) { currentUser = u; }
@@ -365,18 +365,18 @@ function handleProfileAction(action) {
     case 'change-password': {
       const activeUser = currentUser || window.currentUser;
       if (!activeUser || !activeUser.username) {
-        showToast('Please log in to change your security PIN.', 'warning');
+        showToast('Please log in to change your password.', 'warning');
         break;
       }
-      openModal('Change Password / Security PIN', `
+      openModal('Change Password', `
         <div class="admin-modal-body">
-          <h4>Change Password / Security PIN</h4>
-          <p>Update your password or security PIN used to log into the Work Immersion portal.</p>
+          <h4>Change Password</h4>
+          <p>Update your password used to log into the Work Immersion portal.</p>
           <form id="adminChangePasswordForm" class="admin-form" novalidate>
-            <label><span>Current Password / PIN</span><input name="currentPassword" type="password" placeholder="Enter current password or PIN" required /></label>
-            <label><span>New Password / PIN</span><input name="newPassword" type="password" minlength="4" placeholder="Enter new password or PIN (min 4 chars)" required /></label>
-            <label><span>Confirm New Password / PIN</span><input name="confirmPassword" type="password" minlength="4" placeholder="Re-enter new password or PIN" required /></label>
-            <div class="admin-field-hint">Must be at least 4 characters (letters, numbers, or symbols). Confirmation must match.</div>
+            <label><span>Current Password</span><input name="currentPassword" type="password" placeholder="Enter current password" required /></label>
+            <label><span>New Password</span><input name="newPassword" type="password" minlength="8" placeholder="Enter new complex password (min 8 chars)" required /></label>
+            <label><span>Confirm New Password</span><input name="confirmPassword" type="password" minlength="8" placeholder="Re-enter new password" required /></label>
+            <div class="admin-field-hint">Must be at least 8 characters with uppercase, lowercase, a number, and a special character. Confirmation must match.</div>
             <div class="admin-action-row">
               <button class="admin-btn admin-btn-primary" type="submit">Update Password</button>
               <button class="admin-btn admin-btn-secondary" type="button" data-admin-cancel-modal>Cancel</button>
@@ -388,20 +388,21 @@ function handleProfileAction(action) {
         document.getElementById('adminChangePasswordForm')?.addEventListener('submit', async (e) => {
           e.preventDefault();
           const form = e.target;
-          const currentPin = form.currentPassword.value.trim();
-          const newPin = form.newPassword.value.trim();
-          const confirmPin = form.confirmPassword.value.trim();
+          const currentPassword = form.currentPassword.value.trim();
+          const newPassword = form.newPassword.value.trim();
+          const confirmPassword = form.confirmPassword.value.trim();
 
-          if (!currentPin || !newPin || !confirmPin) {
+          if (!currentPassword || !newPassword || !confirmPassword) {
             showToast('All password fields are required.', 'warning');
             return;
           }
-          if (newPin.length < 4) {
-            showToast('Password / PIN must be at least 4 characters.', 'warning');
+          const pwError = validateComplexPassword(newPassword);
+          if (pwError) {
+            showToast(pwError, 'warning');
             return;
           }
-          if (newPin !== confirmPin) {
-            showToast('New PIN and confirmation do not match.', 'warning');
+          if (newPassword !== confirmPassword) {
+            showToast('New password and confirmation do not match.', 'warning');
             return;
           }
 
@@ -416,28 +417,28 @@ function handleProfileAction(action) {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                pin: newPin,
-                currentPin: currentPin
+                password: newPassword,
+                currentPassword: currentPassword
               })
             });
             const json = await res.json();
             if (json && json.success) {
-              activeUser.pin = newPin;
+              delete activeUser.password;
               try { setSession('user', activeUser); } catch(err) {}
               closeModal();
-              showToast('Security PIN updated successfully in the system database.', 'success');
+              showToast('Password updated successfully in the system database.', 'success');
             } else {
-              showToast(json?.error || 'Unable to update PIN.', 'error');
+              showToast(json?.error || 'Unable to update password.', 'error');
               if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.innerHTML = 'Update PIN';
+                submitBtn.innerHTML = 'Update Password';
               }
             }
           } catch (err) {
-            showToast(err.message || 'Network error updating PIN.', 'error');
+            showToast(err.message || 'Network error updating password.', 'error');
             if (submitBtn) {
               submitBtn.disabled = false;
-              submitBtn.innerHTML = 'Update PIN';
+              submitBtn.innerHTML = 'Update Password';
             }
           }
         });

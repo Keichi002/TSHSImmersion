@@ -154,15 +154,15 @@ export function renderStudentSettings(ctx = {}) {
             <form id="studentPasswordForm" class="settings-form">
               <div class="form-group">
                 <label>Current Password</label>
-                <input type="password" id="currentPassword" class="form-input" />
+                <input type="password" id="currentPassword" class="form-input" placeholder="Enter current password" required />
               </div>
               <div class="form-group">
                 <label>New Password</label>
-                <input type="password" id="newPassword" class="form-input" />
+                <input type="password" id="newPassword" class="form-input" minlength="8" placeholder="Min 8 chars (upper, lower, number, symbol)" required />
               </div>
               <div class="form-group">
                 <label>Confirm New Password</label>
-                <input type="password" id="confirmPassword" class="form-input" />
+                <input type="password" id="confirmPassword" class="form-input" minlength="8" placeholder="Re-enter new password" required />
               </div>
               <button type="submit" class="btn btn-primary">Update Password</button>
             </form>

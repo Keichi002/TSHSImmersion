@@ -396,7 +396,7 @@ export function renderAdminWorkspace(currentUser, section) {
           </div>
           <div class="admin-summary-list" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
             <div class="admin-summary-row" style="border:none; background:#f8fafc; padding:10px 14px; border-radius:8px;"><span>Database Connection</span><strong style="color:#10b981;"><i class="fa-solid fa-circle-check"></i> Connected (PDO MySQL)</strong></div>
-            <div class="admin-summary-row" style="border:none; background:#f8fafc; padding:10px 14px; border-radius:8px;"><span>Password PIN Hash</span><strong style="color:#2563eb;"><i class="fa-solid fa-lock"></i> BCrypt Encrypted</strong></div>
+            <div class="admin-summary-row" style="border:none; background:#f8fafc; padding:10px 14px; border-radius:8px;"><span>Password Hash</span><strong style="color:#2563eb;"><i class="fa-solid fa-lock"></i> BCrypt Encrypted</strong></div>
             <div class="admin-summary-row" style="border:none; background:#f8fafc; padding:10px 14px; border-radius:8px;"><span>Audit Logging</span><strong style="color:#f59e0b;"><i class="fa-solid fa-clipboard-list"></i> Enabled</strong></div>
           </div>
         </section>
@@ -793,7 +793,7 @@ export function renderAdminWorkspace(currentUser, section) {
             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Profile
           </button>
           <button class="admin-btn admin-btn-secondary" type="button" data-profile-action="change-password">
-            <i class="fa-solid fa-key" aria-hidden="true"></i> Change PIN
+            <i class="fa-solid fa-key" aria-hidden="true"></i> Change Password
           </button>
         </div>
         <div class="admin-grid-two">

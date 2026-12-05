@@ -7,7 +7,6 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
   function setSessionUser(user) {
 
     const safeUser = Object.assign({}, user);
-    delete safeUser.pin;
     delete safeUser.password;
     sessionStorage.setItem('user', JSON.stringify(safeUser));
   }
@@ -16,7 +15,7 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
     return typeof value === 'string' && value.trim().length >= 2;
   }
 
-  function validPin(value) {
+  function validPassword(value) {
     return typeof value === 'string' && value.trim().length >= 4;
   }
 
@@ -46,14 +45,14 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
     if (e && e.stopPropagation) e.stopPropagation();
 
     var usernameInput = document.getElementById('username');
-    var pinInput = document.getElementById('pin');
+    var passwordInput = document.getElementById('password');
     var loginMessage = document.getElementById('loginMessage');
     var loginForm = document.getElementById('loginForm');
     var loginBtn = loginForm ? loginForm.querySelector('button[type="submit"]') : null;
     var originalBtnHTML = loginBtn ? loginBtn.innerHTML : 'Sign In';
 
     var username = String(usernameInput && usernameInput.value ? usernameInput.value : '').toLowerCase().trim();
-    var pin = String(pinInput && pinInput.value ? pinInput.value : '').trim();
+    var password = String(passwordInput && passwordInput.value ? passwordInput.value : '').trim();
 
     if (!validUsername(username)) {
       if (loginMessage) {
@@ -63,9 +62,9 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
       return;
     }
 
-    if (!validPin(pin)) {
+    if (!validPassword(password)) {
       if (loginMessage) {
-        loginMessage.textContent = 'PIN / Password must be at least 4 characters.';
+        loginMessage.textContent = 'Password must be at least 4 characters.';
         loginMessage.className = 'message text-red-600';
       }
       return;
@@ -85,7 +84,7 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
       var res = await fetch(loginUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: username, pin: pin })
+        body: JSON.stringify({ username: username, password: password })
       });
       var apiData = await res.json();
       if (apiData && apiData.success && apiData.data) {
@@ -123,7 +122,7 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
 
     if (!user) {
       if (loginMessage) {
-        loginMessage.textContent = loginError || 'Invalid username or PIN.';
+        loginMessage.textContent = loginError || 'Invalid username or password.';
         loginMessage.className = 'message text-red-600';
       }
       if (loginBtn) {

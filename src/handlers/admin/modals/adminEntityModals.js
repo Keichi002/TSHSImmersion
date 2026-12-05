@@ -1,5 +1,5 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
-import { openModal, closeModal } from '../../../utils/security.js?v=20260921_v2';
+import { openModal, closeModal, validateComplexPassword } from '../../../utils/security.js?v=20260921_v2';
 import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../../storage/partnerStorage.js';
 import { getAllTracks, getTrackById, createTrack } from '../../../storage/trackStorage.js';
@@ -224,9 +224,9 @@ async function showEditAccount(id, name) {
         </select>
       </div>
       <div class="form-group">
-        <label class="text-xs font-medium">Reset PIN</label>
-        <input name="pin" type="password" class="w-full mt-1 p-2 border rounded" placeholder="Leave blank to keep current password/PIN" minlength="4" />
-        <p class="text-xs text-slate-400 mt-1">Leave blank to keep the current PIN</p>
+        <label class="text-xs font-medium">Reset Password</label>
+        <input name="password" type="password" class="w-full mt-1 p-2 border rounded" placeholder="Leave blank to keep current password" minlength="8" />
+        <p class="text-xs text-slate-400 mt-1">Leave blank to keep the current password (min 8 chars with uppercase, lowercase, number, and symbol)</p>
       </div>
       <div class="flex gap-2">
         <button type="submit" class="px-4 py-2 bg-[#1e3a5f] text-white rounded-lg flex-1">Save Changes</button>
@@ -268,8 +268,14 @@ async function showEditAccount(id, name) {
       status: form.status.value,
     };
     
-    if (form.pin.value.trim()) {
-      data.pin = form.pin.value.trim();
+    const newPassword = form.password ? form.password.value.trim() : '';
+    if (newPassword) {
+      const pwErr = validateComplexPassword(newPassword);
+      if (pwErr) {
+        showToast(pwErr, 'error');
+        return;
+      }
+      data.password = newPassword;
     }
     
     try {
@@ -278,8 +284,8 @@ async function showEditAccount(id, name) {
       
       await updateUser(account.id, data, user);
       
-      if (data.pin) {
-        showToast('Account updated successfully. The new PIN is now active for login.', 'success');
+      if (data.password) {
+        showToast('Account updated successfully. The new password is now active for login.', 'success');
       }
       
       closeModal();

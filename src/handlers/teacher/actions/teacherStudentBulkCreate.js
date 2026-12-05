@@ -1,4 +1,4 @@
-import { openModal, closeModal, sanitizeHTML, showToast } from '../../../utils/security.js?v=20260921_v2';
+import { openModal, closeModal, sanitizeHTML, showToast, generateComplexPassword, validateComplexPassword } from '../../../utils/security.js?v=20260921_v2';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import {
@@ -246,7 +246,7 @@ function renderBulkCreateResultModal(payload) {
           <i class="fa-solid fa-circle-check" style="color:#16a34a; font-size:18px; margin-top:2px;"></i>
           <div>
             <strong style="color:#166534; font-size:14px; display:block;">${sanitizeHTML(payload?.message || `Created ${created.length} student account(s).`)}</strong>
-            ${emailedCount > 0 ? `<span style="color:#15803d; font-size:12px; display:block; margin-top:2px;">Login credentials and 4-digit PINs were queued to Gmail for ${emailedCount} student(s).</span>` : ''}
+            ${emailedCount > 0 ? `<span style="color:#15803d; font-size:12px; display:block; margin-top:2px;">Login credentials and passwords were queued to Gmail for ${emailedCount} student(s).</span>` : ''}
           </div>
         </div>
       </div>
@@ -258,7 +258,7 @@ function renderBulkCreateResultModal(payload) {
               <tr>
                 <th style="padding:8px 10px; text-align:left;">Student</th>
                 <th style="padding:8px 10px; text-align:left;">Username</th>
-                <th style="padding:8px 10px; text-align:center;">PIN</th>
+                <th style="padding:8px 10px; text-align:center;">Password</th>
                 <th style="padding:8px 10px; text-align:left;">Email Status</th>
               </tr>
             </thead>
@@ -267,7 +267,7 @@ function renderBulkCreateResultModal(payload) {
                 <tr style="border-top:1px solid #f1f5f9;">
                   <td style="padding:7px 10px; font-weight:600; color:#0f172a;">${sanitizeHTML(acc.fullName || '')}</td>
                   <td style="padding:7px 10px; font-family:monospace; color:#1e40af;">@${sanitizeHTML(acc.username || '')}</td>
-                  <td style="padding:7px 10px; text-align:center; font-family:monospace; font-weight:700;">${sanitizeHTML(acc.pin || '')}</td>
+                  <td style="padding:7px 10px; text-align:center; font-family:monospace; font-weight:700;">${sanitizeHTML(acc.password || '')}</td>
                   <td style="padding:7px 10px;">
                     ${acc.emailQueued
                       ? `<span class="teacher-badge success" style="font-size:11px;">Queued: ${sanitizeHTML(acc.email || '')}</span>`
@@ -341,13 +341,13 @@ export function showBulkCreateStudentAccountsModal() {
         </div>
 
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <label for="bulkCreatePinMode" style="font-size:12px; font-weight:600; color:#475569;">PIN Mode:</label>
-          <select id="bulkCreatePinMode" class="form-input" style="font-size:12.5px; padding:6px 10px; width:auto;">
-            <option value="auto" selected>Auto-Generate 4-Digit PINs</option>
-            <option value="custom">Shared Default PIN</option>
+          <label for="bulkCreatePasswordMode" style="font-size:12px; font-weight:600; color:#475569;">Password Mode:</label>
+          <select id="bulkCreatePasswordMode" class="form-input" style="font-size:12.5px; padding:6px 10px; width:auto;">
+            <option value="auto" selected>Auto-Generate Complex Passwords</option>
+            <option value="custom">Shared Default Password</option>
           </select>
-          <div id="bulkCreateCustomPinWrap" style="display:none; align-items:center; gap:6px;">
-            <input type="text" id="bulkCreateCustomPin" class="form-input" value="1234" minlength="4" placeholder="1234" style="width:110px; text-align:center; font-family:monospace; font-weight:700; font-size:13px;" />
+          <div id="bulkCreateCustomPasswordWrap" style="display:none; align-items:center; gap:6px;">
+            <input type="text" id="bulkCreateCustomPassword" class="form-input" value="${sanitizeHTML(generateComplexPassword())}" minlength="8" placeholder="Min 8 complex chars" style="width:150px; text-align:center; font-family:monospace; font-weight:700; font-size:13px;" />
           </div>
         </div>
       </div>
@@ -412,7 +412,7 @@ export function showBulkCreateStudentAccountsModal() {
       </div>
 
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-top:1px solid #f1f5f9; padding-top:12px;">
-        <span style="font-size:12px; color:#64748b;">Students without Gmail will still get an active account and downloadable PIN summary.</span>
+        <span style="font-size:12px; color:#64748b;">Students without Gmail will still get an active account and downloadable password summary.</span>
         <div style="display:flex; gap:8px;">
           <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
           <button type="button" class="btn btn-primary" id="btnConfirmBulkCreateAccounts" ${initialSelectedCount === 0 ? 'disabled' : ''} style="background:#10b981; border-color:#10b981; color:#ffffff; font-weight:700; display:inline-flex; align-items:center; gap:6px; ${initialSelectedCount === 0 ? 'opacity:0.5; cursor:not-allowed;' : ''}">
@@ -432,9 +432,9 @@ export function showBulkCreateStudentAccountsModal() {
     const tbody = document.getElementById('bulkCreateModalTableBody');
     const selectAllCb = document.getElementById('bulkCreateSelectAllCb');
     const searchInput = document.getElementById('bulkCreateAccSearchInput');
-    const pinModeSel = document.getElementById('bulkCreatePinMode');
-    const customPinWrap = document.getElementById('bulkCreateCustomPinWrap');
-    const customPinInput = document.getElementById('bulkCreateCustomPin');
+    const passwordModeSel = document.getElementById('bulkCreatePasswordMode');
+    const customPasswordWrap = document.getElementById('bulkCreateCustomPasswordWrap');
+    const customPasswordInput = document.getElementById('bulkCreateCustomPassword');
     const summaryEl = document.getElementById('bulkCreateSelectedSummary');
     const countSpan = document.getElementById('btnBulkCreateCount');
 
@@ -567,9 +567,9 @@ export function showBulkCreateStudentAccountsModal() {
       });
     }
 
-    if (pinModeSel && customPinWrap) {
-      pinModeSel.addEventListener('change', () => {
-        customPinWrap.style.display = pinModeSel.value === 'custom' ? 'inline-flex' : 'none';
+    if (passwordModeSel && customPasswordWrap) {
+      passwordModeSel.addEventListener('change', () => {
+        customPasswordWrap.style.display = passwordModeSel.value === 'custom' ? 'inline-flex' : 'none';
       });
     }
 
@@ -582,12 +582,15 @@ export function showBulkCreateStudentAccountsModal() {
         return;
       }
 
-      const pinMode = pinModeSel?.value === 'custom' ? 'custom' : 'auto';
-      const defaultPin = (customPinInput?.value || '').trim();
-      if (pinMode === 'custom' && defaultPin.length < 4) {
-        showToast('Custom default password / PIN must be at least 4 characters.', 'error');
-        customPinInput?.focus();
-        return;
+      const passwordMode = passwordModeSel?.value === 'custom' ? 'custom' : 'auto';
+      const defaultPassword = (customPasswordInput?.value || '').trim();
+      if (passwordMode === 'custom') {
+        const pwErr = validateComplexPassword(defaultPassword);
+        if (pwErr) {
+          showToast('Custom default password: ' + pwErr, 'error');
+          customPasswordInput?.focus();
+          return;
+        }
       }
 
       const selectedStudents = [];
@@ -632,8 +635,8 @@ export function showBulkCreateStudentAccountsModal() {
             action: 'bulk_create_students',
             students: selectedStudents,
             student_ids: selectedStudents.map(s => Number(s.profileId)).filter(n => Number.isFinite(n) && n > 0),
-            pinMode,
-            defaultPin: pinMode === 'custom' ? defaultPin : '',
+            passwordMode,
+            defaultPassword: passwordMode === 'custom' ? defaultPassword : '',
             teacherId,
             teacherUsername: teacherUser,
             teacherName,

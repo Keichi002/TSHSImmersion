@@ -100,8 +100,8 @@ export function isFormalCapitalizeInput(el) {
   const name = (el.name || '').toLowerCase();
   const placeholder = (el.placeholder || '').toLowerCase();
 
-  // Exclude searches, filters, usernames, logins, emails, passwords, PINs, hex color inputs, suffixes, codes, school year, IDs
-  const excludePattern = /(search|filter|username|userlogin|login|email|password|pin|suffix|strand_?code|school_?year|lrn|phone|mobile|cellphone|tin|id_?number|studentid|teacherid|user_?id|partner_?id|hex)/i;
+  // Exclude searches, filters, usernames, logins, emails, passwords, hex color inputs, suffixes, codes, school year, IDs
+  const excludePattern = /(search|filter|username|userlogin|login|email|password|suffix|strand_?code|school_?year|lrn|phone|mobile|cellphone|tin|id_?number|studentid|teacherid|user_?id|partner_?id|hex)/i;
   if (excludePattern.test(id) || excludePattern.test(name) || placeholder.includes('search') || placeholder.includes('filter')) {
     return false;
   }
@@ -151,7 +151,7 @@ export function isNumericInput(el) {
 
   const id = (el.id || '').toLowerCase();
   const name = (el.name || '').toLowerCase();
-  if (id.includes('search') || id.includes('filter') || id.includes('username') || id.includes('password') || id.includes('pin') || id.includes('email')) {
+  if (id.includes('search') || id.includes('filter') || id.includes('username') || id.includes('password') || id.includes('email')) {
     return false;
   }
 

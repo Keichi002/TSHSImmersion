@@ -1,5 +1,5 @@
 import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
-import { openModal, closeModal } from '../../utils/security.js?v=20260921_v2';
+import { openModal, closeModal, generateComplexPassword, validateComplexPassword } from '../../utils/security.js?v=20260921_v2';
 import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../storage/userStorage.js?v=20261107_v5';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../storage/partnerStorage.js?v=20261107_v5';
 import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStorage.js';
@@ -175,7 +175,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
           <button class="admin-btn-icon-sq admin-btn-deactivate" type="button" onclick="window.adminToggleUserStatusRow('${escapeHtml(String(uId))}', '${escapeHtml(uUsername)}', '${isDeactivated ? 'active' : 'inactive'}')" title="${isDeactivated ? 'Activate User' : 'Deactivate User'}">
             <i class="fa-solid ${isDeactivated ? 'fa-user-check' : 'fa-user-slash'}"></i>
           </button>
-          <button class="admin-btn-icon-sq admin-btn-reset-key" type="button" onclick="window.adminResetUserPinPrompt('${escapeHtml(String(uId))}', '${escapeHtml(uUsername)}', '${escapeHtml(uName)}')" title="Reset Password / PIN">
+          <button class="admin-btn-icon-sq admin-btn-reset-key" type="button" onclick="window.adminResetUserPasswordPrompt('${escapeHtml(String(uId))}', '${escapeHtml(uUsername)}', '${escapeHtml(uName)}')" title="Reset Password">
             <i class="fa-solid fa-key"></i>
           </button>
           <button class="admin-btn-icon-sq admin-btn-delete-trash" type="button" data-admin-action="delete-user" data-user-id="${escapeHtml(String(uId))}" data-username="${escapeHtml(uUsername)}" data-user-name="${escapeHtml(uName)}" data-user-email="${escapeHtml(uEmail)}" data-user-role="${escapeHtml(uRole)}" data-modal-title="Delete User" title="Delete">
@@ -2435,21 +2435,22 @@ if (typeof window !== 'undefined') {
     }
   };
 
-  window.adminResetUserPinPrompt = async function(userId, username, fullName) {
-    const generatedPin = Math.floor(1000 + Math.random() * 9000).toString();
-    const inputPin = prompt(`Enter new password or PIN (min 4 characters) for ${fullName || username}:`, generatedPin);
-    if (!inputPin) return;
-    const cleanPin = inputPin.trim();
-    if (cleanPin.length < 4) {
-      showToast('Password / PIN must be at least 4 characters.', 'error');
+  window.adminResetUserPasswordPrompt = async function(userId, username, fullName) {
+    const generatedPassword = generateComplexPassword();
+    const inputPassword = prompt(`Enter new complex password (min 8 chars: upper, lower, number, symbol) for ${fullName || username}:`, generatedPassword);
+    if (!inputPassword) return;
+    const cleanPassword = inputPassword.trim();
+    const pwErr = validateComplexPassword(cleanPassword);
+    if (pwErr) {
+      showToast(pwErr, 'error');
       return;
     }
     try {
       const currentUser = window.currentUser || {};
-      await updateUser(userId || username, { pin: cleanPin }, currentUser);
-      showToast(`Security PIN for "${username}" reset to "${cleanPin}".`, 'success');
+      await updateUser(userId || username, { password: cleanPassword }, currentUser);
+      showToast(`Password for "${username}" reset to "${cleanPassword}".`, 'success');
     } catch (err) {
-      showToast('Failed to reset PIN: ' + err.message, 'error');
+      showToast('Failed to reset password: ' + err.message, 'error');
     }
   };
 }

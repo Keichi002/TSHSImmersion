@@ -23,7 +23,7 @@ import {
   getDisplayDocumentRemarks,
   buildStudentDocumentPreviewModalHtml
 } from './studentHelpers.js?v=20261202_v4';
-import { sanitizeHTML, showToast, openModal, closeModal, setSession } from '../../utils/security.js?v=20260922_v1';
+import { sanitizeHTML, showToast, openModal, closeModal, setSession, validateComplexPassword } from '../../utils/security.js?v=20260922_v1';
 import { openFaceAttendanceModal, openFaceRegistrationModal } from '../../components/faceModal.js?v=20260922_v1';
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20260922_v1';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260922_v1';
@@ -1956,20 +1956,21 @@ window.handleStudentPasswordSubmit = async function(event) {
   currentUser = window.currentUser || (typeof getUser === 'function' ? getUser() : null);
   if (!currentUser || currentUser.role !== 'student') return;
 
-  const currentPin = document.getElementById('currentPassword')?.value.trim();
-  const newPin = document.getElementById('newPassword')?.value.trim();
-  const confirmPin = document.getElementById('confirmPassword')?.value.trim();
+  const currentPassword = document.getElementById('currentPassword')?.value.trim();
+  const newPassword = document.getElementById('newPassword')?.value.trim();
+  const confirmPassword = document.getElementById('confirmPassword')?.value.trim();
 
-  if (!currentPin || !newPin || !confirmPin) {
+  if (!currentPassword || !newPassword || !confirmPassword) {
     showToast('Please enter all password fields.', 'warning');
     return;
   }
-  if (newPin !== confirmPin) {
-    showToast('New PIN and confirmation do not match.', 'warning');
+  if (newPassword !== confirmPassword) {
+    showToast('New password and confirmation do not match.', 'warning');
     return;
   }
-  if (newPin.length < 4) {
-    showToast('Password / PIN must be at least 4 characters.', 'warning');
+  const pwErr = validateComplexPassword(newPassword);
+  if (pwErr) {
+    showToast(pwErr, 'warning');
     return;
   }
 
@@ -1978,22 +1979,22 @@ window.handleStudentPasswordSubmit = async function(event) {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        pin: newPin,
-        currentPin: currentPin
+        password: newPassword,
+        currentPassword: currentPassword
       })
     });
     const json = await res.json();
     if (json.success) {
-      currentUser.pin = newPin;
+      delete currentUser.password;
       setSession('user', currentUser);
-      showToast('PIN updated successfully in database.', 'success');
+      showToast('Password updated successfully in database.', 'success');
       const form = document.getElementById('studentPasswordForm');
       if (form) form.reset();
     } else {
-      showToast(json.error || 'Unable to update PIN.', 'error');
+      showToast(json.error || 'Unable to update password.', 'error');
     }
   } catch (error) {
-    showToast(error.message || 'Unable to update PIN.', 'error');
+    showToast(error.message || 'Unable to update password.', 'error');
   }
 };
 

@@ -89,10 +89,10 @@ initSyncEngine();
 initInputRestrictions();
 
 const DEMO_USERS = {
-  admin: { username: 'admin', pin: '1111', role: 'admin', displayName: 'Admin', config: adminConfig },
-  teacher1: { username: 'teacher1', pin: '2222', role: 'teacher', displayName: 'Mrs. Teacher', config: teacherConfig },
-  monitor1: { username: 'monitor1', pin: '4444', role: 'monitor', displayName: 'Teacher Monitor', config: monitorConfig },
-  supervisor1: { username: 'supervisor1', pin: '3333', role: 'supervisor', displayName: 'Mr. Supervisor', config: supervisorConfig }
+  admin: { username: 'admin', password: '', role: 'admin', displayName: 'Admin', config: adminConfig },
+  teacher1: { username: 'teacher1', password: '', role: 'teacher', displayName: 'Mrs. Teacher', config: teacherConfig },
+  monitor1: { username: 'monitor1', password: '', role: 'monitor', displayName: 'Teacher Monitor', config: monitorConfig },
+  supervisor1: { username: 'supervisor1', password: '', role: 'supervisor', displayName: 'Mr. Supervisor', config: supervisorConfig }
 };
 
 let currentUser = null;
@@ -111,7 +111,7 @@ const appPage = $('appPage');
 const loginForm = $('loginForm');
 const loginMessage = $('loginMessage');
 const usernameInput = $('username');
-const pinInput = $('pin');
+const passwordInput = $('password');
 const sectionTitle = $('sectionTitle');
 const roleBadge = $('roleBadge');
 const kpiGrid = $('kpiGrid');

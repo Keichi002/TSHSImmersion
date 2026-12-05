@@ -1,4 +1,4 @@
-import { sanitizeHTML, openModal, closeModal, showToast } from '../../../utils/security.js?v=20260921_v2';
+import { sanitizeHTML, openModal, closeModal, showToast, validateComplexPassword } from '../../../utils/security.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20261129_v6';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
@@ -73,13 +73,13 @@ export function renderTeacherProfile(currentUser, sectionData) {
               <strong style="font-size:13px; color:#0f172a;">Teacher / Coordinator</strong>
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:#f8fafc; border-radius:8px;">
-              <span style="font-size:13px; color:#64748b;">Password PIN</span>
-              <strong style="font-size:13px; color:#0f172a;">&bull;&bull;&bull;&bull;&bull;&bull;</strong>
+              <span style="font-size:13px; color:#64748b;">Password</span>
+              <strong style="font-size:13px; color:#0f172a;">&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;</strong>
             </div>
           </div>
           <div style="margin-top:16px; display:flex; flex-direction:column; gap:10px;">
             <button type="button" class="btn btn-primary" style="width:100%;" onclick="window.teacherOpenChangePasswordModal()">
-              <i class="fa-solid fa-key"></i> Change Password / PIN
+              <i class="fa-solid fa-key"></i> Change Password
             </button>
           </div>
         </div>
@@ -97,50 +97,52 @@ export function renderTeacherProfile(currentUser, sectionData) {
       showToast('Profile editing is managed by the Administrator. Contact admin to update your information.', 'info');
     };
     window.teacherOpenChangePasswordModal = function () {
-      openModal('Change Security PIN', `
+      openModal('Change Password', `
         <div style="display:flex;flex-direction:column;gap:16px;padding:4px;">
-          <p style="font-size:13px;color:#64748b;margin:0;">Enter your current PIN and a new PIN to update your security credentials.</p>
-          <form id="teacherChangePinForm" style="display:flex;flex-direction:column;gap:12px;" onsubmit="window.teacherSubmitPinChange(event)">
+          <p style="font-size:13px;color:#64748b;margin:0;">Enter your current password and a new complex password to update your credentials.</p>
+          <form id="teacherChangePasswordForm" style="display:flex;flex-direction:column;gap:12px;" onsubmit="window.teacherSubmitPasswordChange(event)">
             <label style="display:flex;flex-direction:column;gap:4px;">
-              <span style="font-size:13px;font-weight:600;color:#374151;">Current PIN</span>
-              <input type="password" id="teacherCurrentPin" placeholder="Current PIN" style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;" required />
+              <span style="font-size:13px;font-weight:600;color:#374151;">Current Password</span>
+              <input type="password" id="teacherModalCurrentPassword" placeholder="Current password" style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;" required />
             </label>
             <label style="display:flex;flex-direction:column;gap:4px;">
-              <span style="font-size:13px;font-weight:600;color:#374151;">New PIN</span>
-              <input type="password" id="teacherNewPin" placeholder="New PIN" style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;" required />
+              <span style="font-size:13px;font-weight:600;color:#374151;">New Password (Min 8 Characters)</span>
+              <input type="password" id="teacherModalNewPassword" minlength="8" placeholder="Min 8 chars (upper, lower, number, symbol)" style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;" required />
             </label>
             <label style="display:flex;flex-direction:column;gap:4px;">
-              <span style="font-size:13px;font-weight:600;color:#374151;">Confirm New PIN</span>
-              <input type="password" id="teacherConfirmPin" placeholder="Confirm New PIN" style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;" required />
+              <span style="font-size:13px;font-weight:600;color:#374151;">Confirm New Password</span>
+              <input type="password" id="teacherModalConfirmPassword" minlength="8" placeholder="Confirm new password" style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:14px;" required />
             </label>
-            <button type="submit" class="btn btn-primary" style="width:100%;margin-top:4px;">Update PIN</button>
+            <button type="submit" class="btn btn-primary" style="width:100%;margin-top:4px;">Update Password</button>
           </form>
         </div>
       `);
     };
-    window.teacherSubmitPinChange = async function (e) {
+    window.teacherSubmitPasswordChange = async function (e) {
       e.preventDefault();
-      const current = document.getElementById('teacherCurrentPin')?.value || '';
-      const newPin = document.getElementById('teacherNewPin')?.value || '';
-      const confirm = document.getElementById('teacherConfirmPin')?.value || '';
-      if (!current || !newPin || !confirm) return showToast('Please fill in all fields.', 'error');
-      if (newPin !== confirm) return showToast('New PIN and confirmation do not match.', 'error');
-      if (newPin.length < 4) return showToast('PIN must be at least 4 characters.', 'error');
+      const current = document.getElementById('teacherModalCurrentPassword')?.value.trim() || '';
+      const newPassword = document.getElementById('teacherModalNewPassword')?.value.trim() || '';
+      const confirm = document.getElementById('teacherModalConfirmPassword')?.value.trim() || '';
+      if (!current || !newPassword || !confirm) return showToast('Please fill in all fields.', 'error');
+      if (newPassword !== confirm) return showToast('New password and confirmation do not match.', 'error');
+      const pwErr = validateComplexPassword(newPassword);
+      if (pwErr) return showToast(pwErr, 'error');
+      const activeUser = window.currentUser || window.__teacherActiveUser || currentUser || {};
       try {
-        const res = await fetch('api/change_pin.php', {
-          method: 'POST',
+        const res = await fetch(`api/users.php?username=${encodeURIComponent(activeUser.username || 'teacher1')}`, {
+          method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ current_pin: current, new_pin: newPin })
+          body: JSON.stringify({ password: newPassword, currentPassword: current })
         });
         const data = await res.json();
         if (data.success) {
-          showToast('PIN updated successfully.', 'success');
+          showToast('Password updated successfully.', 'success');
           closeModal();
         } else {
-          showToast(data.message || 'Failed to update PIN.', 'error');
+          showToast(data.error || data.message || 'Failed to update password.', 'error');
         }
       } catch {
-        showToast('PIN change failed. Check connection.', 'error');
+        showToast('Password change failed. Check connection.', 'error');
       }
     };
   }
@@ -184,7 +186,7 @@ export function renderTeacherSettings(currentUser, sectionData) {
           </div>
           <div style="display:flex; flex-direction:column; gap:10px;">
             <button type="button" class="btn btn-primary" onclick="window.teacherOpenChangePasswordModal()">
-              <i class="fa-solid fa-key"></i> Change Password / PIN
+              <i class="fa-solid fa-key"></i> Change Password
             </button>
             <button type="button" class="btn btn-outline" onclick="window.teacherGoToProfile()">
               <i class="fa-solid fa-user"></i> View / Edit Profile

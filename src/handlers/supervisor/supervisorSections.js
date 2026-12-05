@@ -736,29 +736,29 @@ function renderSupervisorSettings(currentUser) {
       ${renderThemeSettingsCard({ cardClass: 'supervisor-card' })}
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px;">
-        <!-- Card 1: Change Access PIN -->
+        <!-- Card 1: Change Password -->
         <article class="supervisor-card" style="padding: 22px;">
           <div class="supervisor-card-header" style="margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9;">
             <h4 style="margin: 0; font-size: 16px; font-weight: 600; color: #1e293b; display: flex; align-items: center; gap: 8px;">
-              ${faIcon('key', 'solid')} Change Access PIN
+              ${faIcon('key', 'solid')} Change Password
             </h4>
           </div>
-          <p style="margin: 0 0 16px 0; font-size: 14px; color: #64748b; line-height: 1.4;">Update your password or security PIN used for portal sign-in.</p>
+          <p style="margin: 0 0 16px 0; font-size: 14px; color: #64748b; line-height: 1.4;">Update your password used for portal sign-in.</p>
           <form class="supervisor-form" style="display: flex; flex-direction: column; gap: 14px;" onsubmit="event.preventDefault(); window.supervisorUpdatePassword(this);">
             <div style="display: flex; flex-direction: column; gap: 4px;">
-              <label style="font-size: 14px; font-weight: 600; color: #334155;">Current Password / PIN</label>
-              <input id="supCurrentPin" type="password" autocomplete="off" placeholder="Enter current password or PIN" style="padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15.5px; width: 100%; box-sizing: border-box;" />
+              <label style="font-size: 14px; font-weight: 600; color: #334155;">Current Password</label>
+              <input id="supCurrentPassword" type="password" autocomplete="off" placeholder="Enter current password" style="padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15.5px; width: 100%; box-sizing: border-box;" />
             </div>
             <div style="display: flex; flex-direction: column; gap: 4px;">
-              <label style="font-size: 14px; font-weight: 600; color: #334155;">New Password / PIN (Min 4 Characters)</label>
-              <input id="supNewPin" type="password" minlength="4" autocomplete="off" placeholder="Enter new password or PIN" style="padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15.5px; width: 100%; box-sizing: border-box;" />
+              <label style="font-size: 14px; font-weight: 600; color: #334155;">New Password (Min 8 Characters)</label>
+              <input id="supNewPassword" type="password" minlength="8" autocomplete="off" placeholder="Min 8 chars (upper, lower, number, symbol)" style="padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15.5px; width: 100%; box-sizing: border-box;" />
             </div>
             <div style="display: flex; flex-direction: column; gap: 4px;">
-              <label style="font-size: 14px; font-weight: 600; color: #334155;">Confirm New Password / PIN</label>
-              <input id="supConfirmPin" type="password" minlength="4" autocomplete="off" placeholder="Re-enter new password or PIN" style="padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15.5px; width: 100%; box-sizing: border-box;" />
+              <label style="font-size: 14px; font-weight: 600; color: #334155;">Confirm New Password</label>
+              <input id="supConfirmPassword" type="password" minlength="8" autocomplete="off" placeholder="Re-enter new password" style="padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15.5px; width: 100%; box-sizing: border-box;" />
             </div>
             <div style="margin-top: 4px;">
-              <button class="btn btn-primary" type="submit" style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 20px; font-size: 14.5px;">${faIcon('key', 'solid')} Update PIN</button>
+              <button class="btn btn-primary" type="submit" style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 20px; font-size: 14.5px;">${faIcon('key', 'solid')} Update Password</button>
             </div>
           </form>
         </article>

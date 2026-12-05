@@ -1,4 +1,4 @@
-import { openModal, closeModal, sanitizeHTML, showToast, confirmAction } from '../../utils/security.js?v=20260921_v2';
+import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, validateComplexPassword } from '../../utils/security.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { getUserByUsername, updateUser } from '../../storage/userStorage.js?v=20260921_v2';
 import {
@@ -757,22 +757,21 @@ window.supervisorSaveProfile = async function (form) {
 window.supervisorUpdatePassword = async function (form) {
   const ctx = window.__supervisorCtx;
   if (!ctx || ctx.role !== 'supervisor') return;
-  const currentPin = document.getElementById('supCurrentPin')?.value.trim();
-  const newPin = document.getElementById('supNewPin')?.value.trim();
-  const confirmPin = document.getElementById('supConfirmPin')?.value.trim();
-  if (!currentPin || !newPin || !confirmPin) return showToast('Please enter all PIN fields.', 'warning');
-  if (newPin.length < 4) return showToast('Password / PIN must be at least 4 characters.', 'warning');
-  if (newPin !== confirmPin) return showToast('New PIN and confirmation do not match.', 'warning');
-  if (currentPin !== String(ctx.pin || '')) return showToast('Current PIN is incorrect.', 'error');
+  const currentPassword = document.getElementById('supCurrentPassword')?.value.trim();
+  const newPassword = document.getElementById('supNewPassword')?.value.trim();
+  const confirmPassword = document.getElementById('supConfirmPassword')?.value.trim();
+  if (!currentPassword || !newPassword || !confirmPassword) return showToast('Please enter all password fields.', 'warning');
+  const pwErr = validateComplexPassword(newPassword);
+  if (pwErr) return showToast(pwErr, 'warning');
+  if (newPassword !== confirmPassword) return showToast('New password and confirmation do not match.', 'warning');
   try {
     const record = await getUserByUsername(ctx.username, ctx);
     if (!record) return showToast('Account not found.', 'error');
-    await updateUser(record.id, { pin: newPin }, ctx);
-    ctx.pin = newPin;
+    await updateUser(record.id, { password: newPassword, currentPassword }, ctx);
     if (form) form.reset();
-    showToast('PIN updated successfully.', 'success');
+    showToast('Password updated successfully.', 'success');
   } catch (error) {
-    showToast(error.message || 'Unable to update PIN.', 'error');
+    showToast(error.message || 'Unable to update password.', 'error');
   }
 };
 

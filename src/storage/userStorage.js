@@ -1,6 +1,7 @@
 import { apiRequest } from './apiClient.js?v=20261107_v7';
 import { load, save, seedIfEmpty, nextId, findById, findByUsername } from './localStore.js';
 import { purgeLocalStudentCaches } from '../utils/studentBulkCleanup.js';
+import { generateComplexPassword } from '../utils/security.js?v=20260921_v2';
 
 const SEED_USERS = [];
 
@@ -150,7 +151,7 @@ export async function createUser(data = {}, currentUser) {
     email: data.email || '',
     role: (data.role || 'student').toLowerCase(),
     subRole: data.subRole || data.sub_role || ((data.role || '').toLowerCase() === 'monitor' ? 'monitor' : null),
-    pin: data.pin || data.password || '1111',
+    password: data.password || generateComplexPassword(),
     status: (data.status || 'active').toLowerCase(),
     contactNumber: data.contactNumber || data.contact_number || data.phone || '',
     lrn: data.lrn || '',
@@ -225,7 +226,7 @@ export async function createUser(data = {}, currentUser) {
     username: payload.username,
     role: payload.role,
     email: payload.email,
-    pin: payload.pin,
+    password: payload.password,
     status: payload.status,
     createdAt: new Date().toISOString(),
   };
@@ -267,7 +268,8 @@ export async function updateUser(id, data = {}, currentUser) {
   if (data.sectionAssignment !== undefined) payload.sectionAssignment = data.sectionAssignment;
   if (data.track !== undefined || data.strand !== undefined) payload.track = data.track || data.strand || '';
   if (data.status !== undefined) payload.status = data.status.toLowerCase();
-  if (data.pin !== undefined || data.password !== undefined) payload.pin = data.pin || data.password;
+  if (data.password !== undefined) payload.password = data.password;
+  if (data.currentPassword !== undefined) payload.currentPassword = data.currentPassword;
   if (data.photo !== undefined) payload.photo = data.photo;
   if (data.sendCredentials !== undefined) payload.sendCredentials = data.sendCredentials;
   if (data.send_credentials !== undefined) payload.send_credentials = data.send_credentials;
@@ -330,7 +332,7 @@ export async function updateUser(id, data = {}, currentUser) {
   }
 
   Object.assign(target, data);
-  if (data.pin !== undefined) target.pin = String(data.pin);
+  if (data.password !== undefined) target.password = String(data.password);
   persistUsers(users);
   return target;
 }

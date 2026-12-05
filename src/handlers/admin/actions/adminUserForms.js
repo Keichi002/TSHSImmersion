@@ -1,5 +1,5 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
-import { openModal, closeModal } from '../../../utils/security.js?v=20260921_v2';
+import { openModal, closeModal, generateComplexPassword, validateComplexPassword } from '../../../utils/security.js?v=20260921_v2';
 import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../../storage/partnerStorage.js';
 import { getAllTracks, getTrackById, createTrack } from '../../../storage/trackStorage.js';
@@ -410,24 +410,24 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
         <!-- Section 3: Credentials -->
         <div class="user-form-section">
           <div class="user-form-section-title">
-            <i class="fa-solid fa-key"></i> Initial Security PIN / Password
+            <i class="fa-solid fa-key"></i> Initial Password
           </div>
           <div class="user-form-grid">
             <div class="user-field-group full-width">
               <div class="label-with-action">
-                <label for="userPassword">Initial Password / PIN <span class="required-star">*</span></label>
+                <label for="userPassword">Initial Password <span class="required-star">*</span></label>
                 <button type="button" id="btnGenPassword" class="btn-gen-pass">
-                  <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate PIN
+                  <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate Password
                 </button>
               </div>
               <div class="user-input-icon-wrap">
-                <input type="password" id="userPassword" name="password" autocomplete="new-password" placeholder="Enter password or 4-digit PIN" value="${escapeHtml(initialValues.password || '')}" required />
+                <input type="password" id="userPassword" name="password" minlength="8" autocomplete="new-password" placeholder="Enter complex password (min 8 chars)" value="${escapeHtml(initialValues.password || '')}" required />
                 <i class="fa-solid fa-lock input-icon"></i>
                 <button type="button" id="btnTogglePassword" class="btn-toggle-pass" aria-label="Toggle password visibility">
                   <i class="fa-solid fa-eye"></i>
                 </button>
               </div>
-              <span class="user-field-hint">Initial credential provided to the user for first login</span>
+              <span class="user-field-hint">Must be at least 8 characters with uppercase, lowercase, a number, and a special character</span>
             </div>
           </div>
         </div>
@@ -579,11 +579,11 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
 
     if (genPassBtn && passInput) {
       genPassBtn.addEventListener('click', () => {
-        const randomPin = Math.floor(1000 + Math.random() * 9000).toString();
-        passInput.value = randomPin;
+        const generatedPassword = generateComplexPassword();
+        passInput.value = generatedPassword;
         passInput.type = 'text';
         if (togglePassBtn) togglePassBtn.innerHTML = '<i class="fa-solid fa-eye-slash"></i>';
-        showToast(`Generated temporary PIN: ${randomPin}`, 'info');
+        showToast(`Generated complex password: ${generatedPassword}`, 'info');
       });
     }
 
@@ -628,9 +628,10 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
       }
       const passVal = String(values.password || '').trim();
       if (!passVal) {
-        errors.push({ field: 'password', message: 'PIN / Password is required.' });
-      } else if (passVal.length < 4) {
-        errors.push({ field: 'password', message: 'Password / PIN must be at least 4 characters.' });
+        errors.push({ field: 'password', message: 'Password is required.' });
+      } else {
+        const pwErr = validateComplexPassword(passVal);
+        if (pwErr) errors.push({ field: 'password', message: pwErr });
       }
 
       const roleLower = String(values.role || selectedRole || 'teacher').toLowerCase();
@@ -735,7 +736,7 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
           username: targetUsername,
           email: values.email.trim(),
           role: roleLower,
-          pin: values.password.trim(),
+          password: values.password.trim(),
           status: values.status || 'active',
           companyAssignment: (roleLower === 'supervisor' || roleLower === 'student') ? (values.companyAssignment || '') : '',
           sectionAssignment: isTeacherAdviser ? (values.sectionAssignment || '') : '',
@@ -794,7 +795,7 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
 
         logAction('Created account', currentUser, 'user', savedRecord?.id || null, `User: ${computedFullName} (Username: ${targetUsername})`).catch(() => {});
         closeModal();
-        showToast(`Account created! Username: "${targetUsername}" &bull; PIN: ${values.password}`, 'success');
+        showToast(`Account created! Username: "${targetUsername}" &bull; Password: ${values.password}`, 'success');
         refreshAdminWorkspace();
       } catch (err) {
         if (submitBtn) {
@@ -1070,15 +1071,15 @@ const openEditUserModal = async (initialValues = {}) => {
           <div class="edit-user-security-card">
             <div class="edit-user-security-header">
               <span class="edit-user-security-title">
-                <i class="fa-solid fa-key" style="color:#182f4c;"></i> Reset Password / PIN
+                <i class="fa-solid fa-key" style="color:#182f4c;"></i> Reset Password
               </span>
               <button type="button" id="btnEditGenPassword" class="btn-gen-pass" style="font-size:13.5px; padding:4px 10px;">
-                <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate PIN
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate Password
               </button>
             </div>
-            <p class="edit-user-security-note">Leave this field blank to keep the user's existing login password unchanged. Enter a new password or 4-digit PIN only if you need to reset their credentials.</p>
+            <p class="edit-user-security-note">Leave this field blank to keep the user's existing login password unchanged. Enter a new complex password (min 8 chars with uppercase, lowercase, number, and symbol) only if you need to reset their credentials.</p>
             <div class="user-input-icon-wrap">
-              <input type="password" id="editUserPassword" name="password" placeholder="Enter new password to reset (or leave blank)" />
+              <input type="password" id="editUserPassword" name="password" minlength="8" placeholder="Enter new complex password to reset (or leave blank)" />
               <i class="fa-solid fa-lock input-icon"></i>
               <button type="button" id="btnEditTogglePassword" class="btn-toggle-pass" aria-label="Toggle password visibility">
                 <i class="fa-solid fa-eye"></i>
@@ -1178,11 +1179,11 @@ const openEditUserModal = async (initialValues = {}) => {
 
     if (genPassBtn && passInput) {
       genPassBtn.addEventListener('click', () => {
-        const randomPin = Math.floor(1000 + Math.random() * 9000).toString();
-        passInput.value = randomPin;
+        const generatedPassword = generateComplexPassword();
+        passInput.value = generatedPassword;
         passInput.type = 'text';
         if (togglePassBtn) togglePassBtn.innerHTML = '<i class="fa-solid fa-eye-slash"></i>';
-        showToast(`Generated reset PIN: ${randomPin}`, 'info');
+        showToast(`Generated reset password: ${generatedPassword}`, 'info');
       });
     }
 
@@ -1313,6 +1314,11 @@ const openEditUserModal = async (initialValues = {}) => {
         }
       }
 
+      if (values.password && values.password.trim()) {
+        const pwErr = validateComplexPassword(values.password.trim());
+        if (pwErr) errors.push({ field: 'password', message: pwErr });
+      }
+
       if (errors.length) return showFormErrors(form, errors);
 
       const submitBtn = form.querySelector('.user-btn-submit');
@@ -1339,7 +1345,7 @@ const openEditUserModal = async (initialValues = {}) => {
           sendCredentials: true
         };
         if (values.password && values.password.trim()) {
-          updatePayload.pin = values.password.trim();
+          updatePayload.password = values.password.trim();
         }
 
         const savedRecord = await updateUser(initialValues.id || initialValues.username || targetUsername, updatePayload, currentUser);
