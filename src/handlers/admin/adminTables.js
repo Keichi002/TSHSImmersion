@@ -1,7 +1,7 @@
 import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal, generateComplexPassword, validateComplexPassword } from '../../utils/security.js?v=20261205_v2';
 import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../storage/userStorage.js?v=20261205_v11';
-import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode } from '../../storage/partnerStorage.js?v=20261205_v6';
+import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, isPartnerMoaExpired } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../storage/auditStorage.js';
 import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../storage/academicStorage.js?v=20261107_v5';
@@ -271,7 +271,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
         <div class="admin-filter-list" id="${tId}-industry-pills">
           <span class="role-pill-chip active" onclick="window.adminTableFilterStatus('${tId}', 'all')"><i class="fa-solid fa-building"></i> All Partner Industries</span>
           <span class="role-pill-chip" onclick="window.adminTableFilterStatus('${tId}', 'active')"><i class="fa-solid fa-circle-check"></i> Active MOA</span>
-          <span class="role-pill-chip" onclick="window.adminTableFilterStatus('${tId}', 'pending')"><i class="fa-solid fa-clock"></i> Renewal Pending</span>
+          <span class="role-pill-chip" onclick="window.adminTableFilterStatus('${tId}', 'expired')"><i class="fa-solid fa-triangle-exclamation"></i> Expired MOA</span>
         </div>
       `;
     }
@@ -1661,9 +1661,8 @@ async function refreshReportsTable() {
       });
 
       rowsData = filteredPartners.map(p => {
-        const moaCode = normalizeMoaStatusCode(p.moaStatus || p.moa_status, 'active');
-        const isExp = moaCode === 'expired' || (p.expirationDate && new Date(p.expirationDate) < new Date());
-        const moaLabel = isExp ? 'Expired' : (moaCode === 'pending' ? 'Pending Renewal' : 'Active');
+        const isExp = isPartnerMoaExpired(p.expirationDate);
+        const moaLabel = isExp ? 'Expired' : 'Active';
         const compName = p.companyName || p.name || 'Unnamed Company';
         const recordTitle = compName;
         const recordDetails = [

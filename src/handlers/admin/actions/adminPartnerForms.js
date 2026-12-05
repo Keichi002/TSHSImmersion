@@ -1,12 +1,12 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal } from '../../../utils/security.js?v=20260921_v2';
-import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode } from '../../../storage/partnerStorage.js?v=20261205_v6';
+import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, computeAutoMoaStatus, isPartnerMoaExpired } from '../../../storage/partnerStorage.js?v=20261205_v15';
 import { getAllUsers } from '../../../storage/userStorage.js';
 import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord } from '../../../storage/academicStorage.js';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer } from '../../../storage/transferStorage.js';
 import { logAction } from '../../../storage/auditStorage.js';
-import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261123_v2';
-import { showToast, openInteractiveModal, clearFormErrors, showFormErrors } from '../adminModals.js?v=20261123_v2';
+import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261205_v15';
+import { showToast, openInteractiveModal, clearFormErrors, showFormErrors } from '../adminModals.js?v=20261205_v15';
 
 function getUser() { return window.currentUser || null; }
 
@@ -24,7 +24,13 @@ export const openIndustryForm = (mode = 'create', initialValues = {}) => {
   const position = initialValues.position || '';
   const email = initialValues.email || '';
   const phone = initialValues.phone || '';
-  const moaStatus = initialValues.moaStatus || 'Active';
+  const nowObj = new Date();
+  const defaultToday = `${nowObj.getFullYear()}-${String(nowObj.getMonth() + 1).padStart(2, '0')}-${String(nowObj.getDate()).padStart(2, '0')}`;
+  const nextYearObj = new Date(nowObj.getTime() + 365 * 24 * 60 * 60 * 1000);
+  const defaultNextYear = `${nextYearObj.getFullYear()}-${String(nextYearObj.getMonth() + 1).padStart(2, '0')}-${String(nextYearObj.getDate()).padStart(2, '0')}`;
+  const dateSigned = initialValues.dateSigned ? String(initialValues.dateSigned).slice(0, 10) : (mode === 'create' ? defaultToday : '');
+  const expirationDate = initialValues.expirationDate ? String(initialValues.expirationDate).slice(0, 10) : (mode === 'create' ? defaultNextYear : '');
+  const initialIsExpired = isPartnerMoaExpired(expirationDate);
   const editingId = initialValues._storageId || initialValues.id || null;
   const editingOrigName = String(companyName || '').trim().toLowerCase();
 
@@ -130,18 +136,32 @@ export const openIndustryForm = (mode = 'create', initialValues = {}) => {
               <span class="user-field-hint">11-digit mobile or landline</span>
             </div>
 
-            <div class="user-field-group full-width">
-              <label for="partnerMoaStatus">MOA Accreditation Status <span class="required-star">*</span></label>
+            <div class="user-field-group">
+              <label for="partnerDateSigned">MOA Signing Date</label>
               <div class="user-input-icon-wrap">
-                <select id="partnerMoaStatus" name="moaStatus" class="user-input-field">
-                  <option value="Active" ${normalizeMoaStatusCode(moaStatus, 'active') === 'active' ? 'selected' : ''}>Active (Fully Accredited &amp; Deployable)</option>
-                  <option value="Pending Renewal" ${normalizeMoaStatusCode(moaStatus, 'active') === 'pending' && moaStatus.toLowerCase() !== 'under review' ? 'selected' : ''}>Pending Renewal (Under MOA Review)</option>
-                  <option value="Under Review" ${moaStatus.toLowerCase() === 'under review' ? 'selected' : ''}>Under Review (Drafting Agreement)</option>
-                  <option value="Expired" ${normalizeMoaStatusCode(moaStatus, 'active') === 'expired' ? 'selected' : ''}>Expired (Cannot Deploy Students)</option>
-                </select>
-                <i class="fa-solid fa-file-contract input-icon"></i>
+                <input type="date" id="partnerDateSigned" name="dateSigned" class="user-input-field" value="${escapeHtml(dateSigned)}" />
+                <i class="fa-solid fa-calendar-check input-icon"></i>
               </div>
-              <span class="user-field-hint">Expired status alerts administrators to halt deployments until renewal</span>
+              <span class="user-field-hint">Date the MOA agreement was signed</span>
+            </div>
+
+            <div class="user-field-group">
+              <label for="partnerExpirationDate">MOA Expiration Date</label>
+              <div class="user-input-icon-wrap">
+                <input type="date" id="partnerExpirationDate" name="expirationDate" class="user-input-field" value="${escapeHtml(expirationDate)}" />
+                <i class="fa-solid fa-calendar-xmark input-icon"></i>
+              </div>
+              <span class="user-field-hint">Status automatically turns Expired after this date</span>
+            </div>
+
+            <div class="user-field-group full-width">
+              <div id="partnerAutoMoaPreview" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; border-radius:8px; border:1px solid ${initialIsExpired ? '#fecaca' : '#bbf7d0'}; background:${initialIsExpired ? '#fef2f2' : '#f0fdf4'}; color:${initialIsExpired ? '#991b1b' : '#166534'}; font-size:13.5px;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <i class="fa-solid ${initialIsExpired ? 'fa-triangle-exclamation' : 'fa-circle-check'}"></i>
+                  <span><strong>Automatic MOA Status:</strong> ${initialIsExpired ? 'Expired (Expiration date has passed)' : 'Active (Valid MOA — Deployments Permitted)'}</span>
+                </div>
+                <span style="font-size:12px; opacity:0.8;">Auto-computed from expiration date</span>
+              </div>
             </div>
           </div>
         </div>
@@ -170,6 +190,27 @@ export const openIndustryForm = (mode = 'create', initialValues = {}) => {
         if (err) err.remove();
       });
     });
+
+    const expDateInput = document.getElementById('partnerExpirationDate');
+    const previewBox = document.getElementById('partnerAutoMoaPreview');
+    const syncAutoMoaPreview = () => {
+      if (!previewBox) return;
+      const expired = isPartnerMoaExpired(expDateInput?.value || '');
+      previewBox.style.borderColor = expired ? '#fecaca' : '#bbf7d0';
+      previewBox.style.background = expired ? '#fef2f2' : '#f0fdf4';
+      previewBox.style.color = expired ? '#991b1b' : '#166534';
+      previewBox.innerHTML = `
+        <div style="display:flex; align-items:center; gap:8px;">
+          <i class="fa-solid ${expired ? 'fa-triangle-exclamation' : 'fa-circle-check'}"></i>
+          <span><strong>Automatic MOA Status:</strong> ${expired ? 'Expired (Expiration date has passed)' : 'Active (Valid MOA — Deployments Permitted)'}</span>
+        </div>
+        <span style="font-size:12px; opacity:0.8;">Auto-computed from expiration date</span>
+      `;
+    };
+    if (expDateInput) {
+      expDateInput.addEventListener('input', syncAutoMoaPreview);
+      expDateInput.addEventListener('change', syncAutoMoaPreview);
+    }
 
     form?.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -254,6 +295,9 @@ export const openIndustryForm = (mode = 'create', initialValues = {}) => {
 
       try {
         const currentUser = getUser();
+        const rawDateSigned = String(values.dateSigned || '').trim() || null;
+        const rawExpirationDate = String(values.expirationDate || '').trim() || null;
+        const autoMoaStatus = computeAutoMoaStatus(rawExpirationDate);
         const partnerData = {
           companyName: rawCompanyName,
           industrySector: sector,
@@ -263,7 +307,9 @@ export const openIndustryForm = (mode = 'create', initialValues = {}) => {
           contactPosition: values.position || '',
           email: email,
           contactNumber: phone,
-          moaStatus: normalizeMoaStatusCode(values.moaStatus || initialValues.moaStatus, 'active'),
+          dateSigned: rawDateSigned,
+          expirationDate: rawExpirationDate,
+          moaStatus: autoMoaStatus,
           isActive: true
         };
 

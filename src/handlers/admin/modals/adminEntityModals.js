@@ -1,7 +1,7 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal, validateComplexPassword } from '../../../utils/security.js?v=20261205_v2';
 import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js?v=20261205_v2';
-import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../../storage/partnerStorage.js';
+import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, computeAutoMoaStatus } from '../../../storage/partnerStorage.js?v=20261205_v15';
 import { getAllTracks, getTrackById, createTrack } from '../../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../../storage/auditStorage.js';
 import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../../storage/academicStorage.js';
@@ -101,7 +101,7 @@ async function showManagePartner(id, name) {
         contactNumber: form.contactNumber.value.trim(),
         email: form.email.value.trim(),
         slotsAvailable: parseInt(form.slotsAvailable.value, 10) || 0,
-        moaStatus: partner.moaStatus || 'active',
+        moaStatus: computeAutoMoaStatus(form.expirationDate.value || null),
         dateSigned: form.dateSigned.value || null,
         expirationDate: form.expirationDate.value || null,
       }, user);

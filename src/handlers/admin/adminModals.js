@@ -17,9 +17,9 @@ import {
   showAddTrack,
   openAcademicStudentsModal,
   printAcademicAdvisoryList
-} from './modals/adminEntityModals.js?v=20261205_v2';
+} from './modals/adminEntityModals.js?v=20261205_v15';
 
-import './modals/adminMoaModals.js?v=20261205_v6';
+import './modals/adminMoaModals.js?v=20261205_v15';
 import './modals/adminReportModals.js?v=20261123_v2';
 
 export {

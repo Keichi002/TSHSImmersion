@@ -59,7 +59,7 @@ export async function createPartner(data = {}, currentUser) {
     contactNumber: data.contactNumber || data.phone || '',
     email: data.email || '',
     slotsAvailable: Number(data.slotsAvailable || data.slots) || 0,
-    moaStatus: normalizeMoaStatusCode(data.moaStatus ?? data.moa_status, 'pending'),
+    moaStatus: computeAutoMoaStatus(data.expirationDate || null),
     dateSigned: data.dateSigned || null,
     expirationDate: data.expirationDate || null,
     actorUsername,
@@ -112,9 +112,11 @@ export async function updatePartner(id, data = {}, currentUser) {
   const { actorUsername, actorRole, actorId } = getActorParams(currentUser);
   const payload = {
     ...data,
-    ...(data.moaStatus !== undefined || data.moa_status !== undefined
-      ? { moaStatus: normalizeMoaStatusCode(data.moaStatus ?? data.moa_status, 'active') }
-      : {}),
+    ...(data.expirationDate !== undefined
+      ? { moaStatus: computeAutoMoaStatus(data.expirationDate) }
+      : (data.moaStatus !== undefined || data.moa_status !== undefined
+          ? { moaStatus: normalizeMoaStatusCode(data.moaStatus ?? data.moa_status, 'active') }
+          : {})),
     actorUsername,
     actorRole,
     actorId
@@ -182,6 +184,23 @@ export async function deletePartner(id, currentUser) {
   return true;
 }
 
+export function isPartnerMoaExpired(expirationDate) {
+  const raw = String(expirationDate || '').trim();
+  if (!raw) return false;
+  const datePart = raw.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+    const parsed = new Date(raw);
+    return !Number.isNaN(parsed.getTime()) && parsed < new Date();
+  }
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return datePart < today;
+}
+
+export function computeAutoMoaStatus(expirationDate) {
+  return isPartnerMoaExpired(expirationDate) ? 'expired' : 'active';
+}
+
 export function normalizeMoaStatusCode(status, fallback = 'active') {
   const s = String(status ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
   if (!s) return fallback;
@@ -197,8 +216,10 @@ export function normalizeMoaStatusCode(status, fallback = 'active') {
   return fallback;
 }
 
-export function formatMoaStatus(status) {
-  const code = normalizeMoaStatusCode(status, '');
-  const map = { active: 'Active', expired: 'Expired', pending: 'Pending Renewal' };
-  return map[code] || status;
+export function formatMoaStatus(status, expirationDate = null) {
+  if (expirationDate !== null && expirationDate !== undefined && String(expirationDate).trim() !== '') {
+    return isPartnerMoaExpired(expirationDate) ? 'Expired' : 'Active';
+  }
+  const code = normalizeMoaStatusCode(status, 'active');
+  return code === 'expired' ? 'Expired' : 'Active';
 }

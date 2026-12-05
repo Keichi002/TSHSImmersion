@@ -42,7 +42,7 @@ import {
   getTeacherAdvisoryClearedInterns
 } from './teacherData.js?v=20261202_v3';
 import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261128_v3';
-import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode } from '../../storage/partnerStorage.js?v=20261205_v6';
+import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import {
   BRIDGE_EVENTS,
@@ -2644,20 +2644,9 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       }
 
       const totalPartners = displayedPartners.length;
-      const activePartners = displayedPartners.filter(p => {
-        const moaCode = normalizeMoaStatusCode(p.moaStatus || p.moa_status, 'active');
-        const isExp = moaCode === 'expired' || (p.expirationDate && new Date(p.expirationDate) < new Date());
-        return !isExp && moaCode === 'active';
-      }).length;
-      const pendingPartners = displayedPartners.filter(p => {
-        const moaCode = normalizeMoaStatusCode(p.moaStatus || p.moa_status, 'active');
-        const isExp = moaCode === 'expired' || (p.expirationDate && new Date(p.expirationDate) < new Date());
-        return !isExp && moaCode === 'pending';
-      }).length;
-      const expiredPartners = displayedPartners.filter(p => {
-        const moaCode = normalizeMoaStatusCode(p.moaStatus || p.moa_status, 'active');
-        return moaCode === 'expired' || (p.expirationDate && new Date(p.expirationDate) < new Date());
-      }).length;
+      const activePartners = displayedPartners.filter(p => !isPartnerMoaExpired(p.expirationDate)).length;
+      const pendingPartners = 0;
+      const expiredPartners = displayedPartners.filter(p => isPartnerMoaExpired(p.expirationDate)).length;
 
       const totalSlots = displayedPartners.reduce((sum, p) => sum + (Number(p.slotsAvailable || p.slots) || 0), 0);
       const totalDeployed = liveStudents.filter(s => s.companyAssignment && s.companyAssignment !== 'Unassigned').length;
@@ -2812,7 +2801,6 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                 <select id="teacherMoaStatusFilter" onchange="window.teacherFilterMoa()" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:14.5px; font-weight:600; color:#1e293b; background:#fff; outline:none;">
                   <option value="all">All MOA Statuses</option>
                   <option value="active">Active Agreements</option>
-                  <option value="pending">Pending Renewal</option>
                   <option value="expired">Expired MOAs</option>
                 </select>
               </div>
@@ -2844,10 +2832,9 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     const avail = Number(p.slotsAvailable || p.slots) || 0;
                     const assigned = liveStudents.filter(s => (s.companyAssignment || '').toLowerCase() === compName.toLowerCase()).length;
                     const pct = avail > 0 ? Math.min(100, Math.round((assigned / avail) * 100)) : 0;
-                    const moaCode = normalizeMoaStatusCode(p.moaStatus || p.moa_status, 'active');
-                    const isExp = moaCode === 'expired' || (p.expirationDate && new Date(p.expirationDate) < new Date());
-                    const moaStatusLabel = isExp ? 'Expired' : (moaCode === 'pending' ? 'Pending Renewal' : 'Active');
-                    const badgeClass = isExp ? 'danger' : (moaStatusLabel === 'Pending Renewal' ? 'warning' : 'success');
+                    const isExp = isPartnerMoaExpired(p.expirationDate);
+                    const moaStatusLabel = isExp ? 'Expired' : 'Active';
+                    const badgeClass = isExp ? 'danger' : 'success';
                     const dateSignedStr = p.dateSigned ? new Date(p.dateSigned).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
                     const dateExpStr = p.expirationDate ? new Date(p.expirationDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
 
@@ -10664,13 +10651,9 @@ window.teacherPublishMoaModal = function() {
           <input type="date" id="moaExpirationDate" class="form-input" required value="${new Date(Date.now() + 365*24*60*60*1000).toISOString().split('T')[0]}" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:14.5px;" />
         </div>
 
-        <div style="grid-column:span 2;">
-          <label style="font-weight:600; font-size:14.5px; color:#1e293b; display:block; margin-bottom:4px;">MOA Partnership Status</label>
-          <select id="moaStatusSelect" class="form-input" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:14.5px;">
-            <option value="active" selected>Active &amp; Approved (Deployment Permitted)</option>
-            <option value="pending">Pending Legal / DepEd Verification</option>
-            <option value="expired">Expired (Renewal Required)</option>
-          </select>
+        <div style="grid-column:span 2; padding:8px 12px; border-radius:6px; background:#f8fafc; border:1px solid #e2e8f0; font-size:13.5px; color:#475569;">
+          <i class="fa-solid fa-circle-info" style="color:#0d9488; margin-right:6px;"></i>
+          <strong>Automatic MOA Status:</strong> Status is automatically set to <em>Active</em> when valid and <em>Expired</em> after the expiration date passes.
         </div>
       </div>
 
@@ -10704,7 +10687,7 @@ window.submitTeacherPublishMoa = async function() {
     email: document.getElementById('moaEmail')?.value?.trim(),
     dateSigned: document.getElementById('moaDateSigned')?.value,
     expirationDate: document.getElementById('moaExpirationDate')?.value,
-    moaStatus: document.getElementById('moaStatusSelect')?.value || 'active'
+    moaStatus: computeAutoMoaStatus(document.getElementById('moaExpirationDate')?.value || null)
   };
 
   if (!payload.companyName) {
@@ -10814,13 +10797,9 @@ window.teacherEditMoaModal = function(partnerId) {
           <input type="date" id="editMoaExpirationDate" class="form-input" value="${partner.expirationDate || ''}" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:14.5px;" />
         </div>
 
-        <div style="grid-column:span 2;">
-          <label style="font-weight:600; font-size:14.5px; color:#1e293b; display:block; margin-bottom:4px;">MOA Partnership Status</label>
-          <select id="editMoaStatusSelect" class="form-input" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:14.5px;">
-            <option value="active" ${normalizeMoaStatusCode(partner.moaStatus || partner.moa_status, 'active') === 'active' ? 'selected' : ''}>Active &amp; Approved (Deployment Permitted)</option>
-            <option value="pending" ${normalizeMoaStatusCode(partner.moaStatus || partner.moa_status, 'active') === 'pending' ? 'selected' : ''}>Pending Legal / DepEd Verification</option>
-            <option value="expired" ${normalizeMoaStatusCode(partner.moaStatus || partner.moa_status, 'active') === 'expired' ? 'selected' : ''}>Expired (Renewal Required)</option>
-          </select>
+        <div style="grid-column:span 2; padding:8px 12px; border-radius:6px; background:#f8fafc; border:1px solid #e2e8f0; font-size:13.5px; color:#475569;">
+          <i class="fa-solid fa-circle-info" style="color:#0d9488; margin-right:6px;"></i>
+          <strong>Automatic MOA Status:</strong> Status is automatically computed from the MOA Expiration Date.
         </div>
       </div>
 
@@ -10854,7 +10833,7 @@ window.submitTeacherEditMoa = async function(partnerId) {
     email: document.getElementById('editMoaEmail')?.value?.trim(),
     dateSigned: document.getElementById('editMoaDateSigned')?.value || null,
     expirationDate: document.getElementById('editMoaExpirationDate')?.value || null,
-    moaStatus: document.getElementById('editMoaStatusSelect')?.value || 'active'
+    moaStatus: computeAutoMoaStatus(document.getElementById('editMoaExpirationDate')?.value || null)
   };
 
   try {
@@ -10981,9 +10960,8 @@ window.teacherViewMoaModal = window.adminViewMoaModal = function(partnerId, comp
     expirationDate: '2027-05-10'
   };
 
-  const normStatus = normalizeMoaStatusCode(partner.moaStatus || partner.moa_status, 'active');
-  const isExp = normStatus === 'expired' || (partner.expirationDate && new Date(partner.expirationDate) < new Date());
-  const statusBadge = isExp ? '<span class="teacher-badge danger">Expired Contract</span>' : (normStatus === 'pending' ? '<span class="teacher-badge warning">Pending Renewal</span>' : '<span class="teacher-badge success">Active &amp; Valid Agreement</span>');
+  const isExp = isPartnerMoaExpired(partner.expirationDate);
+  const statusBadge = isExp ? '<span class="teacher-badge danger">Expired Contract</span>' : '<span class="teacher-badge success">Active &amp; Valid Agreement</span>';
 
   const modalHtml = `
     <div style="max-width:700px; padding:6px; font-family:inherit;">
