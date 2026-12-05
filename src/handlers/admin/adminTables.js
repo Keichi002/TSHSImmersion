@@ -1,7 +1,7 @@
 import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal, generateComplexPassword, validateComplexPassword } from '../../utils/security.js?v=20261205_v2';
 import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../storage/userStorage.js?v=20261205_v2';
-import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../storage/partnerStorage.js?v=20261107_v5';
+import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode } from '../../storage/partnerStorage.js?v=20261205_v6';
 import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../storage/auditStorage.js';
 import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../storage/academicStorage.js?v=20261107_v5';
@@ -1638,8 +1638,9 @@ async function refreshReportsTable() {
       });
 
       rowsData = filteredPartners.map(p => {
-        const isExp = p.moaStatus === 'expired' || (p.expirationDate && new Date(p.expirationDate) < new Date());
-        const moaLabel = isExp ? 'Expired' : (p.moaStatus === 'pending' ? 'Pending Renewal' : 'Active');
+        const moaCode = normalizeMoaStatusCode(p.moaStatus || p.moa_status, 'active');
+        const isExp = moaCode === 'expired' || (p.expirationDate && new Date(p.expirationDate) < new Date());
+        const moaLabel = isExp ? 'Expired' : (moaCode === 'pending' ? 'Pending Renewal' : 'Active');
         const compName = p.companyName || p.name || 'Unnamed Company';
         const recordTitle = compName;
         const recordDetails = [

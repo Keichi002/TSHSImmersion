@@ -1,6 +1,6 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal } from '../../../utils/security.js?v=20260921_v2';
-import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../../storage/partnerStorage.js';
+import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode } from '../../../storage/partnerStorage.js?v=20261205_v6';
 import { getAllUsers } from '../../../storage/userStorage.js';
 import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord } from '../../../storage/academicStorage.js';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer } from '../../../storage/transferStorage.js';
@@ -134,10 +134,10 @@ export const openIndustryForm = (mode = 'create', initialValues = {}) => {
               <label for="partnerMoaStatus">MOA Accreditation Status <span class="required-star">*</span></label>
               <div class="user-input-icon-wrap">
                 <select id="partnerMoaStatus" name="moaStatus" class="user-input-field">
-                  <option value="Active" ${moaStatus.toLowerCase() === 'active' ? 'selected' : ''}>Active (Fully Accredited &amp; Deployable)</option>
-                  <option value="Pending Renewal" ${moaStatus.toLowerCase() === 'pending renewal' ? 'selected' : ''}>Pending Renewal (Under MOA Review)</option>
+                  <option value="Active" ${normalizeMoaStatusCode(moaStatus, 'active') === 'active' ? 'selected' : ''}>Active (Fully Accredited &amp; Deployable)</option>
+                  <option value="Pending Renewal" ${normalizeMoaStatusCode(moaStatus, 'active') === 'pending' && moaStatus.toLowerCase() !== 'under review' ? 'selected' : ''}>Pending Renewal (Under MOA Review)</option>
                   <option value="Under Review" ${moaStatus.toLowerCase() === 'under review' ? 'selected' : ''}>Under Review (Drafting Agreement)</option>
-                  <option value="Expired" ${moaStatus.toLowerCase() === 'expired' ? 'selected' : ''}>Expired (Cannot Deploy Students)</option>
+                  <option value="Expired" ${normalizeMoaStatusCode(moaStatus, 'active') === 'expired' ? 'selected' : ''}>Expired (Cannot Deploy Students)</option>
                 </select>
                 <i class="fa-solid fa-file-contract input-icon"></i>
               </div>
@@ -263,7 +263,7 @@ export const openIndustryForm = (mode = 'create', initialValues = {}) => {
           contactPosition: values.position || '',
           email: email,
           contactNumber: phone,
-          moaStatus: (values.moaStatus || initialValues.moaStatus || 'Active').toLowerCase(),
+          moaStatus: normalizeMoaStatusCode(values.moaStatus || initialValues.moaStatus, 'active'),
           isActive: true
         };
 
@@ -283,7 +283,7 @@ export const openIndustryForm = (mode = 'create', initialValues = {}) => {
             contactPerson || '—',
             email || '—',
             phone || '—',
-            values.moaStatus || initialValues.moaStatus || 'Active',
+            formatMoaStatus(partnerData.moaStatus),
             'Edit'
           ];
           if (mode === 'edit') {

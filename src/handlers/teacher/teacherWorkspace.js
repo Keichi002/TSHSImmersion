@@ -42,7 +42,7 @@ import {
   getTeacherAdvisoryClearedInterns
 } from './teacherData.js?v=20261202_v3';
 import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261128_v3';
-import { getAllPartners, createPartner, updatePartner } from '../../storage/partnerStorage.js';
+import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode } from '../../storage/partnerStorage.js?v=20261205_v6';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import {
   BRIDGE_EVENTS,
@@ -2467,9 +2467,16 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         partners = [];
       }
 
-      if (!partners.length) {
+      const syncKey = `${curUsername}:${curRole}`;
+      const nowMs = Date.now();
+      if (
+        typeof window !== 'undefined' &&
+        (!partners.length || window.__teacherMoaPartnersSyncKey !== syncKey || !window.__teacherMoaPartnersSyncedAt || (nowMs - window.__teacherMoaPartnersSyncedAt) > 10000)
+      ) {
+        window.__teacherMoaPartnersSyncKey = syncKey;
+        window.__teacherMoaPartnersSyncedAt = nowMs;
         getAllPartners(currentUser).then((data) => {
-          if (Array.isArray(data) && data.length) {
+          if (Array.isArray(data)) {
             localStorage.setItem('capstone_partners', JSON.stringify(data));
             if (typeof window.renderWorkspace === 'function') window.renderWorkspace();
           }
@@ -2552,15 +2559,32 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const receivedCount = submissions.filter(s => String(s.status || '').toLowerCase() === 'received').length;
       const pendingReceiptCount = submissions.filter(s => String(s.status || '').toLowerCase() !== 'received').length;
 
+      const freshMoaCompanies = [...availableCompanies, ...assignedCompanies];
+      const mergedPartnersMap = new Map();
+      partners.forEach((p) => {
+        if (!p) return;
+        const key = Number(p.id) > 0 ? `id:${p.id}` : `name:${String(p.companyName || p.name || '').trim().toLowerCase()}`;
+        mergedPartnersMap.set(key, p);
+      });
+      freshMoaCompanies.forEach((fc) => {
+        if (!fc) return;
+        const key = Number(fc.id) > 0 ? `id:${fc.id}` : `name:${String(fc.companyName || fc.name || '').trim().toLowerCase()}`;
+        const prev = mergedPartnersMap.get(key) || {};
+        mergedPartnersMap.set(key, { ...prev, ...fc });
+      });
+      const resolvedPartners = mergedPartnersMap.size > 0 ? Array.from(mergedPartnersMap.values()) : partners;
+
       const displayedPartners = isMoaMonitor
-        ? partners.filter(p => {
-            const pName = String(p.companyName || p.name || '').trim().toLowerCase();
-            return assignedCompanies.some(ac =>
-              (Number(ac.id) > 0 && Number(ac.id) === Number(p.id)) ||
-              String(ac.companyName || '').trim().toLowerCase() === pName
-            );
-          })
-        : partners;
+        ? (assignedCompanies.length > 0
+            ? assignedCompanies.map((ac) => {
+                const match = resolvedPartners.find(p =>
+                  (Number(ac.id) > 0 && Number(ac.id) === Number(p.id)) ||
+                  String(p.companyName || p.name || '').trim().toLowerCase() === String(ac.companyName || '').trim().toLowerCase()
+                );
+                return match ? { ...match, ...ac } : ac;
+              })
+            : resolvedPartners)
+        : resolvedPartners;
 
       let liveStudents = [];
       try {
@@ -2573,11 +2597,19 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
 
       const totalPartners = displayedPartners.length;
       const activePartners = displayedPartners.filter(p => {
-        const isExp = p.moaStatus === 'expired' || (p.expirationDate && new Date(p.expirationDate) < new Date());
-        return !isExp && (p.moaStatus === 'active' || !p.moaStatus);
+        const moaCode = normalizeMoaStatusCode(p.moaStatus || p.moa_status, 'active');
+        const isExp = moaCode === 'expired' || (p.expirationDate && new Date(p.expirationDate) < new Date());
+        return !isExp && moaCode === 'active';
       }).length;
-      const pendingPartners = displayedPartners.filter(p => p.moaStatus === 'pending').length;
-      const expiredPartners = displayedPartners.filter(p => p.moaStatus === 'expired' || (p.expirationDate && new Date(p.expirationDate) < new Date())).length;
+      const pendingPartners = displayedPartners.filter(p => {
+        const moaCode = normalizeMoaStatusCode(p.moaStatus || p.moa_status, 'active');
+        const isExp = moaCode === 'expired' || (p.expirationDate && new Date(p.expirationDate) < new Date());
+        return !isExp && moaCode === 'pending';
+      }).length;
+      const expiredPartners = displayedPartners.filter(p => {
+        const moaCode = normalizeMoaStatusCode(p.moaStatus || p.moa_status, 'active');
+        return moaCode === 'expired' || (p.expirationDate && new Date(p.expirationDate) < new Date());
+      }).length;
 
       const totalSlots = displayedPartners.reduce((sum, p) => sum + (Number(p.slotsAvailable || p.slots) || 0), 0);
       const totalDeployed = liveStudents.filter(s => s.companyAssignment && s.companyAssignment !== 'Unassigned').length;
@@ -2781,8 +2813,9 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     const avail = Number(p.slotsAvailable || p.slots) || 0;
                     const assigned = liveStudents.filter(s => (s.companyAssignment || '').toLowerCase() === compName.toLowerCase()).length;
                     const pct = avail > 0 ? Math.min(100, Math.round((assigned / avail) * 100)) : 0;
-                    const isExp = p.moaStatus === 'expired' || (p.expirationDate && new Date(p.expirationDate) < new Date());
-                    const moaStatusLabel = isExp ? 'Expired' : (p.moaStatus === 'pending' ? 'Pending Renewal' : 'Active');
+                    const moaCode = normalizeMoaStatusCode(p.moaStatus || p.moa_status, 'active');
+                    const isExp = moaCode === 'expired' || (p.expirationDate && new Date(p.expirationDate) < new Date());
+                    const moaStatusLabel = isExp ? 'Expired' : (moaCode === 'pending' ? 'Pending Renewal' : 'Active');
                     const badgeClass = isExp ? 'danger' : (moaStatusLabel === 'Pending Renewal' ? 'warning' : 'success');
                     const dateSignedStr = p.dateSigned ? new Date(p.dateSigned).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
                     const dateExpStr = p.expirationDate ? new Date(p.expirationDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
@@ -10750,9 +10783,9 @@ window.teacherEditMoaModal = function(partnerId) {
         <div style="grid-column:span 2;">
           <label style="font-weight:600; font-size:14.5px; color:#1e293b; display:block; margin-bottom:4px;">MOA Partnership Status</label>
           <select id="editMoaStatusSelect" class="form-input" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:14.5px;">
-            <option value="active" ${partner.moaStatus === 'active' ? 'selected' : ''}>Active &amp; Approved (Deployment Permitted)</option>
-            <option value="pending" ${partner.moaStatus === 'pending' ? 'selected' : ''}>Pending Legal / DepEd Verification</option>
-            <option value="expired" ${partner.moaStatus === 'expired' ? 'selected' : ''}>Expired (Renewal Required)</option>
+            <option value="active" ${normalizeMoaStatusCode(partner.moaStatus || partner.moa_status, 'active') === 'active' ? 'selected' : ''}>Active &amp; Approved (Deployment Permitted)</option>
+            <option value="pending" ${normalizeMoaStatusCode(partner.moaStatus || partner.moa_status, 'active') === 'pending' ? 'selected' : ''}>Pending Legal / DepEd Verification</option>
+            <option value="expired" ${normalizeMoaStatusCode(partner.moaStatus || partner.moa_status, 'active') === 'expired' ? 'selected' : ''}>Expired (Renewal Required)</option>
           </select>
         </div>
       </div>
@@ -10914,8 +10947,9 @@ window.teacherViewMoaModal = window.adminViewMoaModal = function(partnerId, comp
     expirationDate: '2027-05-10'
   };
 
-  const isExp = partner.moaStatus === 'expired' || (partner.expirationDate && new Date(partner.expirationDate) < new Date());
-  const statusBadge = isExp ? '<span class="teacher-badge danger">Expired Contract</span>' : (partner.moaStatus === 'pending' ? '<span class="teacher-badge warning">Pending Renewal</span>' : '<span class="teacher-badge success">Active &amp; Valid Agreement</span>');
+  const normStatus = normalizeMoaStatusCode(partner.moaStatus || partner.moa_status, 'active');
+  const isExp = normStatus === 'expired' || (partner.expirationDate && new Date(partner.expirationDate) < new Date());
+  const statusBadge = isExp ? '<span class="teacher-badge danger">Expired Contract</span>' : (normStatus === 'pending' ? '<span class="teacher-badge warning">Pending Renewal</span>' : '<span class="teacher-badge success">Active &amp; Valid Agreement</span>');
 
   const modalHtml = `
     <div style="max-width:700px; padding:6px; font-family:inherit;">

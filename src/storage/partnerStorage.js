@@ -59,7 +59,7 @@ export async function createPartner(data = {}, currentUser) {
     contactNumber: data.contactNumber || data.phone || '',
     email: data.email || '',
     slotsAvailable: Number(data.slotsAvailable || data.slots) || 0,
-    moaStatus: (data.moaStatus || 'pending').toLowerCase(),
+    moaStatus: normalizeMoaStatusCode(data.moaStatus ?? data.moa_status, 'pending'),
     dateSigned: data.dateSigned || null,
     expirationDate: data.expirationDate || null,
     actorUsername,
@@ -112,6 +112,9 @@ export async function updatePartner(id, data = {}, currentUser) {
   const { actorUsername, actorRole, actorId } = getActorParams(currentUser);
   const payload = {
     ...data,
+    ...(data.moaStatus !== undefined || data.moa_status !== undefined
+      ? { moaStatus: normalizeMoaStatusCode(data.moaStatus ?? data.moa_status, 'active') }
+      : {}),
     actorUsername,
     actorRole,
     actorId
@@ -179,7 +182,23 @@ export async function deletePartner(id, currentUser) {
   return true;
 }
 
+export function normalizeMoaStatusCode(status, fallback = 'active') {
+  const s = String(status ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!s) return fallback;
+  if (s.includes('expir') || s.includes('inactive') || s.includes('terminat') || s.includes('cancel')) {
+    return 'expired';
+  }
+  if (s.includes('pending') || s.includes('review') || s.includes('draft') || s.includes('renewal')) {
+    return 'pending';
+  }
+  if (s === 'active' || s.includes('approv') || s.includes('valid')) {
+    return 'active';
+  }
+  return fallback;
+}
+
 export function formatMoaStatus(status) {
+  const code = normalizeMoaStatusCode(status, '');
   const map = { active: 'Active', expired: 'Expired', pending: 'Pending Renewal' };
-  return map[status] || status;
+  return map[code] || status;
 }

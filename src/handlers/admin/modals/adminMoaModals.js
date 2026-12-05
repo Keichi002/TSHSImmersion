@@ -1,7 +1,7 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal } from '../../../utils/security.js?v=20260921_v2';
 import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js';
-import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../../storage/partnerStorage.js';
+import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode } from '../../../storage/partnerStorage.js?v=20261205_v6';
 import { getAllTracks, getTrackById, createTrack } from '../../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../../storage/auditStorage.js';
 import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../../storage/academicStorage.js';
@@ -280,8 +280,9 @@ window.adminViewMoaModal = async function(partnerId, companyName) {
   const slotsRem = Math.max(0, slotsTotal - slotsTaken);
   const dateSigned = partner?.dateSigned || 'Not recorded';
   const expirationDate = partner?.expirationDate || 'Not recorded';
-  const isExpired = partner?.moaStatus === 'expired' || (partner?.expirationDate && new Date(partner.expirationDate) < new Date());
-  const statusLabel = isExpired ? 'Expired' : (partner?.moaStatus === 'pending' ? 'Pending Renewal' : 'Active');
+  const normStatus = normalizeMoaStatusCode(partner?.moaStatus || partner?.moa_status, 'active');
+  const isExpired = normStatus === 'expired' || (partner?.expirationDate && new Date(partner.expirationDate) < new Date());
+  const statusLabel = isExpired ? 'Expired' : (normStatus === 'pending' ? 'Pending Renewal' : 'Active');
   const badgeCls = isExpired ? 'admin-badge-danger' : (statusLabel === 'Pending Renewal' ? 'admin-badge-warning' : 'admin-badge-success');
 
   const content = `
@@ -414,9 +415,10 @@ window.adminViewPartnerStudentsModal = async function(partnerId, companyName) {
   const address = partner?.worksiteAddress || partner?.address || 'Tagoloan, Misamis Oriental';
   const contactPerson = String(partner?.contactPerson || partner?.contact_person || '').trim();
   const slotsTotal = Number(partner?.slotsAvailable ?? partner?.slots_available ?? 0) || 0;
-  const isExpired = partner?.moaStatus === 'expired' || (partner?.expirationDate && new Date(partner.expirationDate) < new Date());
-  const statusLabel = isExpired ? 'Expired MOA' : (partner?.moaStatus === 'pending' ? 'Pending Renewal' : 'Active MOA');
-  const statusBadgeCls = isExpired ? 'admin-badge-danger' : (partner?.moaStatus === 'pending' ? 'admin-badge-warning' : 'admin-badge-success');
+  const normStatus = normalizeMoaStatusCode(partner?.moaStatus || partner?.moa_status, 'active');
+  const isExpired = normStatus === 'expired' || (partner?.expirationDate && new Date(partner.expirationDate) < new Date());
+  const statusLabel = isExpired ? 'Expired MOA' : (normStatus === 'pending' ? 'Pending Renewal' : 'Active MOA');
+  const statusBadgeCls = isExpired ? 'admin-badge-danger' : (normStatus === 'pending' ? 'admin-badge-warning' : 'admin-badge-success');
 
   let students = [];
   let fetchFailed = false;
