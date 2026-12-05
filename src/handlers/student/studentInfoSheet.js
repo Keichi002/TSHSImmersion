@@ -857,7 +857,7 @@ window.openStudentInfoSheetModal = openStudentInfoSheetModal;
 
 
 
-export async function viewStudentInfoSheet(studentId, studentName = 'Student') {
+export async function viewStudentInfoSheet(studentId, studentName = 'Student', meta = {}) {
   openModal(`Student Information Sheet - ${sanitizeHTML(studentName)}`, `
     <div style="padding:20px; text-align:center;">
       <i class="fa-solid fa-spinner fa-spin" style="font-size:24px; color:#2563eb;"></i>
@@ -866,7 +866,20 @@ export async function viewStudentInfoSheet(studentId, studentName = 'Student') {
   `);
 
   try {
-    const res = await fetch(`api/student-info-sheet.php?studentId=${encodeURIComponent(studentId)}`);
+    const params = new URLSearchParams();
+    if (studentId !== undefined && studentId !== null && String(studentId).trim() !== '') {
+      params.set('studentId', String(studentId).trim());
+    }
+    if (studentName && studentName !== 'Student') {
+      params.set('studentName', String(studentName).trim());
+    }
+    if (meta && meta.lrn) {
+      params.set('lrn', String(meta.lrn).trim());
+    }
+    if (meta && meta.username) {
+      params.set('username', String(meta.username).trim());
+    }
+    const res = await fetch(`api/student-info-sheet.php?${params.toString()}`);
     const data = await res.json();
     if (!res.ok || !data.success || !data.data?.exists) {
       openModal(`Student Information Sheet - ${sanitizeHTML(studentName)}`, `

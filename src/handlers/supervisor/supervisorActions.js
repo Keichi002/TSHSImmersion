@@ -16,8 +16,8 @@ import {
   sealAppraisal,
   getRecentActivity,
   getSupervisorKpis
-} from '../../storage/supervisorStorage.js?v=20261128_v6';
-import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261128_v4';
+} from '../../storage/supervisorStorage.js?v=20261205_v7';
+import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261205_v7';
 import {
   renderSectionShell,
   renderKpiCard,
@@ -28,9 +28,9 @@ import {
   getDtrForStudent,
   getJournalsForStudent,
   getMilestonesForStudent
-} from './supervisorSections.js?v=20261128_v6';
-import { supervisorState } from './supervisorState.js';
-import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261128_v6';
+} from './supervisorSections.js?v=20261205_v7';
+import { supervisorState } from './supervisorState.js?v=20261205_v7';
+import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261205_v7';
 import { getMoaSubmissions, receiveMoaSubmission } from '../../storage/moaStorage.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import {
@@ -142,6 +142,7 @@ function openStudentDossier(studentId) {
           <div><span>Host Company</span><strong>${sanitizeHTML(student.hostCompany || '—')}</strong></div>
           <div><span>Rendered Hours</span><strong>${sanitizeHTML(String(student.renderedHours || 0))} / ${sanitizeHTML(String(student.requiredHours || 80))} hrs</strong></div>
           <div><span>Placement Status</span><strong>${sanitizeHTML((Number(student.renderedHours) >= (Number(student.requiredHours) || 80) && Number(student.renderedHours) > 0) ? 'Completed' : (Number(student.renderedHours) > 0 ? 'Active' : 'Assigned'))}</strong></div>
+          <div><span>Student Info Sheet</span><strong style="color: ${student.hasInfoSheet ? '#15803d' : '#b45309'};">${student.hasInfoSheet ? 'Submitted' : 'Not Yet Submitted'}</strong></div>
         </div>
       </div>
 
@@ -192,7 +193,7 @@ function openStudentDossier(studentId) {
           <button class="btn btn-primary" type="button" onclick="window.supervisorOpenAppraisal('${sanitizeHTML(student.id)}')">${faIcon('clipboard-user', 'solid')} Open Evaluation</button>
         `}
 
-        <button class="btn btn-secondary" type="button" onclick="window.viewStudentInfoSheet('${sanitizeHTML(student.dbId || student.id || student.name)}', '${sanitizeHTML(student.name)}')">${faIcon('id-card', 'solid')} View Info Sheet</button>
+        <button class="btn btn-secondary" type="button" onclick="window.viewStudentInfoSheet('${sanitizeHTML(student.dbId || student.id || student.name)}', '${sanitizeHTML(student.name)}', { lrn: '${sanitizeHTML(student.lrn || '')}', username: '${sanitizeHTML(student.username || '')}' })">${faIcon('id-card', 'solid')} View Info Sheet</button>
         <button class="btn btn-secondary" type="button" onclick="window.supervisorViewStudentActivities('${sanitizeHTML(student.dbId || student.id || student.name)}', '${sanitizeHTML(student.name)}')">${faIcon('book-bookmark', 'solid')} Activities</button>
 
 
@@ -208,6 +209,10 @@ function openStudentDossier(studentId) {
 
 
 window.supervisorNavigate = function (section) {
+  if (section !== 'Attendance DTR Verification') {
+    supervisorState.selectedDtrStudent = '';
+    window.__supervisorSelectedDtrStudent = '';
+  }
   if (typeof window.navigateToSection === 'function') {
     window.navigateToSection(section);
   } else {
@@ -236,9 +241,29 @@ window.supervisorOpenAppraisal = function (studentId) {
 
 window.supervisorFilterDtrForStudent = async function (studentName) {
   closeModal();
-  window.__supervisorDtrSearch = studentName;
-  supervisorState.dtrSearch = studentName;
+  const cleanName = String(studentName || '').trim();
+  if (cleanName) {
+    window.__supervisorSelectedDtrStudent = cleanName;
+    supervisorState.selectedDtrStudent = cleanName;
+    window.__supervisorDtrSearch = '';
+    supervisorState.dtrSearch = '';
+  } else {
+    window.__supervisorSelectedDtrStudent = '';
+    supervisorState.selectedDtrStudent = '';
+  }
   window.supervisorNavigate('Attendance DTR Verification');
+};
+
+window.supervisorClearDtrStudent = function (goBackToAssigned = false) {
+  window.__supervisorSelectedDtrStudent = '';
+  supervisorState.selectedDtrStudent = '';
+  window.__supervisorDtrSearch = '';
+  supervisorState.dtrSearch = '';
+  if (goBackToAssigned) {
+    window.supervisorNavigate('Assigned Student');
+  } else {
+    refreshSupervisorWorkspace('Attendance DTR Verification');
+  }
 };
 
 window.supervisorViewSealedModal = function (studentId) {

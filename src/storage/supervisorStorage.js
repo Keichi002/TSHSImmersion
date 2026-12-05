@@ -156,7 +156,9 @@ export async function getAssignedStudents() {
             hostCompany: s.company_assignment || s.companyAssignment || company,
             renderedHours,
             requiredHours: 80,
-            placementStatus
+            placementStatus,
+            hasInfoSheet: Boolean(Number(s.has_info_sheet) || s.sis_id || s.sis_submitted_at),
+            infoSheetSubmittedAt: s.sis_submitted_at || null
           };
         });
 

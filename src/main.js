@@ -16,7 +16,7 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261205_v5';
+} from './handlers/studentHandler.js?v=20261205_v7';
 
 import {
   handleTeacherAction,
@@ -29,7 +29,7 @@ import {
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261205_v2';
+} from './handlers/supervisorHandler.js?v=20261205_v7';
 
 import {
   handleAdminAction,

@@ -3,9 +3,9 @@ import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261129_v6';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { getAnnouncementsForRole } from '../../storage/announcementStorage.js?v=20261128_v7';
-import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261128_v6';
-import { supervisorState } from './supervisorState.js';
-import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js';
+import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261205_v7';
+import { supervisorState } from './supervisorState.js?v=20261205_v7';
+import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261205_v7';
 import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261008_v1';
 
 function renderSectionShell(title, intro, content) {
@@ -347,6 +347,8 @@ function renderDashboardOverview(currentUser) {
 
 function renderAssignedStudents(currentUser) {
   if (!currentUser || currentUser.role !== 'supervisor') return '';
+  supervisorState.selectedDtrStudent = '';
+  window.__supervisorSelectedDtrStudent = '';
   const query = String(window.__supervisorStudentSearch || supervisorState.studentSearch || '').trim().toLowerCase();
   const placementFilter = window.__supervisorPlacementFilter || supervisorState.studentPlacementFilter || 'all';
 
@@ -438,8 +440,8 @@ function renderAssignedStudents(currentUser) {
                 <td style="text-align: center;">${renderStatusBadge((rendered >= required && required > 0 && rendered > 0) ? 'Completed' : (rendered > 0 ? 'Active' : 'Assigned'))}</td>
                 <td style="text-align: center; white-space: nowrap; padding-right: 20px;">
                   <div style="display: inline-flex; align-items: center; gap: 6px;">
-                    <button class="btn btn-secondary btn-small" type="button" title="View Student Information Sheet" onclick="window.viewStudentInfoSheet('${sanitizeHTML(student.dbId || student.id || student.name)}', '${sanitizeHTML(student.name)}')" style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; font-size: 13.5px;">
-                      ${faIcon('id-card', 'solid')} Info Sheet
+                    <button class="btn btn-secondary btn-small" type="button" title="${student.hasInfoSheet ? 'View Submitted Student Information Sheet' : 'View Student Information Sheet'}" onclick="window.viewStudentInfoSheet('${sanitizeHTML(student.dbId || student.id || student.name)}', '${sanitizeHTML(student.name)}', { lrn: '${sanitizeHTML(student.lrn || '')}', username: '${sanitizeHTML(student.username || '')}' })" style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; font-size: 13.5px; ${student.hasInfoSheet ? 'border-color: #86efac; background: #f0fdf4; color: #166534;' : ''}">
+                      ${faIcon(student.hasInfoSheet ? 'file-circle-check' : 'id-card', 'solid')} Info Sheet
                     </button>
                     <button class="btn btn-secondary btn-small" type="button" title="View Student Dossier" onclick="window.supervisorOpenDossier('${sanitizeHTML(student.id || student.dbId || '')}')" style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; font-size: 13.5px;">
                       ${faIcon('folder-open', 'solid')} Details
@@ -484,32 +486,48 @@ function renderAssignedStudents(currentUser) {
 
 function renderDtrVerification(currentUser) {
   if (!currentUser || currentUser.role !== 'supervisor') return '';
-  const query = String(window.__supervisorDtrSearch || supervisorState.dtrSearch || '').trim().toLowerCase();
+  const selectedStudent = String(window.__supervisorSelectedDtrStudent || supervisorState.selectedDtrStudent || '').trim();
+  const query = selectedStudent ? '' : String(window.__supervisorDtrSearch || supervisorState.dtrSearch || '').trim().toLowerCase();
   const statusFilter = window.__supervisorDtrStatus || supervisorState.dtrStatusFilter || 'all';
 
-  const filtered = supervisorState.dtrRecords.filter((record) => {
+  const scopedRecords = selectedStudent
+    ? supervisorState.dtrRecords.filter((record) => {
+        const recName = String(record.studentName || '').trim().toLowerCase();
+        const selNorm = selectedStudent.toLowerCase();
+        return recName === selNorm || recName.includes(selNorm);
+      })
+    : supervisorState.dtrRecords;
+
+  const filtered = scopedRecords.filter((record) => {
     const matchesQuery = !query || String(record.studentName || '').toLowerCase().includes(query);
     const matchesStatus = statusFilter === 'all' || String(record.verificationStatus || '').toLowerCase() === statusFilter.toLowerCase();
     return matchesQuery && matchesStatus;
   });
 
-  const pendingCount = supervisorState.dtrRecords.filter((r) => String(r.verificationStatus || '').toLowerCase() === 'pending').length;
+  const pendingCount = scopedRecords.filter((r) => String(r.verificationStatus || '').toLowerCase() === 'pending').length;
 
   const content = `
     <section class="supervisor-card">
       <div class="supervisor-card-header">
-        <h4>${faIcon('clipboard-check', 'solid')} Attendance DTR Verification</h4>
+        <h4>${faIcon('clipboard-check', 'solid')} ${selectedStudent ? `Attendance — ${sanitizeHTML(selectedStudent)}` : 'Attendance DTR Verification'}</h4>
         <div class="supervisor-action-row">
+          ${selectedStudent ? `
+            <button class="btn btn-secondary" type="button" onclick="window.supervisorClearDtrStudent(true)" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600;">
+              ${faIcon('arrow-left', 'solid')} Back to Assigned Student
+            </button>
+          ` : ''}
           <button class="btn btn-accent" type="button" onclick="window.supervisorBatchApprove()" ${pendingCount === 0 ? 'disabled' : ''} style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600;">
             ${faIcon('check-double', 'solid')} Batch Approve All Clean Pending DTRs (${pendingCount})
           </button>
         </div>
       </div>
       <div class="supervisor-toolbar">
-        <div class="supervisor-search-box">
-          ${faIcon('magnifying-glass', 'solid')}
-          <input id="supervisorDtrSearch" class="form-input" type="text" placeholder="Search by student name..." value="${sanitizeHTML(window.__supervisorDtrSearch || supervisorState.dtrSearch || '')}" />
-        </div>
+        ${selectedStudent ? '' : `
+          <div class="supervisor-search-box">
+            ${faIcon('magnifying-glass', 'solid')}
+            <input id="supervisorDtrSearch" class="form-input" type="text" placeholder="Search by student name..." value="${sanitizeHTML(window.__supervisorDtrSearch || supervisorState.dtrSearch || '')}" />
+          </div>
+        `}
         <select id="supervisorDtrStatus" class="form-input supervisor-select">
           <option value="all" ${statusFilter === 'all' ? 'selected' : ''}>All Verification Statuses</option>
           <option value="pending" ${statusFilter === 'pending' ? 'selected' : ''}>Pending Verification</option>
