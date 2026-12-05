@@ -45,7 +45,7 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
     if (e && e.stopPropagation) e.stopPropagation();
 
     var usernameInput = document.getElementById('username');
-    var passwordInput = document.getElementById('password');
+    var passwordInput = document.getElementById('password') || document.getElementById('pin');
     var loginMessage = document.getElementById('loginMessage');
     var loginForm = document.getElementById('loginForm');
     var loginBtn = loginForm ? loginForm.querySelector('button[type="submit"]') : null;

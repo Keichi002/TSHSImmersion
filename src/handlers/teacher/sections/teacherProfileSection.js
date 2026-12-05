@@ -1,4 +1,4 @@
-import { sanitizeHTML, openModal, closeModal, showToast, validateComplexPassword } from '../../../utils/security.js?v=20260921_v2';
+import { sanitizeHTML, openModal, closeModal, showToast, validateComplexPassword } from '../../../utils/security.js?v=20261205_v2';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20261129_v6';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';

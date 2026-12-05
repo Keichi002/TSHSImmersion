@@ -1,5 +1,5 @@
 import { avatarDataUri } from '../utils/icons.js?v=20260922_v1';
-import { showToast, openModal, closeModal, sanitizeHTML, setSession, validateComplexPassword } from '../utils/security.js?v=20260922_v1';
+import { showToast, openModal, closeModal, sanitizeHTML, setSession, validateComplexPassword } from '../utils/security.js?v=20261205_v2';
 
 let currentUser = null;
 export function setProfileMenuUser(u) { currentUser = u; }

@@ -6,7 +6,7 @@ import adminConfig from './config/admin.js?v=20261118_v9';
 import './storage/connectivityBridge.js?v=20261025_v1';
 
 
-import { sanitizeHTML, checkRateLimit, recordAttempt, setSession, getSession, clearSession, validateInput, openModal, closeModal, showToast } from './utils/security.js?v=20260922_v1';
+import { sanitizeHTML, checkRateLimit, recordAttempt, setSession, getSession, clearSession, validateInput, openModal, closeModal, showToast } from './utils/security.js?v=20261205_v2';
 
 import {
   handleStudentAction,
@@ -16,20 +16,20 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261202_v4';
+} from './handlers/studentHandler.js?v=20261205_v2';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase
-} from './handlers/teacherHandler.js?v=20261202_v4';
+} from './handlers/teacherHandler.js?v=20261205_v2';
 
 import {
   handleSupervisorAction,
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261129_v6';
+} from './handlers/supervisorHandler.js?v=20261205_v2';
 
 import {
   handleAdminAction,
@@ -38,7 +38,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261202_v2';
+} from './handlers/adminHandler.js?v=20261205_v2';
 import './handlers/admin/adminExports.js?v=20261128_v4';
 
 import {
@@ -72,16 +72,16 @@ import {
   toggleProfileMenu,
   handleProfileAction,
   setProfileMenuUser
-} from './components/profileMenu.js?v=20261202_v1';
+} from './components/profileMenu.js?v=20261205_v2';
 
 import { logAction } from './storage/auditStorage.js?v=20260922_v1';
-import { getAllUsers } from './storage/userStorage.js?v=20261107_v5';
+import { getAllUsers } from './storage/userStorage.js?v=20261205_v2';
 import { ensureSchemaVersion } from './storage/localStore.js?v=20261107_v5';
 import { initThemeControls, restoreUserTheme, resetThemeToLight } from './utils/theme.js?v=20261129_v6';
 
 import { initConnectivityMonitor } from './storage/connectivityMonitor.js?v=20260922_v1';
 import { initSyncEngine } from './storage/syncEngine.js?v=20260922_v1';
-import { initInputRestrictions } from './utils/inputRestrictions.js?v=20261202_v1';
+import { initInputRestrictions } from './utils/inputRestrictions.js?v=20261205_v2';
 
 ensureSchemaVersion();
 initConnectivityMonitor();

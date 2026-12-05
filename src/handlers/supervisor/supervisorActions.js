@@ -1,6 +1,6 @@
-import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, validateComplexPassword } from '../../utils/security.js?v=20260921_v2';
+import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, validateComplexPassword } from '../../utils/security.js?v=20261205_v2';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
-import { getUserByUsername, updateUser } from '../../storage/userStorage.js?v=20260921_v2';
+import { getUserByUsername, updateUser } from '../../storage/userStorage.js?v=20261205_v2';
 import {
   getAssignedStudents,
   getAllDtrRecords,

@@ -1,8 +1,8 @@
-import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword } from '../../utils/security.js?v=20260921_v2';
+import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword } from '../../utils/security.js?v=20261205_v2';
 import { studentProfiles } from '../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../storage/fileStorage.js?v=20260921_v2';
-import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261027_v4';
+import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261205_v2';
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261129_v6';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
@@ -55,7 +55,7 @@ import {
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
 } from './actions/teacherStudentBulkDelete.js';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261202_v1';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261205_v2';
 import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261114_v2';
 
 if (typeof window !== 'undefined') {

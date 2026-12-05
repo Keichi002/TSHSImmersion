@@ -1,4 +1,4 @@
-import { openModal, closeModal } from '../../utils/security.js?v=20260921_v2';
+import { openModal, closeModal } from '../../utils/security.js?v=20261205_v2';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../utils/icons.js';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261129_v6';
 import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261123_v2';

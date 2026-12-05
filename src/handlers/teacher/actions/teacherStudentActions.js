@@ -1,8 +1,8 @@
-import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword } from '../../../utils/security.js?v=20260921_v2';
+import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword } from '../../../utils/security.js?v=20261205_v2';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../../storage/fileStorage.js?v=20260921_v2';
-import { createUser, deleteUser } from '../../../storage/userStorage.js?v=20260921_v2';
+import { createUser, deleteUser } from '../../../storage/userStorage.js?v=20261205_v2';
 import { purgeLocalStudentCaches } from '../../../utils/studentBulkCleanup.js';
 import { validateTeacherStudentPayload } from '../../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260921_v2';

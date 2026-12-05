@@ -1,11 +1,11 @@
-import { openModal } from '../utils/security.js?v=20260921_v2';
+import { openModal } from '../utils/security.js?v=20261205_v2';
 import {
   checkStudentInfoSheetStatus,
   openStudentInfoSheetModal,
   viewStudentInfoSheet,
   showNeedHelpModal
 } from './student/studentInfoSheet.js?v=20261128_v4';
-import { renderStudentWorkspace } from './student/studentWorkspace.js?v=20261129_v6';
+import { renderStudentWorkspace } from './student/studentWorkspace.js?v=20261205_v2';
 import {
   studentState,
   resetStudentState,
@@ -17,7 +17,7 @@ import {
 import {
   checkStudentCompliance
 } from './student/studentHelpers.js?v=20261202_v4';
-import { checkStudentLateStatus } from './student/studentActions.js?v=20261202_v4';
+import { checkStudentLateStatus } from './student/studentActions.js?v=20261205_v2';
 
 
 const STUDENT_ACTION_MAP = {
