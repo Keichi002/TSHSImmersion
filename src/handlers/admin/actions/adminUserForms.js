@@ -80,23 +80,41 @@ function buildCompanyChecklistMarkup({ prefix, partners = [], selectedList = [] 
     companyNames.push(clean);
   });
 
-  const checkboxesHtml = companyNames.length > 0
+  const renderTriggerPills = (selected) => {
+    if (!selected || selected.length === 0) {
+      return `<span style="color:#64748b; font-weight:500; font-size:14px;">-- Optional: Select Partner Company / Companies --</span>`;
+    }
+    return selected.map((name) => (
+      `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; background:#0f766e; color:#ffffff; font-size:12.5px; font-weight:600; box-shadow:0 1px 2px rgba(15,118,110,0.2);">
+         <i class="fa-solid fa-check" style="font-size:10.5px;"></i>
+         <span>${escapeHtml(name)}</span>
+       </span>`
+    )).join('');
+  };
+
+  const optionsHtml = companyNames.length > 0
     ? companyNames.map((compName) => {
         const isChecked = selectedNorm.has(compName.toLowerCase());
         return `
-          <label class="mon-comp-item" data-company-label="${escapeHtml(compName.toLowerCase())}" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border:1px solid ${isChecked ? '#0f766e' : '#e2e8f0'}; background:${isChecked ? 'rgba(13,148,136,0.08)' : '#f8fafc'}; border-radius:7px; cursor:pointer; font-size:13.5px; font-weight:600; color:#1e293b; transition:all 0.15s ease;">
-            <input type="checkbox" class="${prefix}-company-checkbox" value="${escapeHtml(compName)}" ${isChecked ? 'checked' : ''} style="width:16px; height:16px; accent-color:#0f766e; cursor:pointer; flex-shrink:0;" />
-            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(compName)}">${escapeHtml(compName)}</span>
+          <label class="mon-comp-item" data-company-label="${escapeHtml(compName.toLowerCase())}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border:1px solid ${isChecked ? '#0f766e' : '#e2e8f0'}; background:${isChecked ? 'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)' : '#f8fafc'}; color:${isChecked ? '#ffffff' : '#1e293b'}; border-radius:8px; cursor:pointer; font-size:14px; font-weight:600; transition:all 0.15s ease; box-shadow:${isChecked ? '0 2px 8px rgba(13,148,136,0.28)' : 'none'};">
+            <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1;">
+              <input type="checkbox" class="${prefix}-company-checkbox" value="${escapeHtml(compName)}" ${isChecked ? 'checked' : ''} style="position:absolute; opacity:0; width:1px; height:1px; pointer-events:none;" />
+              <i class="fa-solid fa-building ${prefix}-comp-building-icon" style="font-size:13.5px; color:${isChecked ? '#ccfbf1' : '#64748b'}; flex-shrink:0;"></i>
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(compName)}">${escapeHtml(compName)}</span>
+            </div>
+            <span class="${prefix}-comp-check-badge" style="display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:999px; background:${isChecked ? 'rgba(255,255,255,0.22)' : '#e2e8f0'}; color:${isChecked ? '#ffffff' : '#94a3b8'}; font-size:12px; flex-shrink:0;">
+              <i class="fa-solid ${isChecked ? 'fa-check' : 'fa-plus'}"></i>
+            </span>
           </label>
         `;
       }).join('')
-    : `<div style="grid-column:1 / -1; padding:12px; text-align:center; color:#64748b; font-size:13.5px;">No partner companies found yet. Add partner companies in Industry Partners first, or leave unassigned.</div>`;
+    : `<div style="padding:14px; text-align:center; color:#64748b; font-size:13.5px;">No partner companies found yet. Add partner companies in Industry Partners first, or leave unassigned.</div>`;
 
   return `
-    <div class="user-field-group full-width">
+    <div class="user-field-group full-width" id="${prefix}CompanyDropdownRoot" style="position:relative;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-        <label for="${prefix}CompanySearchInput" style="margin:0;">
-          Assigned Partner Company / Companies <span style="font-weight:500; color:#64748b; font-size:13px;">(Optional &bull; Multi-Select)</span>
+        <label for="${prefix}CompanyDropdownTrigger" style="margin:0;">
+          Assigned Partner Company / Companies <span style="font-weight:500; color:#64748b; font-size:13px;">(Optional &bull; Multi-Select Dropdown)</span>
         </label>
         <div style="display:flex; align-items:center; gap:8px;">
           <span id="${prefix}CompanyCountBadge" style="font-size:12.5px; font-weight:700; color:#0f766e; background:rgba(13,148,136,0.1); padding:3px 9px; border-radius:999px;">
@@ -107,42 +125,135 @@ function buildCompanyChecklistMarkup({ prefix, partners = [], selectedList = [] 
           </button>
         </div>
       </div>
-      <div class="user-input-icon-wrap" style="margin-bottom:8px;">
-        <input type="text" id="${prefix}CompanySearchInput" placeholder="Search partner companies..." autocomplete="off" style="width:100%; padding:8px 12px 8px 36px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;" />
-        <i class="fa-solid fa-magnifying-glass input-icon"></i>
+
+      <!-- Dropdown Trigger -->
+      <button type="button" id="${prefix}CompanyDropdownTrigger" aria-expanded="false" style="width:100%; min-height:44px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; background:#ffffff; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:10px; text-align:left; transition:border-color 0.15s ease, box-shadow 0.15s ease;">
+        <div id="${prefix}CompanyTriggerContent" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; flex:1; min-width:0;">
+          ${renderTriggerPills(selectedList)}
+        </div>
+        <i id="${prefix}CompanyChevron" class="fa-solid fa-chevron-down" style="color:#475569; font-size:13px; flex-shrink:0; transition:transform 0.2s ease;"></i>
+      </button>
+
+      <!-- Collapsible Dropdown Menu -->
+      <div id="${prefix}CompanyDropdownMenu" style="display:none; margin-top:6px; border:1px solid #0f766e; border-radius:10px; background:#ffffff; box-shadow:0 10px 25px -5px rgba(15, 23, 42, 0.16); padding:10px;">
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
+          <div class="user-input-icon-wrap" style="flex:1; margin:0;">
+            <input type="text" id="${prefix}CompanySearchInput" placeholder="Search partner companies..." autocomplete="off" style="width:100%; padding:8px 12px 8px 34px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;" />
+            <i class="fa-solid fa-magnifying-glass input-icon"></i>
+          </div>
+          <button type="button" id="${prefix}DoneCompaniesBtn" style="padding:8px 14px; border-radius:8px; border:none; background:#0f766e; color:#ffffff; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;">
+            Done
+          </button>
+        </div>
+        <div id="${prefix}CompanyListContainer" style="max-height:200px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; padding-right:2px;">
+          ${optionsHtml}
+        </div>
       </div>
-      <div id="${prefix}CompanyListContainer" style="max-height:185px; overflow-y:auto; border:1px solid #cbd5e1; border-radius:8px; padding:8px; background:#ffffff; display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:6px;">
-        ${checkboxesHtml}
-      </div>
-      <span class="user-field-hint">Optional: Select one or more partner companies monitored by this account. Their MOA tab will only show their assigned companies (1 MOA per assigned company) and will not allow adding new partner companies.</span>
+
+      <span class="user-field-hint">Optional: Click the dropdown above to pick one or more partner companies (selected options highlight in teal). Only selected companies will appear on their MOA page.</span>
     </div>
   `;
 }
 
-function bindCompanyChecklistWidget(prefix) {
-  const searchInput = document.getElementById(`${prefix}CompanySearchInput`);
+function syncCompanyDropdownVisuals(prefix) {
   const listContainer = document.getElementById(`${prefix}CompanyListContainer`);
   const countBadge = document.getElementById(`${prefix}CompanyCountBadge`);
-  const clearBtn = document.getElementById(`${prefix}ClearCompaniesBtn`);
+  const triggerContent = document.getElementById(`${prefix}CompanyTriggerContent`);
+  const checkboxes = listContainer ? Array.from(listContainer.querySelectorAll(`.${prefix}-company-checkbox`)) : [];
+  const selectedNames = [];
 
-  const syncUi = () => {
-    const checkboxes = listContainer ? Array.from(listContainer.querySelectorAll(`.${prefix}-company-checkbox`)) : [];
-    let count = 0;
-    checkboxes.forEach((cb) => {
-      const label = cb.closest('.mon-comp-item');
-      if (cb.checked) count += 1;
-      if (label) {
-        label.style.borderColor = cb.checked ? '#0f766e' : '#e2e8f0';
-        label.style.background = cb.checked ? 'rgba(13,148,136,0.08)' : '#f8fafc';
+  checkboxes.forEach((cb) => {
+    const label = cb.closest('.mon-comp-item');
+    if (cb.checked) {
+      const val = String(cb.value || '').trim();
+      if (val) selectedNames.push(val);
+    }
+    if (label) {
+      label.style.borderColor = cb.checked ? '#0f766e' : '#e2e8f0';
+      label.style.background = cb.checked ? 'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)' : '#f8fafc';
+      label.style.color = cb.checked ? '#ffffff' : '#1e293b';
+      label.style.boxShadow = cb.checked ? '0 2px 8px rgba(13,148,136,0.28)' : 'none';
+      const iconEl = label.querySelector(`.${prefix}-comp-building-icon`);
+      if (iconEl) iconEl.style.color = cb.checked ? '#ccfbf1' : '#64748b';
+      const badgeEl = label.querySelector(`.${prefix}-comp-check-badge`);
+      if (badgeEl) {
+        badgeEl.style.background = cb.checked ? 'rgba(255,255,255,0.22)' : '#e2e8f0';
+        badgeEl.style.color = cb.checked ? '#ffffff' : '#94a3b8';
+        badgeEl.innerHTML = `<i class="fa-solid ${cb.checked ? 'fa-check' : 'fa-plus'}"></i>`;
       }
-    });
-    if (countBadge) countBadge.textContent = `${count} selected`;
+    }
+  });
+
+  if (countBadge) countBadge.textContent = `${selectedNames.length} selected`;
+  if (triggerContent) {
+    if (selectedNames.length === 0) {
+      triggerContent.innerHTML = `<span style="color:#64748b; font-weight:500; font-size:14px;">-- Optional: Select Partner Company / Companies --</span>`;
+    } else {
+      triggerContent.innerHTML = selectedNames.map((name) => (
+        `<span style="display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; background:#0f766e; color:#ffffff; font-size:12.5px; font-weight:600; box-shadow:0 1px 2px rgba(15,118,110,0.2);">
+           <i class="fa-solid fa-check" style="font-size:10.5px;"></i>
+           <span>${escapeHtml(name)}</span>
+         </span>`
+      )).join('');
+    }
+  }
+}
+
+function bindCompanyChecklistWidget(prefix) {
+  const rootEl = document.getElementById(`${prefix}CompanyDropdownRoot`);
+  const triggerBtn = document.getElementById(`${prefix}CompanyDropdownTrigger`);
+  const menuEl = document.getElementById(`${prefix}CompanyDropdownMenu`);
+  const chevronEl = document.getElementById(`${prefix}CompanyChevron`);
+  const searchInput = document.getElementById(`${prefix}CompanySearchInput`);
+  const listContainer = document.getElementById(`${prefix}CompanyListContainer`);
+  const clearBtn = document.getElementById(`${prefix}ClearCompaniesBtn`);
+  const doneBtn = document.getElementById(`${prefix}DoneCompaniesBtn`);
+
+  const setOpen = (open) => {
+    if (!menuEl || !triggerBtn) return;
+    menuEl.style.display = open ? 'block' : 'none';
+    triggerBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    triggerBtn.style.borderColor = open ? '#0f766e' : '#cbd5e1';
+    triggerBtn.style.boxShadow = open ? '0 0 0 3px rgba(15,118,110,0.12)' : 'none';
+    if (chevronEl) chevronEl.style.transform = open ? 'rotate(180deg)' : 'rotate(0deg)';
+    if (open && searchInput) {
+      setTimeout(() => searchInput.focus(), 20);
+    }
   };
+
+  if (triggerBtn && menuEl) {
+    triggerBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const isCurrentlyOpen = menuEl.style.display === 'block';
+      setOpen(!isCurrentlyOpen);
+    });
+  }
+
+  if (doneBtn) {
+    doneBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      setOpen(false);
+    });
+  }
+
+  if (rootEl && menuEl) {
+    const onDocClick = (e) => {
+      if (!document.body.contains(rootEl)) {
+        document.removeEventListener('click', onDocClick);
+        return;
+      }
+      if (!rootEl.contains(e.target) && menuEl.style.display === 'block') {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('click', onDocClick);
+  }
 
   if (listContainer) {
     listContainer.addEventListener('change', (e) => {
       if (e.target && e.target.classList && e.target.classList.contains(`${prefix}-company-checkbox`)) {
-        syncUi();
+        syncCompanyDropdownVisuals(prefix);
       }
     });
   }
@@ -158,11 +269,13 @@ function bindCompanyChecklistWidget(prefix) {
   }
 
   if (clearBtn && listContainer) {
-    clearBtn.addEventListener('click', () => {
+    clearBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
       listContainer.querySelectorAll(`.${prefix}-company-checkbox`).forEach((cb) => {
         cb.checked = false;
       });
-      syncUi();
+      syncCompanyDropdownVisuals(prefix);
     });
   }
 
@@ -176,17 +289,22 @@ function bindCompanyChecklistWidget(prefix) {
 
 function clearCompanyChecklistWidget(prefix) {
   const listContainer = document.getElementById(`${prefix}CompanyListContainer`);
-  const countBadge = document.getElementById(`${prefix}CompanyCountBadge`);
-  if (!listContainer) return;
-  listContainer.querySelectorAll(`.${prefix}-company-checkbox`).forEach((cb) => {
-    cb.checked = false;
-    const label = cb.closest('.mon-comp-item');
-    if (label) {
-      label.style.borderColor = '#e2e8f0';
-      label.style.background = '#f8fafc';
-    }
-  });
-  if (countBadge) countBadge.textContent = '0 selected';
+  const menuEl = document.getElementById(`${prefix}CompanyDropdownMenu`);
+  const triggerBtn = document.getElementById(`${prefix}CompanyDropdownTrigger`);
+  const chevronEl = document.getElementById(`${prefix}CompanyChevron`);
+  if (listContainer) {
+    listContainer.querySelectorAll(`.${prefix}-company-checkbox`).forEach((cb) => {
+      cb.checked = false;
+    });
+  }
+  syncCompanyDropdownVisuals(prefix);
+  if (menuEl) menuEl.style.display = 'none';
+  if (triggerBtn) {
+    triggerBtn.setAttribute('aria-expanded', 'false');
+    triggerBtn.style.borderColor = '#cbd5e1';
+    triggerBtn.style.boxShadow = 'none';
+  }
+  if (chevronEl) chevronEl.style.transform = 'rotate(0deg)';
 }
 
 function getUnifiedTrackStrands(academicRecords = []) {
