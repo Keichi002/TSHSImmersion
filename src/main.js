@@ -22,7 +22,7 @@ import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase
-} from './handlers/teacherHandler.js?v=20261205_v9';
+} from './handlers/teacherHandler.js?v=20261205_v11';
 
 import {
   handleSupervisorAction,
@@ -38,7 +38,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261205_v10';
+} from './handlers/adminHandler.js?v=20261205_v11';
 import './handlers/admin/adminExports.js?v=20261128_v4';
 
 import {
@@ -75,7 +75,7 @@ import {
 } from './components/profileMenu.js?v=20261205_v2';
 
 import { logAction } from './storage/auditStorage.js?v=20260922_v1';
-import { getAllUsers } from './storage/userStorage.js?v=20261205_v2';
+import { getAllUsers } from './storage/userStorage.js?v=20261205_v11';
 import { ensureSchemaVersion } from './storage/localStore.js?v=20261107_v5';
 import { initThemeControls, restoreUserTheme, resetThemeToLight, syncThemeFromServer } from './utils/theme.js?v=20261205_v9';
 

@@ -1,6 +1,6 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal, generateComplexPassword, validateComplexPassword } from '../../../utils/security.js?v=20261205_v2';
-import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js?v=20261205_v2';
+import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js?v=20261205_v11';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../../storage/partnerStorage.js';
 import { getAllTracks, getTrackById, createTrack } from '../../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../../storage/auditStorage.js';
@@ -12,7 +12,7 @@ import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnn
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
 import { renderThemeSettingsCard } from '../../../utils/theme.js';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261205_v2';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261205_v11';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack
@@ -22,6 +22,172 @@ import {
   emitBridgeEvent,
   notifyStudentDeployed
 } from '../../../storage/connectivityBridge.js';
+
+function parseCompanyAssignmentsList(raw) {
+  let items = [];
+  if (Array.isArray(raw)) {
+    items = raw;
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed) {
+      if (trimmed.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (Array.isArray(parsed)) items = parsed;
+          else items = [trimmed];
+        } catch (e) {
+          items = [trimmed];
+        }
+      } else if (trimmed.includes('||') || trimmed.includes(';')) {
+        items = trimmed.split(/\s*(?:\|\||;)\s*/);
+      } else {
+        items = [trimmed];
+      }
+    }
+  }
+  const seen = new Set();
+  const out = [];
+  items.forEach((item) => {
+    const clean = String(item || '').trim();
+    if (!clean) return;
+    const low = clean.toLowerCase();
+    if (['unassigned', 'not assigned', 'none', 'null', 'n/a'].includes(low)) return;
+    if (seen.has(low)) return;
+    seen.add(low);
+    out.push(clean);
+  });
+  return out;
+}
+
+function buildCompanyChecklistMarkup({ prefix, partners = [], selectedList = [] }) {
+  const selectedNorm = new Set(selectedList.map(c => String(c || '').trim().toLowerCase()).filter(Boolean));
+  const seenNorm = new Set();
+  const companyNames = [];
+  (partners || []).forEach((p) => {
+    const name = String(p.companyName || p.name || '').trim();
+    if (!name) return;
+    const low = name.toLowerCase();
+    if (seenNorm.has(low)) return;
+    seenNorm.add(low);
+    companyNames.push(name);
+  });
+  selectedList.forEach((name) => {
+    const clean = String(name || '').trim();
+    if (!clean) return;
+    const low = clean.toLowerCase();
+    if (seenNorm.has(low)) return;
+    seenNorm.add(low);
+    companyNames.push(clean);
+  });
+
+  const checkboxesHtml = companyNames.length > 0
+    ? companyNames.map((compName) => {
+        const isChecked = selectedNorm.has(compName.toLowerCase());
+        return `
+          <label class="mon-comp-item" data-company-label="${escapeHtml(compName.toLowerCase())}" style="display:flex; align-items:center; gap:8px; padding:7px 10px; border:1px solid ${isChecked ? '#0f766e' : '#e2e8f0'}; background:${isChecked ? 'rgba(13,148,136,0.08)' : '#f8fafc'}; border-radius:7px; cursor:pointer; font-size:13.5px; font-weight:600; color:#1e293b; transition:all 0.15s ease;">
+            <input type="checkbox" class="${prefix}-company-checkbox" value="${escapeHtml(compName)}" ${isChecked ? 'checked' : ''} style="width:16px; height:16px; accent-color:#0f766e; cursor:pointer; flex-shrink:0;" />
+            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(compName)}">${escapeHtml(compName)}</span>
+          </label>
+        `;
+      }).join('')
+    : `<div style="grid-column:1 / -1; padding:12px; text-align:center; color:#64748b; font-size:13.5px;">No partner companies found yet. Add partner companies in Industry Partners first, or leave unassigned.</div>`;
+
+  return `
+    <div class="user-field-group full-width">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+        <label for="${prefix}CompanySearchInput" style="margin:0;">
+          Assigned Partner Company / Companies <span style="font-weight:500; color:#64748b; font-size:13px;">(Optional &bull; Multi-Select)</span>
+        </label>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span id="${prefix}CompanyCountBadge" style="font-size:12.5px; font-weight:700; color:#0f766e; background:rgba(13,148,136,0.1); padding:3px 9px; border-radius:999px;">
+            ${selectedList.length} selected
+          </span>
+          <button type="button" id="${prefix}ClearCompaniesBtn" style="font-size:12.5px; font-weight:600; color:#64748b; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; padding:3px 9px; cursor:pointer;">
+            Clear
+          </button>
+        </div>
+      </div>
+      <div class="user-input-icon-wrap" style="margin-bottom:8px;">
+        <input type="text" id="${prefix}CompanySearchInput" placeholder="Search partner companies..." autocomplete="off" style="width:100%; padding:8px 12px 8px 36px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;" />
+        <i class="fa-solid fa-magnifying-glass input-icon"></i>
+      </div>
+      <div id="${prefix}CompanyListContainer" style="max-height:185px; overflow-y:auto; border:1px solid #cbd5e1; border-radius:8px; padding:8px; background:#ffffff; display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:6px;">
+        ${checkboxesHtml}
+      </div>
+      <span class="user-field-hint">Optional: Select one or more partner companies monitored by this account. Their MOA tab will only show their assigned companies (1 MOA per assigned company) and will not allow adding new partner companies.</span>
+    </div>
+  `;
+}
+
+function bindCompanyChecklistWidget(prefix) {
+  const searchInput = document.getElementById(`${prefix}CompanySearchInput`);
+  const listContainer = document.getElementById(`${prefix}CompanyListContainer`);
+  const countBadge = document.getElementById(`${prefix}CompanyCountBadge`);
+  const clearBtn = document.getElementById(`${prefix}ClearCompaniesBtn`);
+
+  const syncUi = () => {
+    const checkboxes = listContainer ? Array.from(listContainer.querySelectorAll(`.${prefix}-company-checkbox`)) : [];
+    let count = 0;
+    checkboxes.forEach((cb) => {
+      const label = cb.closest('.mon-comp-item');
+      if (cb.checked) count += 1;
+      if (label) {
+        label.style.borderColor = cb.checked ? '#0f766e' : '#e2e8f0';
+        label.style.background = cb.checked ? 'rgba(13,148,136,0.08)' : '#f8fafc';
+      }
+    });
+    if (countBadge) countBadge.textContent = `${count} selected`;
+  };
+
+  if (listContainer) {
+    listContainer.addEventListener('change', (e) => {
+      if (e.target && e.target.classList && e.target.classList.contains(`${prefix}-company-checkbox`)) {
+        syncUi();
+      }
+    });
+  }
+
+  if (searchInput && listContainer) {
+    searchInput.addEventListener('input', () => {
+      const q = searchInput.value.trim().toLowerCase();
+      listContainer.querySelectorAll('.mon-comp-item').forEach((label) => {
+        const text = label.dataset.companyLabel || '';
+        label.style.display = (!q || text.includes(q)) ? 'flex' : 'none';
+      });
+    });
+  }
+
+  if (clearBtn && listContainer) {
+    clearBtn.addEventListener('click', () => {
+      listContainer.querySelectorAll(`.${prefix}-company-checkbox`).forEach((cb) => {
+        cb.checked = false;
+      });
+      syncUi();
+    });
+  }
+
+  return () => {
+    if (!listContainer) return [];
+    return Array.from(listContainer.querySelectorAll(`.${prefix}-company-checkbox:checked`))
+      .map(cb => String(cb.value || '').trim())
+      .filter(Boolean);
+  };
+}
+
+function clearCompanyChecklistWidget(prefix) {
+  const listContainer = document.getElementById(`${prefix}CompanyListContainer`);
+  const countBadge = document.getElementById(`${prefix}CompanyCountBadge`);
+  if (!listContainer) return;
+  listContainer.querySelectorAll(`.${prefix}-company-checkbox`).forEach((cb) => {
+    cb.checked = false;
+    const label = cb.closest('.mon-comp-item');
+    if (label) {
+      label.style.borderColor = '#e2e8f0';
+      label.style.background = '#f8fafc';
+    }
+  });
+  if (countBadge) countBadge.textContent = '0 selected';
+}
 
 function getUnifiedTrackStrands(academicRecords = []) {
   const strandMap = new Map();
@@ -229,11 +395,20 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
       .filter(Boolean)
   );
 
+  const initialMonCompanies = parseCompanyAssignmentsList(initialValues.companyAssignments || initialValues.companyAssignment || initialValues.company);
+  const singleInitialCompany = initialMonCompanies.length === 1 ? initialMonCompanies[0] : (initialValues.companyAssignment || initialValues.company || '');
+
   const partnerOptions = (partners || []).map(p => {
     const pName = p.companyName || p.name || '';
-    const isSel = (initialValues.companyAssignment || initialValues.company) === pName;
+    const isSel = singleInitialCompany === pName;
     return `<option value="${escapeHtml(pName)}" ${isSel ? 'selected' : ''}>${escapeHtml(pName)}</option>`;
   }).join('');
+
+  const addMonCompanyChecklistHtml = buildCompanyChecklistMarkup({
+    prefix: 'addMon',
+    partners,
+    selectedList: initialMonCompanies
+  });
 
   const currentTeacherStrand = String(initialValues.track || initialValues.strand || '').trim();
 
@@ -407,6 +582,16 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
           </div>
         </div>
 
+        <!-- Role Specific: Teacher / Monitor Partner Companies (Optional Multi-Select) -->
+        <div id="teacherMonitorCompanyWrap" class="user-form-section" style="${['teacher', 'adviser', 'monitor'].includes(selectedRole.toLowerCase()) ? '' : 'display:none;'}">
+          <div class="user-form-section-title">
+            <i class="fa-solid fa-building-shield"></i> MOA Monitoring Company Assignment <span style="font-weight:500; font-size:13px; color:#64748b; margin-left:6px;">(Optional)</span>
+          </div>
+          <div class="user-form-grid">
+            ${addMonCompanyChecklistHtml}
+          </div>
+        </div>
+
         <!-- Section 3: Credentials -->
         <div class="user-form-section">
           <div class="user-form-section-title">
@@ -465,6 +650,8 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
 
     const supWrap = document.getElementById('supervisorCompanyWrap');
     const teachWrap = document.getElementById('teacherSectionWrap');
+    const monCompWrap = document.getElementById('teacherMonitorCompanyWrap');
+    const getCreateMonitorCompanies = bindCompanyChecklistWidget('addMon');
 
     const updateSuggestedUsername = () => {
       if (usernameInput && usernameInput.dataset.userEdited === '1') return;
@@ -545,13 +732,18 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
 
         const roleLower = role.toLowerCase();
         const isTeacherAdviser = ['teacher', 'adviser'].includes(roleLower);
+        const isMoaMonitorRole = ['teacher', 'adviser', 'monitor'].includes(roleLower);
         if (supWrap) supWrap.style.display = roleLower === 'supervisor' ? 'block' : 'none';
         if (teachWrap) teachWrap.style.display = isTeacherAdviser ? 'block' : 'none';
+        if (monCompWrap) monCompWrap.style.display = isMoaMonitorRole ? 'block' : 'none';
         if (!isTeacherAdviser) {
           const trackSelect = document.getElementById('userTrackAssignment');
           const sectionSelect = document.getElementById('userSectionAssignment');
           if (trackSelect) trackSelect.value = '';
           if (sectionSelect) sectionSelect.value = '';
+        }
+        if (!isMoaMonitorRole) {
+          clearCompanyChecklistWidget('addMon');
         }
         if (roleLower !== 'supervisor') {
           const companySelect = document.getElementById('userCompanyAssignment');
@@ -727,6 +919,15 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
 
       try {
         const isTeacherAdviser = ['teacher', 'adviser'].includes(roleLower);
+        const isMoaMonitorRole = ['teacher', 'adviser', 'monitor'].includes(roleLower);
+        const selectedMonitorCompanies = isMoaMonitorRole ? getCreateMonitorCompanies() : [];
+        const resolvedCompanyAssignment = (roleLower === 'supervisor' || roleLower === 'student')
+          ? (values.companyAssignment || '')
+          : (isMoaMonitorRole
+              ? (selectedMonitorCompanies.length === 1
+                  ? selectedMonitorCompanies[0]
+                  : (selectedMonitorCompanies.length > 1 ? JSON.stringify(selectedMonitorCompanies) : ''))
+              : '');
         const savedRecord = await createUser({
           firstName,
           lastName,
@@ -738,7 +939,8 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
           role: roleLower,
           password: values.password.trim(),
           status: values.status || 'active',
-          companyAssignment: (roleLower === 'supervisor' || roleLower === 'student') ? (values.companyAssignment || '') : '',
+          companyAssignment: resolvedCompanyAssignment,
+          companyAssignments: isMoaMonitorRole ? selectedMonitorCompanies : undefined,
           sectionAssignment: isTeacherAdviser ? (values.sectionAssignment || '') : '',
           lrn: values.lrn || '',
           track: (isTeacherAdviser || roleLower === 'student') ? (values.track || '') : '',
@@ -786,7 +988,8 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
             email: values.email,
             username: targetUsername,
             status: values.status || 'active',
-            companyAssignment: (roleLower === 'supervisor' || roleLower === 'student') ? (values.companyAssignment || '') : '',
+            companyAssignment: resolvedCompanyAssignment,
+            companyAssignments: isMoaMonitorRole ? selectedMonitorCompanies : [],
             sectionAssignment: isTeacherAdviser ? (values.sectionAssignment || '') : ''
           };
           nextRow._id = savedRecord?.id || '';
@@ -860,7 +1063,15 @@ const openEditUserModal = async (initialValues = {}) => {
     academicRecords = [];
   }
 
-  const currentCompany = initialValues.companyAssignment || initialValues.company || '';
+  const rawInitialCompanies = (Array.isArray(initialValues.companyAssignments) && initialValues.companyAssignments.length > 0)
+    ? initialValues.companyAssignments
+    : (Array.isArray(userRecord?.companyAssignments) && userRecord.companyAssignments.length > 0
+        ? userRecord.companyAssignments
+        : (initialValues.companyAssignment || userRecord?.companyAssignment || initialValues.company || userRecord?.company || ''));
+  const initialEditMonCompanies = parseCompanyAssignmentsList(rawInitialCompanies);
+  const currentCompany = initialEditMonCompanies.length === 1
+    ? initialEditMonCompanies[0]
+    : String(initialValues.companyAssignment || userRecord?.companyAssignment || initialValues.company || '').trim();
   const currentSection = (initialValues.sectionAssignment || initialValues.section || userRecord?.sectionAssignment || userRecord?.section || '').trim();
   const editingUserId = initialValues.id;
   const editingUsername = String(initialValues.username || '').toLowerCase();
@@ -883,6 +1094,12 @@ const openEditUserModal = async (initialValues = {}) => {
     const isSel = currentCompany.toLowerCase() === pName.toLowerCase();
     return `<option value="${escapeHtml(pName)}" ${isSel ? 'selected' : ''}>${escapeHtml(pName)}</option>`;
   }).join('');
+
+  const editMonCompanyChecklistHtml = buildCompanyChecklistMarkup({
+    prefix: 'editMon',
+    partners,
+    selectedList: initialEditMonCompanies
+  });
 
   const content = `
     <div class="user-modal-wrapper edit-user-wrapper">
@@ -1066,6 +1283,16 @@ const openEditUserModal = async (initialValues = {}) => {
           </div>
         </div>
 
+        <!-- Dynamic Role Assignment Field: Teacher / Monitor Partner Companies (Optional Multi-Select) -->
+        <div id="editTeacherMonitorCompanyWrap" class="user-form-section" style="${['teacher', 'adviser', 'monitor'].includes(role.toLowerCase()) ? '' : 'display:none;'}">
+          <div class="user-form-section-title">
+            <i class="fa-solid fa-building-shield"></i> MOA Monitoring Company Assignment <span style="font-weight:500; font-size:13px; color:#64748b; margin-left:6px;">(Optional)</span>
+          </div>
+          <div class="user-form-grid">
+            ${editMonCompanyChecklistHtml}
+          </div>
+        </div>
+
         <!-- 4. Password / Credential Reset -->
         <div class="user-form-section">
           <div class="edit-user-security-card">
@@ -1110,6 +1337,8 @@ const openEditUserModal = async (initialValues = {}) => {
     const genPassBtn = document.getElementById('btnEditGenPassword');
     const editSupWrap = document.getElementById('editSupervisorCompanyWrap');
     const editTeachWrap = document.getElementById('editTeacherSectionWrap');
+    const editMonCompWrap = document.getElementById('editTeacherMonitorCompanyWrap');
+    const getEditMonitorCompanies = bindCompanyChecklistWidget('editMon');
 
     const editFirstNameInput = document.getElementById('editUserFirstName');
     const editLastNameInput = document.getElementById('editUserLastName');
@@ -1141,13 +1370,18 @@ const openEditUserModal = async (initialValues = {}) => {
       roleSelect.addEventListener('change', () => {
         const val = roleSelect.value.toLowerCase();
         const isTeacherAdviser = ['teacher', 'adviser'].includes(val);
+        const isMoaMonitorRole = ['teacher', 'adviser', 'monitor'].includes(val);
         if (editSupWrap) editSupWrap.style.display = val === 'supervisor' ? 'block' : 'none';
         if (editTeachWrap) editTeachWrap.style.display = isTeacherAdviser ? 'block' : 'none';
+        if (editMonCompWrap) editMonCompWrap.style.display = isMoaMonitorRole ? 'block' : 'none';
         if (!isTeacherAdviser) {
           const trackSelect = document.getElementById('editUserTrackAssignment');
           const sectionSelect = document.getElementById('editUserSectionAssignment');
           if (trackSelect) trackSelect.value = '';
           if (sectionSelect) sectionSelect.value = '';
+        }
+        if (!isMoaMonitorRole) {
+          clearCompanyChecklistWidget('editMon');
         }
         if (val !== 'supervisor' && val !== 'student') {
           const companySelect = document.getElementById('editUserCompanyAssignment');
@@ -1329,6 +1563,15 @@ const openEditUserModal = async (initialValues = {}) => {
 
       try {
         const isTeacherAdviser = ['teacher', 'adviser'].includes(roleLower);
+        const isMoaMonitorRole = ['teacher', 'adviser', 'monitor'].includes(roleLower);
+        const selectedMonitorCompanies = isMoaMonitorRole ? getEditMonitorCompanies() : [];
+        const resolvedCompanyAssignment = (roleLower === 'supervisor' || roleLower === 'student')
+          ? (values.companyAssignment || '')
+          : (isMoaMonitorRole
+              ? (selectedMonitorCompanies.length === 1
+                  ? selectedMonitorCompanies[0]
+                  : (selectedMonitorCompanies.length > 1 ? JSON.stringify(selectedMonitorCompanies) : ''))
+              : '');
         const updatePayload = {
           firstName: editFirst,
           lastName: editLast,
@@ -1339,7 +1582,8 @@ const openEditUserModal = async (initialValues = {}) => {
           email: values.email.trim(),
           role: roleLower,
           status: values.status || 'active',
-          companyAssignment: (roleLower === 'supervisor' || roleLower === 'student') ? (values.companyAssignment || '') : '',
+          companyAssignment: resolvedCompanyAssignment,
+          companyAssignments: isMoaMonitorRole ? selectedMonitorCompanies : undefined,
           sectionAssignment: isTeacherAdviser ? (values.sectionAssignment || '') : '',
           track: (isTeacherAdviser || roleLower === 'student') ? (values.track || '') : ''
         };
@@ -1390,7 +1634,8 @@ const openEditUserModal = async (initialValues = {}) => {
             email: values.email,
             username: targetUsername,
             status: values.status || 'active',
-            companyAssignment: (roleLower === 'supervisor' || roleLower === 'student') ? (values.companyAssignment || '') : '',
+            companyAssignment: resolvedCompanyAssignment,
+            companyAssignments: isMoaMonitorRole ? selectedMonitorCompanies : [],
             sectionAssignment: isTeacherAdviser ? (values.sectionAssignment || '') : ''
           };
           nextRow._id = initialValues.id || savedRecord?.id || '';

@@ -105,6 +105,18 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
           email: record.email,
           companyAssignment: record.companyAssignment || record.company || null,
           company: record.companyAssignment || record.company || null,
+          companyAssignments: (() => {
+            if (Array.isArray(record.companyAssignments)) return record.companyAssignments;
+            const raw = String(record.companyAssignment || record.company || '').trim();
+            if (!raw) return [];
+            if (raw.startsWith('[')) {
+              try {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) return parsed.map(v => String(v || '').trim()).filter(Boolean);
+              } catch (e) {}
+            }
+            return [raw];
+          })(),
           sectionAssignment: record.sectionAssignment || record.section || record.advisorySection || null,
           section: record.section || record.sectionAssignment || record.advisorySection || null,
           advisorySection: record.advisorySection || record.sectionAssignment || record.section || null,

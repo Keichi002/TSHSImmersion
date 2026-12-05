@@ -2,7 +2,7 @@ import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generate
 import { studentProfiles } from '../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../storage/fileStorage.js?v=20260921_v2';
-import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261205_v2';
+import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261205_v11';
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
@@ -2500,10 +2500,13 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           monitorMeta: {
             isMonitor: isMoaMonitor,
             isTeacher: !isMoaMonitor,
-            canSend: !isMoaMonitor,
+            canSend: false,
             sentCount: 0,
-            maxAllowed: isMoaMonitor ? 1 : null,
-            assignedCompany: null
+            assignedCount: 0,
+            maxAllowed: 0,
+            sentPartnerIds: [],
+            assignedCompany: null,
+            assignedCompanyNames: []
           }
         };
         getMoaSubmissions(currentUser)
@@ -2519,9 +2522,11 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
               monitorMeta: data?.monitorMeta || {
                 isMonitor: isMoaMonitor,
                 isTeacher: !isMoaMonitor,
-                canSend: !isMoaMonitor,
+                canSend: false,
                 sentCount: 0,
-                maxAllowed: isMoaMonitor ? 1 : null
+                assignedCount: 0,
+                maxAllowed: 0,
+                sentPartnerIds: []
               }
             };
             if (typeof window.renderWorkspace === 'function') window.renderWorkspace();
@@ -2541,20 +2546,56 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         submissions: [],
         availableCompanies: [],
         assignedCompanies: [],
-        monitorMeta: { isMonitor: isMoaMonitor, isTeacher: !isMoaMonitor, canSend: !isMoaMonitor, sentCount: 0, maxAllowed: isMoaMonitor ? 1 : null }
+        monitorMeta: { isMonitor: isMoaMonitor, isTeacher: !isMoaMonitor, canSend: false, sentCount: 0, assignedCount: 0, maxAllowed: 0, sentPartnerIds: [] }
       };
 
       const submissions = Array.isArray(moaState.submissions) ? moaState.submissions : [];
-      const assignedCompanies = Array.isArray(moaState.assignedCompanies) ? moaState.assignedCompanies : [];
-      const availableCompanies = Array.isArray(moaState.availableCompanies) && moaState.availableCompanies.length > 0
-        ? moaState.availableCompanies
-        : (isMoaMonitor ? assignedCompanies : partners.filter(p => p.isActive !== false));
+      const assignedCompaniesFromApi = Array.isArray(moaState.assignedCompanies) ? moaState.assignedCompanies : [];
+      const localAssignedNames = (() => {
+        if (Array.isArray(currentUser?.companyAssignments) && currentUser.companyAssignments.length > 0) {
+          return currentUser.companyAssignments.map(c => String(c || '').trim()).filter(Boolean);
+        }
+        const rawComp = String(currentUser?.companyAssignment || currentUser?.company || '').trim();
+        if (!rawComp) return [];
+        if (rawComp.startsWith('[')) {
+          try {
+            const parsed = JSON.parse(rawComp);
+            if (Array.isArray(parsed)) return parsed.map(c => String(c || '').trim()).filter(Boolean);
+          } catch (e) {}
+        }
+        return [rawComp];
+      })();
+
+      const assignedCompanies = moaState.loaded
+        ? assignedCompaniesFromApi
+        : (assignedCompaniesFromApi.length > 0
+            ? assignedCompaniesFromApi
+            : partners.filter((p) => {
+                const pName = String(p.companyName || p.name || '').trim().toLowerCase();
+                return pName && localAssignedNames.some(a => a.toLowerCase() === pName);
+              }));
+
+      const availableCompanies = assignedCompanies;
       const monitorMeta = moaState.monitorMeta || {};
-      const assignedCompanyName = monitorMeta.assignedCompany || assignedCompanies[0]?.companyName || '';
-      const monitorSentCount = Number(monitorMeta.sentCount ?? submissions.filter(s => String(s.senderUsername || '').toLowerCase() === curUsername.toLowerCase()).length);
-      const canSendMoa = isMoaMonitor
-        ? (assignedCompanies.length > 0 && monitorSentCount < 1)
-        : (availableCompanies.length > 0 || !moaState.loaded);
+      const sentPartnerIdSet = new Set(
+        (Array.isArray(monitorMeta.sentPartnerIds) ? monitorMeta.sentPartnerIds : [])
+          .map(id => Number(id))
+          .filter(id => id > 0)
+      );
+      submissions.forEach((s) => {
+        if (String(s.senderUsername || '').toLowerCase() === curUsername.toLowerCase() && Number(s.partnerId) > 0) {
+          sentPartnerIdSet.add(Number(s.partnerId));
+        }
+      });
+
+      const assignedCompanyNames = assignedCompanies
+        .map(c => String(c.companyName || c.name || '').trim())
+        .filter(Boolean);
+      const assignedCompanyName = assignedCompanyNames.join(', ');
+      const assignedCount = assignedCompanies.length;
+      const monitorSentCount = Number(monitorMeta.sentCount ?? sentPartnerIdSet.size);
+      const remainingUnsentCount = assignedCompanies.filter(c => !sentPartnerIdSet.has(Number(c.id))).length;
+      const canSendMoa = assignedCount > 0 && remainingUnsentCount > 0;
 
       const receivedCount = submissions.filter(s => String(s.status || '').toLowerCase() === 'received').length;
       const pendingReceiptCount = submissions.filter(s => String(s.status || '').toLowerCase() !== 'received').length;
@@ -2574,17 +2615,13 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       });
       const resolvedPartners = mergedPartnersMap.size > 0 ? Array.from(mergedPartnersMap.values()) : partners;
 
-      const displayedPartners = isMoaMonitor
-        ? (assignedCompanies.length > 0
-            ? assignedCompanies.map((ac) => {
-                const match = resolvedPartners.find(p =>
-                  (Number(ac.id) > 0 && Number(ac.id) === Number(p.id)) ||
-                  String(p.companyName || p.name || '').trim().toLowerCase() === String(ac.companyName || '').trim().toLowerCase()
-                );
-                return match ? { ...match, ...ac } : ac;
-              })
-            : resolvedPartners)
-        : resolvedPartners;
+      const displayedPartners = assignedCompanies.map((ac) => {
+        const match = resolvedPartners.find(p =>
+          (Number(ac.id) > 0 && Number(ac.id) === Number(p.id)) ||
+          String(p.companyName || p.name || '').trim().toLowerCase() === String(ac.companyName || ac.name || '').trim().toLowerCase()
+        );
+        return match ? { ...match, ...ac } : ac;
+      });
 
       let liveStudents = [];
       try {
@@ -2614,37 +2651,29 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const totalSlots = displayedPartners.reduce((sum, p) => sum + (Number(p.slotsAvailable || p.slots) || 0), 0);
       const totalDeployed = liveStudents.filter(s => s.companyAssignment && s.companyAssignment !== 'Unassigned').length;
 
-      const monitorBannerHtml = isMoaMonitor
-        ? (!assignedCompanyName
-            ? `<div style="margin-bottom:14px; padding:12px 14px; border-radius:8px; background:#fefce8; border:1px solid #fde047; color:#854d0e; font-size:14.5px; display:flex; align-items:center; gap:10px;">
-                 <i class="fa-solid fa-triangle-exclamation" style="color:#d97706;"></i>
-                 <div><strong>No Assigned Company Yet:</strong> A teacher must deploy students to a company with you before you can send an MOA. Teacher Monitors can only send one MOA for their assigned company.</div>
+      const roleLabelText = isMoaMonitor ? 'Teacher Monitor' : 'Teacher';
+      const monitorBannerHtml = assignedCount === 0
+        ? `<div style="margin-bottom:14px; padding:12px 14px; border-radius:8px; background:#fefce8; border:1px solid #fde047; color:#854d0e; font-size:14.5px; display:flex; align-items:center; gap:10px;">
+             <i class="fa-solid fa-triangle-exclamation" style="color:#d97706;"></i>
+             <div><strong>No Assigned Company Yet:</strong> Only companies assigned to your account appear on your MOA tab. Contact your administrator to assign host company/companies for MOA monitoring (1 MOA per assigned company).</div>
+           </div>`
+        : (remainingUnsentCount === 0
+            ? `<div style="margin-bottom:14px; padding:12px 14px; border-radius:8px; background:#eff6ff; border:1px solid #93c5fd; color:#1e3a8a; font-size:14.5px; display:flex; align-items:center; gap:10px;">
+                 <i class="fa-solid fa-circle-check" style="color:#2563eb;"></i>
+                 <div><strong>MOA Limit Reached (${monitorSentCount} / ${assignedCount} Sent):</strong> You have already sent 1 MOA for each assigned host company (<strong>${sanitizeHTML(assignedCompanyName)}</strong>).</div>
                </div>`
-            : (monitorSentCount >= 1
-                ? `<div style="margin-bottom:14px; padding:12px 14px; border-radius:8px; background:#eff6ff; border:1px solid #93c5fd; color:#1e3a8a; font-size:14.5px; display:flex; align-items:center; gap:10px;">
-                     <i class="fa-solid fa-circle-check" style="color:#2563eb;"></i>
-                     <div><strong>MOA Limit Reached (1 / 1 Sent):</strong> You have already sent your MOA for <strong>${sanitizeHTML(assignedCompanyName)}</strong>. Teacher Monitors can only send one MOA to their assigned company.</div>
-                   </div>`
-                : `<div style="margin-bottom:14px; padding:12px 14px; border-radius:8px; background:#f0fdf4; border:1px solid #86efac; color:#14532d; font-size:14.5px; display:flex; align-items:center; gap:10px;">
-                     <i class="fa-solid fa-building-circle-check" style="color:#16a34a;"></i>
-                     <div><strong>Assigned Company: ${sanitizeHTML(assignedCompanyName)}</strong> &bull; You can send <strong>1 MOA</strong> (0 / 1 sent) directly to the company supervisor.</div>
-                   </div>`))
-        : `<div style="margin-bottom:14px; padding:12px 14px; border-radius:8px; background:#f0fdfa; border:1px solid #99f6e4; color:#115e59; font-size:14.5px; display:flex; align-items:center; gap:10px;">
-             <i class="fa-solid fa-paper-plane" style="color:#0d9488;"></i>
-             <div><strong>Teacher MOA Dispatch:</strong> You do not need to be assigned to a specific company. Choose any available partner company below to send a Memorandum of Agreement (MOA) directly to its supervisor.</div>
-           </div>`;
+            : `<div style="margin-bottom:14px; padding:12px 14px; border-radius:8px; background:#f0fdf4; border:1px solid #86efac; color:#14532d; font-size:14.5px; display:flex; align-items:center; gap:10px;">
+                 <i class="fa-solid fa-building-circle-check" style="color:#16a34a;"></i>
+                 <div><strong>Assigned ${assignedCount > 1 ? 'Companies' : 'Company'}: ${sanitizeHTML(assignedCompanyName)}</strong> &bull; You can send <strong>1 MOA per assigned company</strong> (${monitorSentCount} / ${assignedCount} sent) directly to the company supervisor.</div>
+               </div>`);
 
       const content = `
         <section class="teacher-grid">
           <div class="teacher-dashboard-metrics">
-            ${isMoaMonitor
-              ? `${renderMetricCard({ label: 'Assigned Company', value: assignedCompanyName ? '1' : '0', detail: assignedCompanyName || 'Awaiting company assignment', icon: 'building', tone: 'primary' })}
-                 ${renderMetricCard({ label: 'MOA Send Quota', value: `${Math.min(1, monitorSentCount)} / 1`, detail: monitorSentCount >= 1 ? 'Single MOA limit reached' : 'Ready to send once', icon: 'paper-plane', tone: monitorSentCount >= 1 ? 'info' : 'success' })}`
-              : `${renderMetricCard({ label: 'Partner Industries', value: totalPartners.toString(), detail: 'Available host establishments', icon: 'building', tone: 'primary' })}
-                 ${renderMetricCard({ label: 'Active MOA Coverage', value: activePartners.toString(), detail: 'Compliant & valid agreements', icon: 'checkmark-circle-outline', tone: 'success' })}`}
+            ${renderMetricCard({ label: assignedCount === 1 ? 'Assigned Company' : 'Assigned Companies', value: String(assignedCount), detail: assignedCompanyName || 'Awaiting company assignment', icon: 'building', tone: 'primary' })}
+            ${renderMetricCard({ label: 'MOA Send Quota', value: `${monitorSentCount} / ${assignedCount}`, detail: assignedCount === 0 ? 'Assign company to send' : (remainingUnsentCount === 0 ? '1 MOA per company reached' : `${remainingUnsentCount} remaining (1 per company)`), icon: 'paper-plane', tone: remainingUnsentCount === 0 && assignedCount > 0 ? 'info' : 'success' })}
             ${renderMetricCard({ label: 'MOAs Sent', value: submissions.length.toString(), detail: `${pendingReceiptCount} awaiting receipt`, icon: 'file-contract', tone: 'warning' })}
             ${renderMetricCard({ label: 'Received by Supervisor', value: receivedCount.toString(), detail: 'Confirmed company receipts', icon: 'circle-check', tone: 'success' })}
-            ${!isMoaMonitor ? renderMetricCard({ label: 'Immersion Slots', value: `${totalDeployed}/${totalSlots}`, detail: 'Intern capacity utilization', icon: 'users', tone: 'info' }) : ''}
           </div>
 
           <!-- Send MOA & Sent MOA Records -->
@@ -2655,9 +2684,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                   <i class="fa-solid fa-paper-plane" style="color:#0d9488;"></i> Send MOA to Company Supervisor
                 </h4>
                 <p class="teacher-muted" style="margin:4px 0 0 0; font-size:14px; color:#64748b;">
-                  ${isMoaMonitor
-                    ? 'Send your one-time MOA document for your assigned host company and track supervisor receipt.'
-                    : 'Send an MOA to any available partner company and track supervisor receipt confirmation.'}
+                  Send 1 MOA per assigned host company (${roleLabelText}) and track supervisor receipt confirmation.
                 </p>
               </div>
               <div class="teacher-actions-group" style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -2666,7 +2693,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                   type="button"
                   onclick="window.openTeacherSendMoaModal()"
                   ${canSendMoa ? '' : 'disabled'}
-                  title="${isMoaMonitor && !assignedCompanyName ? 'You must be assigned to a company first' : (isMoaMonitor && monitorSentCount >= 1 ? 'Teacher Monitors can only send one MOA' : 'Send MOA to a partner company supervisor')}"
+                  title="${assignedCount === 0 ? 'You must be assigned to a company first' : (remainingUnsentCount === 0 ? 'You can only send 1 MOA per assigned company' : 'Send MOA to an assigned partner company supervisor')}"
                   style="background:${canSendMoa ? '#2563eb' : '#94a3b8'}; border-color:${canSendMoa ? '#2563eb' : '#94a3b8'}; color:#ffffff; font-weight:700; padding:8px 14px; border-radius:6px; display:inline-flex; align-items:center; gap:6px; cursor:${canSendMoa ? 'pointer' : 'not-allowed'};">
                   <i class="fa-solid fa-paper-plane"></i> Send MOA
                 </button>
@@ -2750,24 +2777,17 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
             <div class="teacher-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid #e2e8f0;">
               <div>
                 <h4 style="margin:0; font-size:17px; font-weight:700; color:#182f4c; display:flex; align-items:center; gap:8px;">
-                  <i class="fa-solid fa-file-contract" style="color:#0d9488;"></i> ${isMoaMonitor ? 'Assigned Company MOA Record' : 'Memorandum of Agreement (MOA) Directory'}
+                  <i class="fa-solid fa-file-contract" style="color:#0d9488;"></i> Assigned Company MOA Directory
                 </h4>
                 <p class="teacher-muted" style="margin:4px 0 0 0; font-size:14px; color:#64748b;">
-                  ${isMoaMonitor
-                    ? 'Partner details and MOA validity status for your assigned host company.'
-                    : 'Accredit partner industries, publish DepEd MOA partnerships, manage contract validity, and oversee intern deployment capacity.'}
+                  Partner details and MOA validity status strictly for the host company/companies assigned to your account.
                 </p>
               </div>
 
               <div class="teacher-actions-group" style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
-                ${!isMoaMonitor ? `
-                <button class="btn btn-primary btn-small" type="button" onclick="window.teacherPublishMoaModal()" title="Accredit and Publish a New Partner MOA" style="background:#0d9488; border-color:#0d9488; color:#ffffff; font-weight:700; padding:8px 14px; border-radius:6px; display:inline-flex; align-items:center; gap:6px; box-shadow:0 2px 4px rgba(13,148,136,0.3); transition:all 0.2s ease;">
-                  <i class="fa-solid fa-file-circle-plus"></i> + Publish New MOA
-                </button>
-                <button class="btn btn-secondary btn-small" type="button" onclick="window.exportTeacherMoaCSV()" title="Export MOA Directory to CSV" style="background:#ffffff; color:#1e293b; border:1px solid #cbd5e1; border-radius:6px; font-weight:600; padding:7px 12px; font-size:14px; display:inline-flex; align-items:center; gap:6px;">
+                <button class="btn btn-secondary btn-small" type="button" onclick="window.exportTeacherMoaCSV()" title="Export Assigned MOA Directory to CSV" style="background:#ffffff; color:#1e293b; border:1px solid #cbd5e1; border-radius:6px; font-weight:600; padding:7px 12px; font-size:14px; display:inline-flex; align-items:center; gap:6px;">
                   <i class="fa-solid fa-file-csv" style="color:#475569;"></i> Export Directory
                 </button>
-                ` : ''}
               </div>
             </div>
 
@@ -2870,11 +2890,6 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                             <button class="btn btn-secondary btn-small" type="button" onclick="window.adminViewMoaModal ? window.adminViewMoaModal('${p.id}', '${sanitizeHTML(compName).replace(/'/g, "\\'")}') : null" title="View MOA Agreement Details" style="font-size:13.5px; padding:5px 10px; display:inline-flex; align-items:center; gap:5px;">
                               <i class="fa-solid fa-file-contract" style="color:#2563eb;"></i> MOA
                             </button>
-                            ${!isMoaMonitor ? `
-                            <button class="btn btn-secondary btn-small" type="button" onclick="window.teacherEditMoaModal('${p.id}')" title="Edit Partner MOA Details" style="font-size:13.5px; padding:5px 10px; display:inline-flex; align-items:center; gap:5px;">
-                              <i class="fa-solid fa-pen-to-square" style="color:#0d9488;"></i> Edit
-                            </button>
-                            ` : ''}
                             <button class="btn btn-secondary btn-small" type="button" onclick="window.teacherViewMoaInterns('${sanitizeHTML(compName).replace(/'/g, "\\'")}')" title="View Assigned Student Interns" style="font-size:13.5px; padding:5px 10px; display:inline-flex; align-items:center; gap:5px;">
                               <i class="fa-solid fa-users" style="color:#0f766e;"></i> Interns (${assigned})
                             </button>
@@ -2887,9 +2902,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     <tr>
                       <td colspan="8" style="text-align:center; padding:32px; color:#64748b;">
                         <i class="fa-solid fa-file-contract" style="font-size:32px; color:#cbd5e1; margin-bottom:8px; display:block;"></i>
-                        ${isMoaMonitor
-                          ? 'No assigned host company found for your monitoring account yet.'
-                          : 'No partner MOA records found. Click <strong>+ Publish New MOA</strong> to accredit a partner company.'}
+                        No assigned host company found for your account yet. Ask an administrator to assign partner company/companies to your account.
                       </td>
                     </tr>
                   ` : ''}
@@ -10563,6 +10576,11 @@ window.exportTeacherMoaCSV = function() {
 };
 
 window.teacherPublishMoaModal = function() {
+  const user = window.__teacherActiveUser || window.currentUser;
+  if (String(user?.role || '').toLowerCase() !== 'admin') {
+    showToast('Only administrators can add or publish partner companies.', 'warning');
+    return;
+  }
   const modalHtml = `
     <form id="teacherPublishMoaForm" class="teacher-form space-y-4" style="max-width:680px; padding:6px;" onsubmit="event.preventDefault(); window.submitTeacherPublishMoa();">
       <div style="background:rgba(13,148,136,0.08); padding:12px 14px; border-radius:8px; border:1px solid rgba(13,148,136,0.25); margin-bottom:12px;">
@@ -10708,6 +10726,11 @@ window.submitTeacherPublishMoa = async function() {
 };
 
 window.teacherEditMoaModal = function(partnerId) {
+  const user = window.__teacherActiveUser || window.currentUser;
+  if (String(user?.role || '').toLowerCase() !== 'admin') {
+    showToast('Only administrators can edit partner MOA companies.', 'warning');
+    return;
+  }
   let partners = [];
   try {
     partners = JSON.parse(localStorage.getItem('capstone_partners') || '[]');
@@ -11047,51 +11070,62 @@ window.openTeacherSendMoaModal = async function() {
   }
 
   const assignedCompanies = Array.isArray(moaData?.assignedCompanies) ? moaData.assignedCompanies : [];
-  const availableCompanies = Array.isArray(moaData?.availableCompanies) ? moaData.availableCompanies : [];
   const monitorMeta = moaData?.monitorMeta || {};
-  const sentCount = Number(monitorMeta.sentCount ?? 0);
+  const submissions = Array.isArray(moaData?.submissions) ? moaData.submissions : [];
+  const curUname = String(user?.username || '').toLowerCase();
 
-  if (isMoaMonitor) {
-    if (!assignedCompanies.length) {
-      showToast('You do not have an assigned company yet. A teacher must assign you to a company first.', 'warning');
-      return;
-    }
-    if (sentCount >= 1) {
-      showToast('Teacher Monitors can only send one MOA for their assigned company.', 'warning');
-      return;
-    }
-  } else if (!availableCompanies.length) {
-    showToast('No active partner companies are currently available.', 'warning');
+  if (!assignedCompanies.length) {
+    showToast('You do not have any assigned company yet. An administrator must assign a partner company to your account first.', 'warning');
     return;
   }
 
-  const selectableCompanies = isMoaMonitor ? assignedCompanies : availableCompanies;
+  const sentPartnerIdSet = new Set(
+    (Array.isArray(monitorMeta.sentPartnerIds) ? monitorMeta.sentPartnerIds : [])
+      .map(id => Number(id))
+      .filter(id => id > 0)
+  );
+  submissions.forEach((s) => {
+    if (String(s.senderUsername || '').toLowerCase() === curUname && Number(s.partnerId) > 0) {
+      sentPartnerIdSet.add(Number(s.partnerId));
+    }
+  });
+
+  const selectableCompanies = assignedCompanies;
+  const unsentCompanies = selectableCompanies.filter(c => !sentPartnerIdSet.has(Number(c.id)));
+  if (!unsentCompanies.length) {
+    showToast('You have already sent 1 MOA for each of your assigned companies.', 'warning');
+    return;
+  }
+
+  const singleUnsentId = unsentCompanies.length === 1 ? String(unsentCompanies[0].id) : '';
   const optionsHtml = selectableCompanies.map(c => {
     const compName = c.companyName || c.name || 'Partner Company';
+    const isAlreadySent = sentPartnerIdSet.has(Number(c.id));
     const sups = Array.isArray(c.supervisors) ? c.supervisors : [];
     const supLabel = sups.length
       ? ` — Supervisor: ${sups.map(s => s.fullName || s.username).join(', ')}`
       : ' — (No active supervisor linked yet)';
-    return `<option value="${sanitizeHTML(String(c.id))}" data-company="${sanitizeHTML(compName)}">${sanitizeHTML(compName)}${sanitizeHTML(supLabel)}</option>`;
+    const sentNote = isAlreadySent ? ' — [MOA Already Sent]' : '';
+    const isSel = !isAlreadySent && singleUnsentId && String(c.id) === singleUnsentId;
+    return `<option value="${sanitizeHTML(String(c.id))}" data-company="${sanitizeHTML(compName)}" ${isAlreadySent ? 'disabled' : ''} ${isSel ? 'selected' : ''}>${sanitizeHTML(compName)}${sanitizeHTML(supLabel)}${sentNote}</option>`;
   }).join('');
 
+  const roleDisplayName = isMoaMonitor ? 'Teacher Monitor' : 'Teacher';
   const modalHtml = `
     <form id="teacherSendMoaForm" class="teacher-form space-y-4" style="max-width:580px; padding:6px;" onsubmit="event.preventDefault(); window.submitTeacherSendMoa();">
-      <div style="background:${isMoaMonitor ? '#f0fdf4' : '#eff6ff'}; padding:12px 14px; border-radius:8px; border:1px solid ${isMoaMonitor ? '#bbf7d0' : '#bfdbfe'}; margin-bottom:12px;">
-        <p style="margin:0; font-size:14px; color:${isMoaMonitor ? '#166534' : '#1e40af'}; line-height:1.45;">
+      <div style="background:#f0fdf4; padding:12px 14px; border-radius:8px; border:1px solid #bbf7d0; margin-bottom:12px;">
+        <p style="margin:0; font-size:14px; color:#166534; line-height:1.45;">
           <i class="fa-solid fa-circle-info" style="margin-right:5px;"></i>
-          ${isMoaMonitor
-            ? '<strong>Teacher Monitor Rule:</strong> You may send <strong>1 MOA only</strong> to your assigned company. The supervisor for this company will be notified immediately.'
-            : '<strong>Teacher Dispatch:</strong> Select any available partner host company to send the MOA to its active supervisor(s).'}
+          <strong>${roleDisplayName} MOA Rule:</strong> Only companies assigned to you are listed. You may send <strong>1 MOA per assigned company</strong> (${sentPartnerIdSet.size} / ${selectableCompanies.length} sent). The company supervisor will be notified immediately.
         </p>
       </div>
 
       <div>
         <label style="font-weight:600; font-size:14.5px; color:#1e293b; display:block; margin-bottom:4px;">
-          Partner Host Company <span style="color:#ef4444;">*</span>
+          Assigned Host Company <span style="color:#ef4444;">*</span>
         </label>
-        <select id="sendMoaPartnerId" ${isMoaMonitor ? 'disabled' : 'required'} style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:14.5px; background:${isMoaMonitor ? '#f1f5f9' : '#ffffff'}; color:#0f172a;">
-          ${!isMoaMonitor ? '<option value="">-- Select Available Partner Company --</option>' : ''}
+        <select id="sendMoaPartnerId" required style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:14.5px; background:#ffffff; color:#0f172a;">
+          ${unsentCompanies.length > 1 ? '<option value="">-- Select Assigned Company --</option>' : ''}
           ${optionsHtml}
         </select>
       </div>
@@ -11127,7 +11161,7 @@ window.openTeacherSendMoaModal = async function() {
     </form>
   `;
 
-  openModal(isMoaMonitor ? 'Send MOA to Assigned Company' : 'Send MOA to Partner Company', modalHtml);
+  openModal('Send MOA to Assigned Company', modalHtml);
 };
 
 window.submitTeacherSendMoa = async function() {

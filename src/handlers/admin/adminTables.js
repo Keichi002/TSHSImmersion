@@ -1,6 +1,6 @@
 import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal, generateComplexPassword, validateComplexPassword } from '../../utils/security.js?v=20261205_v2';
-import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../storage/userStorage.js?v=20261205_v2';
+import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../storage/userStorage.js?v=20261205_v11';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode } from '../../storage/partnerStorage.js?v=20261205_v6';
 import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../storage/auditStorage.js';
@@ -169,7 +169,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
         const uStatus = (rowData ? String(rowData[4] || 'Active') : 'Active').toLowerCase();
         const isDeactivated = uStatus === 'inactive' || uStatus === 'suspended' || uStatus === 'disabled';
         return `<div class="admin-user-action-group">
-          <button class="admin-btn-edit-navy" type="button" data-admin-action="edit-user" data-user-id="${escapeHtml(String(uId))}" data-username="${escapeHtml(uUsername)}" data-user-name="${escapeHtml(uName)}" data-first-name="${escapeHtml(String(rowData?._user?.firstName || ""))}" data-last-name="${escapeHtml(String(rowData?._user?.lastName || ""))}" data-middle-name="${escapeHtml(String(rowData?._user?.middleName || ""))}" data-suffix="${escapeHtml(String(rowData?._user?.suffix || ""))}" data-user-email="${escapeHtml(uEmail)}" data-user-role="${escapeHtml(uRole)}" data-section="${escapeHtml(String(rowData?._user?.sectionAssignment || rowData?._user?.section || ""))}" data-track="${escapeHtml(String(rowData?._user?.track || rowData?._user?.strand || ""))}" data-company="${escapeHtml(String(rowData?._user?.companyAssignment || rowData?._user?.company || ""))}" data-modal-title="Edit User">
+          <button class="admin-btn-edit-navy" type="button" data-admin-action="edit-user" data-user-id="${escapeHtml(String(uId))}" data-username="${escapeHtml(uUsername)}" data-user-name="${escapeHtml(uName)}" data-first-name="${escapeHtml(String(rowData?._user?.firstName || ""))}" data-last-name="${escapeHtml(String(rowData?._user?.lastName || ""))}" data-middle-name="${escapeHtml(String(rowData?._user?.middleName || ""))}" data-suffix="${escapeHtml(String(rowData?._user?.suffix || ""))}" data-user-email="${escapeHtml(uEmail)}" data-user-role="${escapeHtml(uRole)}" data-section="${escapeHtml(String(rowData?._user?.sectionAssignment || rowData?._user?.section || ""))}" data-track="${escapeHtml(String(rowData?._user?.track || rowData?._user?.strand || ""))}" data-company="${escapeHtml(String(rowData?._user?.companyAssignment || rowData?._user?.company || ""))}" data-companies="${escapeHtml(JSON.stringify(Array.isArray(rowData?._user?.companyAssignments) ? rowData._user.companyAssignments : []))}" data-modal-title="Edit User">
             <i class="fa-solid fa-pen-to-square"></i> Edit
           </button>
           <button class="admin-btn-icon-sq admin-btn-deactivate" type="button" onclick="window.adminToggleUserStatusRow('${escapeHtml(String(uId))}', '${escapeHtml(uUsername)}', '${isDeactivated ? 'active' : 'inactive'}')" title="${isDeactivated ? 'Activate User' : 'Deactivate User'}">
@@ -552,10 +552,33 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
                         const uSubRole = String(uObj.sub_role || uObj.subRole || '').toLowerCase();
 
                         let subtitle = '';
-                        if (uRole.includes('teacher') || uRole.includes('adviser')) {
+                        if (uRole.includes('teacher') || uRole.includes('adviser') || uRole.includes('monitor')) {
                           const sec = uObj.sectionAssignment || uObj.section || uObj.advisorySection || '';
-                          const roleLabel = (uRole.includes('monitor') || uSubRole.includes('monitor')) ? 'Teacher Monitor' : 'Teacher Adviser';
-                          subtitle = sec ? `${roleLabel} &bull; Section ${escapeHtml(sec)}` : roleLabel;
+                          const isMonitorAccount = uRole.includes('monitor') || uSubRole.includes('monitor');
+                          const roleLabel = isMonitorAccount ? 'Teacher Monitor' : 'Teacher Adviser';
+                          let compList = [];
+                          if (Array.isArray(uObj.companyAssignments)) {
+                            compList = uObj.companyAssignments.filter(Boolean);
+                          } else {
+                            const rawComp = String(uObj.companyAssignment || uObj.company || '').trim();
+                            if (rawComp.startsWith('[')) {
+                              try {
+                                const parsed = JSON.parse(rawComp);
+                                if (Array.isArray(parsed)) compList = parsed.map(c => String(c || '').trim()).filter(Boolean);
+                              } catch (e) {}
+                            } else if (rawComp) {
+                              compList = [rawComp];
+                            }
+                          }
+                          const parts = [roleLabel];
+                          if (!isMonitorAccount && sec) parts.push(`Section ${escapeHtml(sec)}`);
+                          if (compList.length === 1) {
+                            parts.push(escapeHtml(compList[0]));
+                          } else if (compList.length > 1) {
+                            const preview = compList.slice(0, 2).map(escapeHtml).join(', ');
+                            parts.push(`${compList.length} Companies (${preview}${compList.length > 2 ? ', ...' : ''})`);
+                          }
+                          subtitle = parts.join(' &bull; ');
                         } else if (uRole.includes('supervisor')) {
                           const comp = uObj.companyAssignment || uObj.company || '';
                           subtitle = comp ? `Industry Supervisor &bull; ${escapeHtml(comp)}` : 'Industry Supervisor';

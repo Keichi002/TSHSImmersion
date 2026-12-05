@@ -1,6 +1,6 @@
 import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal } from '../../utils/security.js?v=20261205_v2';
-import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../storage/userStorage.js?v=20261205_v2';
+import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../storage/userStorage.js?v=20261205_v11';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, deletePartner, formatMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v6';
 import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../storage/auditStorage.js';
@@ -11,14 +11,14 @@ import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluatio
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20260921_v2';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
-import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole } from './adminTables.js?v=20261205_v6';
+import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole } from './adminTables.js?v=20261205_v11';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261123_v2';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack,
   openAcademicStudentsModal, printAcademicAdvisoryList
 } from './adminModals.js?v=20261205_v6';
-import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261205_v10';
+import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261205_v11';
 import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261205_v6';
 import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261128_v4';
 import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261128_v5';
@@ -235,6 +235,13 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
           const section = button.dataset.section || '';
           const track = button.dataset.track || '';
           const company = button.dataset.company || '';
+          let companiesList = [];
+          try {
+            if (button.dataset.companies) {
+              const parsed = JSON.parse(button.dataset.companies);
+              if (Array.isArray(parsed)) companiesList = parsed;
+            }
+          } catch (e) {}
           const firstName = button.dataset.firstName || '';
           const lastName = button.dataset.lastName || '';
           const middleName = button.dataset.middleName || '';
@@ -256,7 +263,8 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
             track: track,
             strand: track,
             companyAssignment: company,
-            company: company
+            company: company,
+            companyAssignments: companiesList
           });
           break;
         }

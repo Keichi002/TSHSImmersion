@@ -160,6 +160,9 @@ export async function createUser(data = {}, currentUser) {
     sectionAssignment: data.sectionAssignment || data.section_assignment || data.advisorySection || data.section || '',
     schoolYear: data.schoolYear || data.school_year || '2026-2027',
     companyAssignment: data.companyAssignment || data.company_assignment || data.company || '',
+    companyAssignments: Array.isArray(data.companyAssignments)
+      ? data.companyAssignments
+      : (Array.isArray(data.company_assignments) ? data.company_assignments : undefined),
     dob: data.dob || data.birthdate || '',
     gender: data.gender || '',
     address: data.address || '',
@@ -265,6 +268,8 @@ export async function updateUser(id, data = {}, currentUser) {
   if (data.subRole !== undefined) payload.subRole = data.subRole;
   if (data.sub_role !== undefined) payload.sub_role = data.sub_role;
   if (data.companyAssignment !== undefined) payload.companyAssignment = data.companyAssignment;
+  if (data.companyAssignments !== undefined) payload.companyAssignments = data.companyAssignments;
+  if (data.company_assignments !== undefined) payload.company_assignments = data.company_assignments;
   if (data.sectionAssignment !== undefined) payload.sectionAssignment = data.sectionAssignment;
   if (data.track !== undefined || data.strand !== undefined) payload.track = data.track || data.strand || '';
   if (data.status !== undefined) payload.status = data.status.toLowerCase();
