@@ -111,7 +111,8 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
           track: record.track || record.strand || null,
           strand: record.strand || record.track || null,
           status: record.status,
-          photo: record.photo || null
+          photo: record.photo || null,
+          themeConfig: record.themeConfig || null
         };
       } else if (apiData && !apiData.success && apiData.error) {
         loginError = apiData.error;

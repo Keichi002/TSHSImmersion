@@ -17,6 +17,87 @@
 const THEME_PREFIX = 'capstone_theme_';
 const THEME_CONFIG_PREFIX = 'capstone_theme_config_';
 
+let lastLocalThemeWriteAt = 0;
+let serverSyncTimer = null;
+
+function resolveThemeActorContext(usernameFallback = null) {
+  const winUser = typeof window !== 'undefined'
+    ? (window.currentUser || window.__capstoneCurrentUser || window.__teacherActiveUser || window.__supervisorCtx || window.__adminCtx || null)
+    : null;
+  let sessUser = null;
+  if (typeof sessionStorage !== 'undefined') {
+    try {
+      const raw = sessionStorage.getItem('user');
+      if (raw) sessUser = JSON.parse(raw);
+    } catch (e) {}
+  }
+  const active = winUser || sessUser || {};
+  const uname = String(usernameFallback || active.username || '').toLowerCase().trim();
+  return {
+    username: uname,
+    rawUsername: String(active.username || usernameFallback || '').trim(),
+    userId: Number(active.id || active.userId || 0) || null,
+    role: String(active.role || '').toLowerCase().trim(),
+  };
+}
+
+function persistLocalTheme(user, nextState) {
+  if (!user || !nextState) return;
+  try {
+    localStorage.setItem(`${THEME_PREFIX}${user}`, nextState.base);
+    localStorage.setItem(`${THEME_CONFIG_PREFIX}${user}`, JSON.stringify(nextState));
+  } catch (e) {}
+  try {
+    if (typeof window !== 'undefined' && window.currentUser && String(window.currentUser.username || '').toLowerCase().trim() === user) {
+      window.currentUser.themeConfig = nextState;
+    }
+    if (typeof sessionStorage !== 'undefined') {
+      const raw = sessionStorage.getItem('user');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && String(parsed.username || '').toLowerCase().trim() === user) {
+          parsed.themeConfig = nextState;
+          sessionStorage.setItem('user', JSON.stringify(parsed));
+        }
+      }
+    }
+  } catch (e) {}
+}
+
+function persistThemeToServer(user, nextState, immediate = false) {
+  if (!user || !nextState || typeof fetch !== 'function') return;
+  const runSave = () => {
+    try {
+      const actor = resolveThemeActorContext(user);
+      if (!actor.username && !actor.userId) return;
+      fetch('api/theme.php', {
+        method: 'POST',
+        credentials: 'include',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          actorUsername: actor.rawUsername || user,
+          actorRole: actor.role || 'student',
+          actorId: actor.userId,
+          userId: actor.userId,
+          username: actor.rawUsername || user,
+          themeConfig: nextState,
+        }),
+      }).catch(() => {});
+    } catch (e) {}
+  };
+
+  if (serverSyncTimer) {
+    clearTimeout(serverSyncTimer);
+    serverSyncTimer = null;
+  }
+  if (immediate) {
+    runSave();
+  } else {
+    serverSyncTimer = setTimeout(runSave, 300);
+  }
+}
+
 export const DEFAULT_CUSTOM_THEME = {
   base: 'dark',
   primary: '#5865F2',
@@ -665,7 +746,7 @@ function applyPaletteVars(palette) {
 /**
  * Applies Light/Dark base mode, a Discord preset theme ID, or a full theme state object.
  */
-export function applyTheme(themeOrPayload, username = null, persist = true) {
+export function applyTheme(themeOrPayload, username = null, persist = true, options = {}) {
   const user = getActiveUsername(username);
   const existing = getThemeState(user);
 
@@ -754,10 +835,11 @@ export function applyTheme(themeOrPayload, username = null, persist = true) {
   }
 
   if (persist && user) {
-    try {
-      localStorage.setItem(`${THEME_PREFIX}${user}`, nextState.base);
-      localStorage.setItem(`${THEME_CONFIG_PREFIX}${user}`, JSON.stringify(nextState));
-    } catch (e) {}
+    lastLocalThemeWriteAt = Date.now();
+    persistLocalTheme(user, nextState);
+    if (!options?.skipServerSync) {
+      persistThemeToServer(user, nextState, options?.immediate !== false);
+    }
   }
 
   syncThemeControlsInDom(nextState);
@@ -783,16 +865,62 @@ export function resetThemeToLight() {
 }
 
 /**
- * Restores the theme for a logged in user.
+ * Restores the theme for a logged in user, preferring any DB-backed config when provided
+ * and automatically syncing existing local-only themes up to the database.
  */
-export function restoreUserTheme(username = null) {
+export function restoreUserTheme(username = null, serverThemeConfig = null) {
   const user = getActiveUsername(username);
   if (!user) {
     resetThemeToLight();
     return;
   }
-  const userState = getThemeState(user);
-  applyTheme(userState, user, false);
+  const localState = getThemeState(user);
+  if (serverThemeConfig && typeof serverThemeConfig === 'object') {
+    const applied = applyTheme(serverThemeConfig, user, false);
+    persistLocalTheme(user, applied);
+    return applied;
+  }
+  const applied = applyTheme(localState, user, false);
+  // Migrate pre-existing non-default local theme up to server DB once
+  if (localState.preset !== 'default' || localState.base !== 'light') {
+    persistThemeToServer(user, applied, true);
+  }
+  return applied;
+}
+
+export async function syncThemeFromServer(username = null) {
+  const user = getActiveUsername(username);
+  if (!user || typeof fetch !== 'function') return null;
+  const startedAt = Date.now();
+  try {
+    const actor = resolveThemeActorContext(user);
+    const params = new URLSearchParams();
+    if (actor.rawUsername || user) {
+      params.set('username', actor.rawUsername || user);
+      params.set('actorUsername', actor.rawUsername || user);
+    }
+    if (actor.role) params.set('actorRole', actor.role);
+    if (actor.userId) {
+      params.set('userId', String(actor.userId));
+      params.set('actorId', String(actor.userId));
+    }
+    const res = await fetch(`api/theme.php?${params.toString()}`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const serverConfig = json?.data?.themeConfig || null;
+    if (lastLocalThemeWriteAt > startedAt) {
+      return null;
+    }
+    if (serverConfig && typeof serverConfig === 'object') {
+      const applied = applyTheme(serverConfig, user, false);
+      persistLocalTheme(user, applied);
+      return applied;
+    }
+  } catch (e) {}
+  return null;
 }
 
 /* --------------------------------------------------------------------------
@@ -1299,17 +1427,22 @@ export function hydrateThemePickers() {
   syncThemeControlsInDom(state);
 }
 
-function commitCustomColorChange(partialCustom, activateCustom = true) {
+function commitCustomColorChange(partialCustom, activateCustom = true, options = {}) {
   const current = getThemeState();
   const nextCustom = {
     ...current.custom,
     ...partialCustom,
   };
-  applyTheme({
-    preset: activateCustom ? 'custom' : current.preset,
-    base: activateCustom ? nextCustom.base : current.base,
-    custom: nextCustom,
-  });
+  applyTheme(
+    {
+      preset: activateCustom ? 'custom' : current.preset,
+      base: activateCustom ? nextCustom.base : current.base,
+      custom: nextCustom,
+    },
+    null,
+    true,
+    options
+  );
 }
 
 function updateActiveStopFromHsv(h, s, v) {
@@ -1317,7 +1450,7 @@ function updateActiveStopFromHsv(h, s, v) {
   customPickerUiState.hsvByStop[stop] = { h, s, v };
   const { r, g, b } = hsvToRgb(h, s, v);
   const hex = rgbToHex(r, g, b);
-  commitCustomColorChange({ [stop]: hex }, true);
+  commitCustomColorChange({ [stop]: hex }, true, { immediate: false });
 }
 
 function handleWheelPointer(wheel, clientX, clientY) {
@@ -1470,7 +1603,13 @@ export function initThemeControls() {
     const applyBtn = event.target.closest('[data-custom-apply]');
     if (applyBtn) {
       event.preventDefault();
-      commitCustomColorChange({}, true);
+      commitCustomColorChange({}, true, { immediate: true });
+      applyBtn.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i> Saved & Custom Theme Active';
+      setTimeout(() => {
+        if (document.body.contains(applyBtn)) {
+          applyBtn.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Custom Theme Active';
+        }
+      }, 1400);
     }
   });
 
@@ -1492,7 +1631,7 @@ export function initThemeControls() {
             v: hsv.v,
           };
         }
-        commitCustomColorChange({ [stop]: hex }, true);
+        commitCustomColorChange({ [stop]: hex }, true, { immediate: false });
       }
       return;
     }
@@ -1500,7 +1639,7 @@ export function initThemeControls() {
     const intensityInput = event.target.closest('[data-custom-intensity]');
     if (intensityInput) {
       const val = Math.max(15, Math.min(100, Number(intensityInput.value) || 75));
-      commitCustomColorChange({ intensity: val }, true);
+      commitCustomColorChange({ intensity: val }, true, { immediate: false });
     }
   });
 
@@ -1510,6 +1649,8 @@ export function initThemeControls() {
       const state = getThemeState();
       const stop = customPickerUiState.activeStop;
       hexInput.value = normalizeHex(hexInput.value, state.custom[stop]);
+      const user = getActiveUsername();
+      if (user) persistThemeToServer(user, getThemeState(user), true);
       return;
     }
 
@@ -1519,7 +1660,14 @@ export function initThemeControls() {
       if (!checked && customPickerUiState.activeStop === 'secondary') {
         customPickerUiState.activeStop = 'primary';
       }
-      commitCustomColorChange({ useGradient: checked }, true);
+      commitCustomColorChange({ useGradient: checked }, true, { immediate: true });
+      return;
+    }
+
+    const intensityInput = event.target.closest('[data-custom-intensity]');
+    if (intensityInput) {
+      const user = getActiveUsername();
+      if (user) persistThemeToServer(user, getThemeState(user), true);
     }
   });
 
@@ -1558,6 +1706,10 @@ export function initThemeControls() {
   });
 
   const endDrag = () => {
+    if (dragTarget) {
+      const user = getActiveUsername();
+      if (user) persistThemeToServer(user, getThemeState(user), true);
+    }
     dragTarget = null;
     dragType = null;
   };

@@ -16,20 +16,20 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261205_v8';
+} from './handlers/studentHandler.js?v=20261205_v9';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase
-} from './handlers/teacherHandler.js?v=20261205_v8';
+} from './handlers/teacherHandler.js?v=20261205_v9';
 
 import {
   handleSupervisorAction,
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261205_v8';
+} from './handlers/supervisorHandler.js?v=20261205_v9';
 
 import {
   handleAdminAction,
@@ -38,7 +38,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261205_v6';
+} from './handlers/adminHandler.js?v=20261205_v9';
 import './handlers/admin/adminExports.js?v=20261128_v4';
 
 import {
@@ -77,7 +77,7 @@ import {
 import { logAction } from './storage/auditStorage.js?v=20260922_v1';
 import { getAllUsers } from './storage/userStorage.js?v=20261205_v2';
 import { ensureSchemaVersion } from './storage/localStore.js?v=20261107_v5';
-import { initThemeControls, restoreUserTheme, resetThemeToLight } from './utils/theme.js?v=20261129_v6';
+import { initThemeControls, restoreUserTheme, resetThemeToLight, syncThemeFromServer } from './utils/theme.js?v=20261205_v9';
 
 import { initConnectivityMonitor } from './storage/connectivityMonitor.js?v=20260922_v1';
 import { initSyncEngine } from './storage/syncEngine.js?v=20260922_v1';
@@ -302,9 +302,10 @@ async function startAppFromAuth(userData, isFreshLogin = false) {
     setNotificationUser(user);
     setProfileMenuUser(user);
 
-    // Restore this user's specific saved theme preference
+    // Restore this user's specific saved theme preference (and sync with server DB)
     try {
-      restoreUserTheme(user.username);
+      restoreUserTheme(user.username, userData.themeConfig || user.themeConfig || null);
+      syncThemeFromServer(user.username).catch(() => {});
     } catch (e) {}
 
     try {

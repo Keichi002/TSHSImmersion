@@ -20,6 +20,8 @@
             if (rawCfg) {
               var parsedCfg = JSON.parse(rawCfg);
               if (parsedCfg && parsedCfg.base) isDark = parsedCfg.base === 'dark';
+            } else if (user.themeConfig && user.themeConfig.base) {
+              isDark = user.themeConfig.base === 'dark';
             }
             if (isDark) {
               document.documentElement.setAttribute('data-theme', 'dark');
@@ -330,7 +332,7 @@
   </div>
 
   <script src="config.js?v=20261201_v2"></script>
-  <script type="module" src="src/auth.js?v=20261205_v2"></script>
-  <script type="module" src="src/main.js?v=20261205_v8"></script>
+  <script type="module" src="src/auth.js?v=20261205_v9"></script>
+  <script type="module" src="src/main.js?v=20261205_v9"></script>
 </body>
 </html>

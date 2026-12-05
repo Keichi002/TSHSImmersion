@@ -1,11 +1,11 @@
 import { sanitizeHTML } from '../../utils/security.js?v=20260921_v2';
-import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261129_v6';
+import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { getAnnouncementsForRole } from '../../storage/announcementStorage.js?v=20261128_v7';
 import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261205_v7';
 import { supervisorState } from './supervisorState.js?v=20261205_v7';
-import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261205_v7';
+import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261205_v9';
 import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261008_v1';
 
 function renderSectionShell(title, intro, content) {

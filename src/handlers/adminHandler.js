@@ -37,7 +37,7 @@ export {
 
 export {
   renderAdminWorkspace
-} from './admin/adminWorkspace.js?v=20261205_v6';
+} from './admin/adminWorkspace.js?v=20261205_v9';
 
 export {
   bindAdminWorkspaceActions,

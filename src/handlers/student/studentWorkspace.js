@@ -15,7 +15,7 @@ import { renderStudentReports } from './sections/studentJournalSection.js?v=2026
 import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261205_v8';
 import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261205_v8';
 import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261205_v8';
-import { renderStudentSettings } from './sections/studentSettingsSection.js?v=20261205_v8';
+import { renderStudentSettings } from './sections/studentSettingsSection.js?v=20261205_v9';
 import { renderStudentHelp } from './sections/studentHelpSection.js?v=20261128_v4';
 
 let currentUser = window.currentUser || null;
