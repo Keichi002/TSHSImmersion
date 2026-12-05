@@ -1,5 +1,5 @@
 import { apiRequest, getApiEndpoint } from './apiClient.js';
-import { buildOfficialDepEdPortfolioPdf } from '../utils/officialPortfolioPdfBuilder.js?v=20261118_v10';
+import { buildOfficialDepEdPortfolioPdf } from '../utils/officialPortfolioPdfBuilder.js?v=20261205_v4';
 
 export async function getPortfolioData(studentId) {
   try {

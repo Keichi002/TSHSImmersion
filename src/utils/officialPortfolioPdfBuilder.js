@@ -248,10 +248,11 @@ async function fetchResourceBytes(source) {
   }
 
   try {
-    const url = trimmed.startsWith('http://') || trimmed.startsWith('https://')
+    const isWebAsset = trimmed.startsWith('images/') || trimmed.startsWith('templates/');
+    const url = (trimmed.startsWith('http://') || trimmed.startsWith('https://') || isWebAsset)
       ? trimmed
       : getApiEndpoint(trimmed);
-    const res = await fetch(url, { credentials: 'include' });
+    const res = await fetch(url, isWebAsset ? {} : { credentials: 'include' });
     if (!res.ok) return null;
     const buf = await res.arrayBuffer();
     if (!buf || buf.byteLength === 0) return null;
@@ -630,6 +631,11 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
   outDoc.setSubject(`Tagoloan Senior High School Work Immersion Portfolio (${schoolYear})`);
   outDoc.setCreator('TSHS Work Immersion Portal');
 
+  let cleanCoverImg = null;
+  try {
+    cleanCoverImg = await embedImageSource(outDoc, 'images/portfolio_cover.jpeg');
+  } catch (e) {}
+
   const totalTemplatePages = templateDoc.getPageCount();
   const sectionStartPages = {}; // templatePageNum (1..45) -> actual 1-based output page number
   let mergedDocsCount = 0;
@@ -644,17 +650,19 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
     outDoc.addPage(page);
     sectionStartPages[pageNum] = outDoc.getPageCount();
 
-    const { width } = page.getSize();
+    const { width, height } = page.getSize();
 
     // ==================== PAGE 1: COVER PAGE ====================
     if (pageNum === 1) {
-      // Use official cover template as-is without adding extra overlays
+      if (cleanCoverImg) {
+        page.drawImage(cleanCoverImg, { x: 0, y: 0, width, height });
+      }
     }
 
     // ==================== PAGE 5: STUDENT INFORMATION SHEET ====================
     else if (pageNum === 5) {
       // Cover the blue rounded-square photo box cleanly on top-right
-      const sisPhotoBox = { x: 432, y: 544, w: 140, h: 142 };
+      const sisPhotoBox = { x: 428, y: 540, w: 148, h: 148 };
       page.drawRectangle({
         x: sisPhotoBox.x - 4,
         y: sisPhotoBox.y - 4,
@@ -744,16 +752,17 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
     // ==================== PAGE 7: ACTIVITY 2 (BARANGAY CLEARANCE) ====================
     else if (pageNum === 7) {
       const act2 = parseActivityContent(activitiesByNum[2]);
-      if (act2.narrative) {
-        drawWrappedText(page, act2.narrative, { x: 115, y: 625, maxWidth: 430, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: 14, color: colors.ink });
-      }
-      // Failsafe blank overlay for legacy receipt area
-      page.drawRectangle({ x: 110, y: 370, width: 440, height: 50, color: colors.white });
+      const afterY = act2.narrative
+        ? drawWrappedText(page, act2.narrative, { x: 112, y: 632, maxWidth: 446, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: 10, color: colors.ink })
+        : 625;
+      // Cover legacy small rounded box and receipt area so the uploaded clearance fills a larger box
+      page.drawRectangle({ x: 96, y: 20, width: 472, height: 390, color: colors.white });
 
       if (docMap.barangay) {
+        const boxTop = Math.min(afterY - 14, 488);
         const res = await embedOrMergeUploadedDocument(outDoc, page, docMap.barangay, {
           mode: 'inline_plus_overflow',
-          box: { x: 126, y: 44, w: 408, h: 320 },
+          box: { x: 84, y: 36, w: 476, h: Math.max(360, boxTop - 36) },
           sectionLabel: 'Activity 2 | Barangay Clearance',
           fonts,
           colors
@@ -765,16 +774,17 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
     // ==================== PAGE 8: ACTIVITY 3 (POLICE CLEARANCE) ====================
     else if (pageNum === 8) {
       const act3 = parseActivityContent(activitiesByNum[3]);
-      if (act3.narrative) {
-        drawWrappedText(page, act3.narrative, { x: 115, y: 625, maxWidth: 430, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: 14, color: colors.ink });
-      }
-      // Failsafe blank overlay for legacy receipt area
-      page.drawRectangle({ x: 110, y: 370, width: 440, height: 50, color: colors.white });
+      const afterY = act3.narrative
+        ? drawWrappedText(page, act3.narrative, { x: 112, y: 632, maxWidth: 446, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: 10, color: colors.ink })
+        : 625;
+      // Cover legacy small rounded box and receipt area so the uploaded clearance fills a larger box
+      page.drawRectangle({ x: 96, y: 20, width: 472, height: 390, color: colors.white });
 
       if (docMap.police) {
+        const boxTop = Math.min(afterY - 14, 488);
         const res = await embedOrMergeUploadedDocument(outDoc, page, docMap.police, {
           mode: 'inline_plus_overflow',
-          box: { x: 126, y: 44, w: 408, h: 320 },
+          box: { x: 84, y: 36, w: 476, h: Math.max(360, boxTop - 36) },
           sectionLabel: 'Activity 3 | Police Clearance',
           fonts,
           colors
@@ -786,14 +796,15 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
     // ==================== PAGE 9: ACTIVITY 4 (MAYOR'S CLEARANCE) ====================
     else if (pageNum === 9) {
       const act4 = parseActivityContent(activitiesByNum[4]);
-      if (act4.narrative) {
-        drawWrappedText(page, act4.narrative, { x: 115, y: 625, maxWidth: 430, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: 12, color: colors.ink });
-      }
+      const afterY = act4.narrative
+        ? drawWrappedText(page, act4.narrative, { x: 112, y: 632, maxWidth: 446, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: 10, color: colors.ink })
+        : 625;
 
       if (docMap.mayor) {
+        const boxTop = Math.min(afterY - 14, 510);
         const res = await embedOrMergeUploadedDocument(outDoc, page, docMap.mayor, {
           mode: 'inline_plus_overflow',
-          box: { x: 115, y: 48, w: 430, h: 350 },
+          box: { x: 84, y: 36, w: 476, h: Math.max(380, boxTop - 36) },
           sectionLabel: "Activity 4 | Mayor's Clearance",
           fonts,
           colors
@@ -846,29 +857,29 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
       if (act8Media.length > 0) {
         const chartImg = await embedImageSource(outDoc, act8Media[0]);
         if (chartImg) {
-          drawFittedImage(page, chartImg, { x: 115, y: 240, w: 430, h: 400 }, { fillBg: colors.white, borderColor: colors.border, borderWidth: 1, padding: 6 });
+          drawFittedImage(page, chartImg, { x: 84, y: 200, w: 476, h: 455 }, { fillBg: colors.white, borderColor: colors.border, borderWidth: 1, padding: 6 });
           drewChart = true;
         }
       }
       if (!drewChart) {
         // Draw clean host company organizational hierarchy box
         const boxes = [
-          { label: company.toUpperCase(), sub: industrySector || 'Host Partner Institution', y: 575, fill: colors.navy, txtColor: colors.white, subColor: rgb(0.84, 0.90, 1) },
-          { label: supervisor, sub: 'Industry / Workplace Supervisor', y: 490, fill: colors.lightBg, txtColor: colors.navy, subColor: colors.slate },
+          { label: company.toUpperCase(), sub: industrySector || 'Host Partner Institution', y: 585, fill: colors.navy, txtColor: colors.white, subColor: rgb(0.84, 0.90, 1) },
+          { label: supervisor, sub: 'Industry / Workplace Supervisor', y: 495, fill: colors.lightBg, txtColor: colors.navy, subColor: colors.slate },
           { label: teacher, sub: 'Work Immersion Teacher-Adviser', y: 405, fill: colors.lightBg, txtColor: colors.navy, subColor: colors.slate },
-          { label: fullNameUpper, sub: `Work Immersion Student Intern (${strandSection})`, y: 320, fill: rgb(0.93, 0.96, 1), txtColor: colors.blue, subColor: colors.slate }
+          { label: fullNameUpper, sub: `Work Immersion Student Intern (${strandSection})`, y: 315, fill: rgb(0.93, 0.96, 1), txtColor: colors.blue, subColor: colors.slate }
         ];
         boxes.forEach((b, idx) => {
-          page.drawRectangle({ x: 155, y: b.y, width: 320, height: 52, color: b.fill, borderColor: colors.navy, borderWidth: 1 });
-          drawCenteredText(page, b.label, 315, b.y + 30, fonts.bold, 10.5, b.txtColor, 300);
-          drawCenteredText(page, b.sub, 315, b.y + 14, fonts.regular, 8.5, b.subColor, 300);
+          page.drawRectangle({ x: 108, y: b.y, width: 420, height: 62, color: b.fill, borderColor: colors.navy, borderWidth: 1.1 });
+          drawCenteredText(page, b.label, 318, b.y + 36, fonts.bold, 11, b.txtColor, 396);
+          drawCenteredText(page, b.sub, 318, b.y + 16, fonts.regular, 9, b.subColor, 396);
           if (idx < boxes.length - 1) {
-            page.drawLine({ start: { x: 315, y: b.y }, end: { x: 315, y: boxes[idx + 1].y + 52 }, thickness: 1.2, color: colors.navy });
+            page.drawLine({ start: { x: 318, y: b.y }, end: { x: 318, y: boxes[idx + 1].y + 62 }, thickness: 1.3, color: colors.navy });
           }
         });
       }
       if (act8.narrative) {
-        drawWrappedText(page, act8.narrative, { x: 115, y: 220, maxWidth: 430, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: 10, color: colors.ink });
+        drawWrappedText(page, act8.narrative, { x: 84, y: 185, maxWidth: 476, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: 10, color: colors.ink });
       }
       // Industry assignment rendered inside designated activity section
     }
@@ -894,36 +905,66 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
       const dayNum = pageNum - 15;
       const dj = getDayJournal(dayNum);
 
-      // Cover the cramped 3 default prompts at y=595..668 so each prompt gets generous vertical space for student text
-      page.drawRectangle({ x: 108, y: 590, width: 455, height: 80, color: colors.white });
+      // Cover the cramped 3 default prompts at y=595..668 so each prompt gets a generous boxed section
+      page.drawRectangle({ x: 86, y: 585, width: 482, height: 86, color: colors.white });
 
       const metaLabel = [
         dj.date ? `Date: ${dj.date}` : `Day ${dayNum}`,
         dj.hours ? `Hours Rendered: ${dj.hours}h` : ''
       ].filter(Boolean).join('   |   ');
-      page.drawText(cleanPdfText(metaLabel), { x: 115, y: 662, size: 9, font: fonts.bold, color: colors.blue });
+      page.drawText(cleanPdfText(metaLabel), { x: 88, y: 662, size: 9.5, font: fonts.bold, color: colors.blue });
 
-      // Section 1: Activities / Tasks Done
-      page.drawText('Activities / Tasks Done:', { x: 115, y: 636, size: 10, font: fonts.bold, color: colors.navy });
-      const y1 = drawWrappedText(page, dj.tasks || 'No journal entry recorded for this day.', {
-        x: 115, y: 618, maxWidth: 432, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: 10,
-        color: dj.tasks ? colors.ink : colors.muted
-      });
+      const journalSections = [
+        {
+          title: 'Activities / Tasks Done:',
+          body: dj.tasks || 'No journal entry recorded for this day.',
+          hasText: Boolean(dj.tasks),
+          headY: 638,
+          boxY: 458,
+          boxH: 172,
+          maxLines: 10
+        },
+        {
+          title: 'Challenges encountered in accomplishing the activities/tasks?',
+          body: dj.challenges || 'None reported.',
+          hasText: Boolean(dj.challenges),
+          headY: 434,
+          boxY: 262,
+          boxH: 164,
+          maxLines: 9
+        },
+        {
+          title: 'What have you learned?',
+          body: dj.learned || '—',
+          hasText: Boolean(dj.learned),
+          headY: 238,
+          boxY: 66,
+          boxH: 164,
+          maxLines: 9
+        }
+      ];
 
-      // Section 2: Challenges Encountered
-      const y2Head = Math.min(y1 - 14, 468);
-      page.drawText('Challenges encountered in accomplishing the activities/tasks?', { x: 115, y: y2Head, size: 10, font: fonts.bold, color: colors.navy });
-      const y2 = drawWrappedText(page, dj.challenges || 'None reported.', {
-        x: 115, y: y2Head - 18, maxWidth: 432, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: 8,
-        color: dj.challenges ? colors.ink : colors.muted
-      });
-
-      // Section 3: What Have You Learned
-      const y3Head = Math.min(y2 - 14, 330);
-      page.drawText('What have you learned?', { x: 115, y: y3Head, size: 10, font: fonts.bold, color: colors.navy });
-      drawWrappedText(page, dj.learned || '—', {
-        x: 115, y: y3Head - 18, maxWidth: 432, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: 8,
-        color: dj.learned ? colors.ink : colors.muted
+      journalSections.forEach(sec => {
+        page.drawText(sec.title, { x: 88, y: sec.headY, size: 10, font: fonts.bold, color: colors.navy });
+        page.drawRectangle({
+          x: 88,
+          y: sec.boxY,
+          width: 474,
+          height: sec.boxH,
+          color: colors.lightBg,
+          borderColor: colors.border,
+          borderWidth: 0.9
+        });
+        drawWrappedText(page, sec.body, {
+          x: 98,
+          y: sec.boxY + sec.boxH - 18,
+          maxWidth: 454,
+          font: fonts.regular,
+          size: 9.5,
+          lineHeight: 14.5,
+          maxLines: sec.maxLines,
+          color: sec.hasText ? colors.ink : colors.muted
+        });
       });
 
       // Signature verification strip removed per template specification
@@ -956,10 +997,11 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
       // Blank out signature areas
       page.drawRectangle({ x: 110, y: 44, width: 475, height: 75, color: colors.white });
 
-      // Embed Parent Consent Form cleanly inside Activity 21 template page box
+      // Embed Parent Consent Form cleanly inside enlarged Activity 21 box
       if (docMap.parentConsent) {
+        page.drawRectangle({ x: 96, y: 32, width: 492, height: 616, color: colors.white });
         const res = await embedOrMergeUploadedDocument(outDoc, page, docMap.parentConsent, {
-          box: { x: 70, y: 110, w: 455, h: 560 },
+          box: { x: 64, y: 38, w: 490, h: 604 },
           sectionLabel: "Activity 21 | Parent's Consent Form",
           fonts,
           colors
@@ -974,10 +1016,10 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
       const act22 = parseActivityContent(act22Raw);
       const photoUrls = [...parseMediaUrls(act22Raw?.mediaUrls || act22Raw?.media_urls), ...allJournalPhotos].slice(0, 4);
       const gridBoxes = [
-        { x: 112, y: 410, w: 210, h: 220 },
-        { x: 336, y: 410, w: 210, h: 220 },
-        { x: 112, y: 170, w: 210, h: 220 },
-        { x: 336, y: 170, w: 210, h: 220 }
+        { x: 78, y: 406, w: 236, h: 256 },
+        { x: 328, y: 406, w: 236, h: 256 },
+        { x: 78, y: 136, w: 236, h: 256 },
+        { x: 328, y: 136, w: 236, h: 256 }
       ];
       let drawnPhotos = 0;
       for (let i = 0; i < photoUrls.length && i < 4; i++) {
@@ -988,7 +1030,7 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
         }
       }
       if (act22.narrative) {
-        drawWrappedText(page, act22.narrative, { x: 115, y: drawnPhotos > 0 ? 145 : 620, maxWidth: 430, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: drawnPhotos > 0 ? 6 : 24, color: colors.ink });
+        drawWrappedText(page, act22.narrative, { x: 78, y: drawnPhotos > 0 ? 118 : 620, maxWidth: 486, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: drawnPhotos > 0 ? 5 : 24, color: colors.ink });
       }
     }
 
@@ -998,10 +1040,10 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
       const act23 = parseActivityContent(act23Raw);
       const photoUrls = parseMediaUrls(act23Raw?.mediaUrls || act23Raw?.media_urls).slice(0, 4);
       const gridBoxes = [
-        { x: 112, y: 410, w: 210, h: 220 },
-        { x: 336, y: 410, w: 210, h: 220 },
-        { x: 112, y: 170, w: 210, h: 220 },
-        { x: 336, y: 170, w: 210, h: 220 }
+        { x: 78, y: 406, w: 236, h: 256 },
+        { x: 328, y: 406, w: 236, h: 256 },
+        { x: 78, y: 136, w: 236, h: 256 },
+        { x: 328, y: 136, w: 236, h: 256 }
       ];
       let drawnPhotos = 0;
       for (let i = 0; i < photoUrls.length && i < 4; i++) {
@@ -1012,7 +1054,7 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
         }
       }
       if (act23.narrative) {
-        drawWrappedText(page, act23.narrative, { x: 115, y: drawnPhotos > 0 ? 145 : 610, maxWidth: 430, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: drawnPhotos > 0 ? 6 : 24, color: colors.ink });
+        drawWrappedText(page, act23.narrative, { x: 78, y: drawnPhotos > 0 ? 118 : 610, maxWidth: 486, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: drawnPhotos > 0 ? 5 : 24, color: colors.ink });
       }
     }
 
@@ -1024,8 +1066,8 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
       const schoolPhotoUrl = act24.photoSchool || media[0] || '';
       const workPhotoUrl = act24.photoWork || media[1] || '';
 
-      const leftBox = { x: 114, y: 240, w: 204, h: 350 };
-      const rightBox = { x: 344, y: 240, w: 204, h: 350 };
+      const leftBox = { x: 78, y: 196, w: 236, h: 405 };
+      const rightBox = { x: 328, y: 196, w: 236, h: 405 };
 
       const imgLeft = schoolPhotoUrl ? await embedImageSource(outDoc, schoolPhotoUrl) : studentPhotoImg;
       const imgRight = workPhotoUrl ? await embedImageSource(outDoc, workPhotoUrl) : null;
@@ -1037,7 +1079,7 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
         drawFittedImage(page, imgRight, rightBox, { fillBg: colors.white, borderColor: colors.border, borderWidth: 1, padding: 5 });
       }
       if (act24.narrative) {
-        drawWrappedText(page, act24.narrative, { x: 115, y: 215, maxWidth: 430, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: 10, color: colors.ink });
+        drawWrappedText(page, act24.narrative, { x: 78, y: 174, maxWidth: 486, font: fonts.regular, size: 9.5, lineHeight: 14, maxLines: 9, color: colors.ink });
       }
     }
 
@@ -1096,7 +1138,7 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
       if (docMap.certificate) {
         const res = await embedOrMergeUploadedDocument(outDoc, page, docMap.certificate, {
           mode: 'inline_plus_overflow',
-          box: { x: 64, y: 52, w: 468, h: 618 },
+          box: { x: 48, y: 36, w: 500, h: 644 },
           sectionLabel: 'Appendix B | Certificate of Completion',
           fonts,
           colors
@@ -1109,19 +1151,19 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
 
       if (!drewCert) {
         // Generate formal Tagoloan SHS Certificate of Completion populated with real student data
-        page.drawRectangle({ x: 78, y: 170, width: 440, height: 480, color: colors.white, borderColor: colors.navy, borderWidth: 2.5 });
-        page.drawRectangle({ x: 86, y: 178, width: 424, height: 464, color: undefined, borderColor: colors.gold, borderWidth: 1.2 });
+        page.drawRectangle({ x: 56, y: 120, width: 484, height: 530, color: colors.white, borderColor: colors.navy, borderWidth: 2.5 });
+        page.drawRectangle({ x: 64, y: 128, width: 468, height: 514, color: undefined, borderColor: colors.gold, borderWidth: 1.2 });
 
-        drawCenteredText(page, 'REPUBLIC OF THE PHILIPPINES', width / 2, 610, fonts.regular, 9, colors.slate);
-        drawCenteredText(page, 'DEPARTMENT OF EDUCATION - REGION X', width / 2, 596, fonts.bold, 9.5, colors.navy);
-        drawCenteredText(page, 'TAGOLOAN SENIOR HIGH SCHOOL', width / 2, 578, fonts.timesBold, 13, colors.navy);
-        drawCenteredText(page, 'CERTIFICATE OF COMPLETION', width / 2, 535, fonts.timesBold, 20, colors.blue);
-        drawCenteredText(page, 'THIS CERTIFICATE IS PROUDLY PRESENTED TO', width / 2, 498, fonts.regular, 10, colors.slate);
-        drawCenteredText(page, fullNameUpper, width / 2, 458, fonts.timesBold, 20, colors.navy, 390);
-        page.drawLine({ start: { x: 145, y: 450 }, end: { x: 450, y: 450 }, thickness: 1, color: colors.gold });
+        drawCenteredText(page, 'REPUBLIC OF THE PHILIPPINES', width / 2, 608, fonts.regular, 9.5, colors.slate);
+        drawCenteredText(page, 'DEPARTMENT OF EDUCATION - REGION X', width / 2, 592, fonts.bold, 10, colors.navy);
+        drawCenteredText(page, 'TAGOLOAN SENIOR HIGH SCHOOL', width / 2, 572, fonts.timesBold, 14, colors.navy);
+        drawCenteredText(page, 'CERTIFICATE OF COMPLETION', width / 2, 524, fonts.timesBold, 21, colors.blue);
+        drawCenteredText(page, 'THIS CERTIFICATE IS PROUDLY PRESENTED TO', width / 2, 484, fonts.regular, 10.5, colors.slate);
+        drawCenteredText(page, fullNameUpper, width / 2, 442, fonts.timesBold, 21, colors.navy, 430);
+        page.drawLine({ start: { x: 120, y: 432 }, end: { x: 475, y: 432 }, thickness: 1, color: colors.gold });
 
         const certBody = `for successfully completing the mandatory ${Math.max(80, Math.round(totalHours))} Hours of Senior High School Work Immersion in ${strandSection}, rendered with commendable diligence, professionalism, and competence at ${company} (${companyAddress}) during School Year ${schoolYear}.`;
-        drawWrappedText(page, certBody, { x: 118, y: 420, maxWidth: 360, font: fonts.regular, size: 10.5, lineHeight: 16, maxLines: 6, color: colors.ink });
+        drawWrappedText(page, certBody, { x: 102, y: 400, maxWidth: 392, font: fonts.regular, size: 11, lineHeight: 17, maxLines: 7, color: colors.ink });
 
         // Signatures removed per template specification
       }
@@ -1130,18 +1172,18 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
     // ==================== PAGES 32-33: APPENDIX C (JOURNAL NOTEBOOK) ====================
     else if (pageNum === 32 || pageNum === 33) {
       const startDay = pageNum === 32 ? 1 : 6;
-      let yCur = 646;
+      let yCur = 668;
       for (let d = startDay; d < startDay + 5; d++) {
         const dj = getDayJournal(d);
-        page.drawRectangle({ x: 108, y: yCur - 94, width: 444, height: 106, color: colors.lightBg, borderColor: colors.border, borderWidth: 0.7 });
+        page.drawRectangle({ x: 76, y: yCur - 106, width: 484, height: 118, color: colors.lightBg, borderColor: colors.border, borderWidth: 0.8 });
         const headerLine = `DAY ${d}${dj.date ? ` — ${dj.date}` : ''}${dj.hours ? ` (${dj.hours} hrs)` : ''}`;
-        page.drawText(cleanPdfText(headerLine), { x: 118, y: yCur - 4, size: 9.5, font: fonts.bold, color: colors.blue });
-        drawWrappedText(page, `Tasks: ${dj.tasks || 'No entry recorded.'}`, { x: 118, y: yCur - 19, maxWidth: 424, font: fonts.regular, size: 8.5, lineHeight: 11.5, maxLines: 3, color: colors.ink });
+        page.drawText(cleanPdfText(headerLine), { x: 88, y: yCur - 5, size: 9.5, font: fonts.bold, color: colors.blue });
+        drawWrappedText(page, `Tasks: ${dj.tasks || 'No entry recorded.'}`, { x: 88, y: yCur - 21, maxWidth: 460, font: fonts.regular, size: 8.5, lineHeight: 12, maxLines: 4, color: colors.ink });
         if (dj.learned || dj.howAccomplished) {
-          drawWrappedText(page, `Learnings / Skills: ${dj.learned || dj.howAccomplished}`, { x: 118, y: yCur - 57, maxWidth: 424, font: fonts.italic, size: 8, lineHeight: 11, maxLines: 2, color: colors.slate });
+          drawWrappedText(page, `Learnings / Skills: ${dj.learned || dj.howAccomplished}`, { x: 88, y: yCur - 71, maxWidth: 460, font: fonts.italic, size: 8, lineHeight: 11, maxLines: 2, color: colors.slate });
         }
-        page.drawText(cleanPdfText(`Supervisor: ${supervisor}${dj.supervisorRemarks ? ` | Remarks: ${dj.supervisorRemarks}` : ''}`, 90), { x: 118, y: yCur - 86, size: 7.5, font: fonts.bold, color: colors.green });
-        yCur -= 118;
+        page.drawText(cleanPdfText(`Supervisor: ${supervisor}${dj.supervisorRemarks ? ` | Remarks: ${dj.supervisorRemarks}` : ''}`, 96), { x: 88, y: yCur - 98, size: 7.5, font: fonts.bold, color: colors.green });
+        yCur -= 126;
       }
     }
 
@@ -1151,7 +1193,7 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
       if (docMap.applicationLetter) {
         const res = await embedOrMergeUploadedDocument(outDoc, page, docMap.applicationLetter, {
           mode: 'inline_plus_overflow',
-          box: { x: 64, y: 52, w: 468, h: 618 },
+          box: { x: 48, y: 36, w: 500, h: 644 },
           sectionLabel: 'Appendix D | Application Letter',
           fonts,
           colors
@@ -1172,7 +1214,7 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
       if (docMap.resume) {
         const res = await embedOrMergeUploadedDocument(outDoc, page, docMap.resume, {
           mode: 'inline_plus_overflow',
-          box: { x: 64, y: 52, w: 468, h: 618 },
+          box: { x: 48, y: 36, w: 500, h: 644 },
           sectionLabel: 'Appendix E | Resume',
           fonts,
           colors
@@ -1197,7 +1239,7 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
       page.drawText(cleanPdfText(company.toUpperCase(), 38), { x: 344, y: 650.5, size: 10, font: fonts.bold, color: colors.blue });
 
       // 2x2 Photo inside the green "Paste 2x2 picture here" box
-      const evalPhotoBox = { x: 435, y: 506, w: 140, h: 134 };
+      const evalPhotoBox = { x: 432, y: 498, w: 145, h: 145 };
       if (studentPhotoImg) {
         drawFittedImage(page, studentPhotoImg, evalPhotoBox, {
           fillBg: colors.white,
@@ -1295,7 +1337,7 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
       if (docMap.insurance) {
         const res = await embedOrMergeUploadedDocument(outDoc, page, docMap.insurance, {
           mode: 'inline_plus_overflow',
-          box: { x: 64, y: 52, w: 468, h: 618 },
+          box: { x: 48, y: 36, w: 500, h: 644 },
           sectionLabel: 'Appendix G | Insurance Policy',
           fonts,
           colors
@@ -1306,14 +1348,14 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
         }
       }
       if (!drewDoc) {
-        page.drawRectangle({ x: 108, y: 310, width: 380, height: 290, color: colors.lightBg, borderColor: colors.navy, borderWidth: 1.4 });
-        drawCenteredText(page, 'STUDENT GROUP ACCIDENT INSURANCE COVERAGE', width / 2, 562, fonts.bold, 11.5, colors.blue);
-        drawCenteredText(page, 'Tagoloan Senior High School — DepEd Work Immersion Program', width / 2, 545, fonts.regular, 8.5, colors.slate);
-        page.drawText(`Insured Learner:  ${fullNameUpper}`, { x: 132, y: 500, size: 9.5, font: fonts.bold, color: colors.ink });
-        page.drawText(`Track / Strand:   ${strandSection}`, { x: 132, y: 478, size: 9.5, font: fonts.regular, color: colors.ink });
-        page.drawText(`Host Industry:    ${company}`, { x: 132, y: 456, size: 9.5, font: fonts.regular, color: colors.ink });
-        page.drawText(`School Year:      ${schoolYear}`, { x: 132, y: 434, size: 9.5, font: fonts.regular, color: colors.ink });
-        page.drawText('Note: School-procured DepEd learner protection coverage.', { x: 132, y: 392, size: 8.5, font: fonts.italic, color: colors.muted });
+        page.drawRectangle({ x: 76, y: 270, width: 444, height: 340, color: colors.lightBg, borderColor: colors.navy, borderWidth: 1.5 });
+        drawCenteredText(page, 'STUDENT GROUP ACCIDENT INSURANCE COVERAGE', width / 2, 570, fonts.bold, 12, colors.blue);
+        drawCenteredText(page, 'Tagoloan Senior High School — DepEd Work Immersion Program', width / 2, 550, fonts.regular, 9, colors.slate);
+        page.drawText(`Insured Learner:  ${fullNameUpper}`, { x: 102, y: 498, size: 10, font: fonts.bold, color: colors.ink });
+        page.drawText(`Track / Strand:   ${strandSection}`, { x: 102, y: 472, size: 10, font: fonts.regular, color: colors.ink });
+        page.drawText(`Host Industry:    ${company}`, { x: 102, y: 446, size: 10, font: fonts.regular, color: colors.ink });
+        page.drawText(`School Year:      ${schoolYear}`, { x: 102, y: 420, size: 10, font: fonts.regular, color: colors.ink });
+        page.drawText('Note: School-procured DepEd learner protection coverage.', { x: 102, y: 368, size: 9, font: fonts.italic, color: colors.muted });
       }
     }
 
@@ -1399,10 +1441,11 @@ export async function buildOfficialDepEdPortfolioPdf(data = {}, user = {}, onPro
 
     // ==================== PAGE 44: MY REFLECTIONS ====================
     else if (pageNum === 44) {
+      page.drawRectangle({ x: 84, y: 56, width: 474, height: 574, color: colors.lightBg, borderColor: colors.border, borderWidth: 0.9 });
       if (reflectionText) {
-        drawWrappedText(page, reflectionText, { x: 115, y: 625, maxWidth: 432, font: fonts.regular, size: 10, lineHeight: 15, maxLines: 28, color: colors.ink });
+        drawWrappedText(page, reflectionText, { x: 98, y: 612, maxWidth: 446, font: fonts.regular, size: 10, lineHeight: 15.5, maxLines: 34, color: colors.ink });
       } else {
-        drawCenteredText(page, 'No reflection essay submitted yet.', width / 2, 560, fonts.italic, 10, colors.muted);
+        drawCenteredText(page, 'No reflection essay submitted yet.', width / 2, 360, fonts.italic, 10, colors.muted);
       }
       // Signoff removed per template specification
     }

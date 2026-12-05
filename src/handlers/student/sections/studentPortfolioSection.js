@@ -17,7 +17,7 @@ import { formatDate, formatTime, round } from '../studentHelpers.js';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20260922_v1';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { generatePortfolioPdf, generateDtrPdf, generateOfficialPortfolioHtml } from '../../../storage/portfolioStorage.js?v=20261115_v2';
-import '../actions/studentPortfolioActions.js?v=20261118_v11';
+import '../actions/studentPortfolioActions.js?v=20261205_v4';
 
 const DEPED_ACTIVITIES_MAP = {
   1: 'The Worker',
@@ -1835,7 +1835,7 @@ window.downloadOfficialPortfolioPdf = async function(triggerBtn = null) {
     return window.__downloadOfficialPortfolioPdfAction(triggerBtn);
   }
   try {
-    await import('../actions/studentPortfolioActions.js?v=20261118_v11');
+    await import('../actions/studentPortfolioActions.js?v=20261205_v4');
     if (typeof window.downloadOfficialPortfolioPdf === 'function') {
       return window.downloadOfficialPortfolioPdf(triggerBtn);
     }

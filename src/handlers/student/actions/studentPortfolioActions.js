@@ -30,7 +30,7 @@ import { createFileUploadHTML } from '../../../components/fileUpload.js?v=202609
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
 import { getAnnouncementsForRole, markAnnouncementAsRead } from '../../../storage/announcementStorage.js?v=20260922_v1';
 import { generatePortfolioPdf, generateDtrPdf, getPortfolioData, generateOfficialPortfolioHtml } from '../../../storage/portfolioStorage.js?v=20261118_v10';
-import { buildOfficialDepEdPortfolioPdf } from '../../../utils/officialPortfolioPdfBuilder.js?v=20261118_v10';
+import { buildOfficialDepEdPortfolioPdf } from '../../../utils/officialPortfolioPdfBuilder.js?v=20261205_v4';
 
 function getUser() { return window.currentUser || null; }
 function renderWorkspace() { if (typeof window.renderWorkspace === 'function') window.renderWorkspace(); }

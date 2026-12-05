@@ -865,7 +865,7 @@ window.teacherDownloadStudentPortfolioPdf = async function(studentName) {
     const json = await res.json();
     if (json && json.success && json.data) {
       if (window.PDFLib) {
-        const { buildOfficialDepEdPortfolioPdf } = await import('../../../utils/officialPortfolioPdfBuilder.js?v=20261118_v11');
+        const { buildOfficialDepEdPortfolioPdf } = await import('../../../utils/officialPortfolioPdfBuilder.js?v=20261205_v4');
         const userObj = { displayName: studentName, fullName: studentName };
         const result = await buildOfficialDepEdPortfolioPdf(json.data, userObj);
         const blob = new Blob([result.bytes], { type: 'application/pdf' });
