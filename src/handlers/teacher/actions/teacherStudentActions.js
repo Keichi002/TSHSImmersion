@@ -51,7 +51,7 @@ import {
 
 
 import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261202_v1';
-import { showBulkDeployStudentsModal } from './teacherStudentBulkDeploy.js?v=20261114_v2';
+import { showBulkDeployStudentsModal } from './teacherStudentBulkDeploy.js?v=20261205_v3';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {
@@ -2129,13 +2129,13 @@ window.openTeacherAssignCompanyModal = async function(studentName) {
           <div id="teacherAssignSupervisorWrap" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
             <label style="display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:700; color:var(--c-text, #1e293b); margin-bottom:6px;">
               <span style="display:inline-flex; align-items:center; gap:6px;">
-                <i class="fa-solid fa-user-tie" style="color:#2563eb;"></i> Select Workplace Supervisor
+                <i class="fa-solid fa-user-tie" style="color:#2563eb;"></i> Select Workplace Supervisor <span style="color:#ef4444;">*</span>
               </span>
               <span id="teacherAssignSupervisorBadge" style="font-size:10.5px; font-weight:600; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe; padding:2px 8px; border-radius:99px;">
                 Company Supervisors Only
               </span>
             </label>
-            <select id="teacherAssignSupervisorSelect" class="form-input" style="width:100%; font-size:13px; padding:9px 12px; border-radius:8px; height:40px;">
+            <select id="teacherAssignSupervisorSelect" class="form-input" style="width:100%; font-size:13px; padding:9px 12px; border-radius:8px; height:40px;" onchange="window.updateTeacherAssignSubmitState()">
               <option value="">-- Select Company First --</option>
             </select>
             <div id="teacherAssignSupervisorNotice" style="font-size:11.5px; color:#64748b; margin-top:5px; line-height:1.4;">
@@ -2143,19 +2143,19 @@ window.openTeacherAssignCompanyModal = async function(studentName) {
             </div>
           </div>
 
-          <!-- Teacher Monitor Selection Option with Exemption for Current Teacher -->
+          <!-- Teacher Monitor Selection Option (Required) -->
           <div id="teacherAssignMonitorWrap" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
             <label style="display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:700; color:var(--c-text, #1e293b); margin-bottom:6px;">
               <span style="display:inline-flex; align-items:center; gap:6px;">
-                <i class="fa-solid fa-chalkboard-user" style="color:#2563eb;"></i> Select Teacher Monitor
+                <i class="fa-solid fa-chalkboard-user" style="color:#2563eb;"></i> Select Teacher Monitor <span style="color:#ef4444;">*</span>
               </span>
               
             </label>
-            <select id="teacherAssignMonitorSelect" class="form-input" style="width:100%; font-size:13px; padding:9px 12px; border-radius:8px; height:40px;">
+            <select id="teacherAssignMonitorSelect" class="form-input" style="width:100%; font-size:13px; padding:9px 12px; border-radius:8px; height:40px;" onchange="window.updateTeacherAssignSubmitState()">
               <option value="SELF" data-id="${currentTeacherId}" data-username="${sanitizeHTML(currentTeacherUser)}" data-name="${sanitizeHTML(currentTeacherName)}" ${isSelfCurrent ? 'selected' : ''}>
                 ${sanitizeHTML(currentTeacherName)} (Adviser / Self)
               </option>
-              <option value="" ${(!currentMonitorId && !isSelfCurrent) ? 'selected' : ''}>-- No Teacher Monitor --</option>
+              <option value="" ${(!currentMonitorId && !isSelfCurrent) ? 'selected' : ''} disabled>-- Select Teacher Monitor --</option>
               ${otherMonitors.length > 0 ? `
                 <optgroup label="Faculty Teacher Monitors (${otherMonitors.length} Available)">
                   ${otherMonitorsHtml}
@@ -2230,6 +2230,23 @@ window.openTeacherAssignCompanyModal = async function(studentName) {
           if (!selectedCompany) {
             showToast('Please select an accredited partner industry before deploying the student.', 'warning');
             if (partnerSel) partnerSel.focus();
+            window.updateTeacherAssignSubmitState();
+            return;
+          }
+          const supSel = document.getElementById('teacherAssignSupervisorSelect');
+          const selectedSup = supSel && !supSel.disabled ? supSel.value.trim() : '';
+          if (!selectedSup) {
+            showToast('Please select a workplace supervisor before deploying the student.', 'warning');
+            if (supSel && !supSel.disabled) supSel.focus();
+            window.updateTeacherAssignSubmitState();
+            return;
+          }
+          const monSel = document.getElementById('teacherAssignMonitorSelect');
+          const selectedMon = monSel ? monSel.value.trim() : '';
+          if (!selectedMon) {
+            showToast('Please select a teacher monitor before deploying the student.', 'warning');
+            if (monSel) monSel.focus();
+            window.updateTeacherAssignSubmitState();
             return;
           }
           const submitBtn = document.getElementById('teacherConfirmPlacementBtn');
@@ -2248,6 +2265,20 @@ window.openTeacherAssignCompanyModal = async function(studentName) {
   }
 };
 
+window.updateTeacherAssignSubmitState = function() {
+  const companyVal = (document.getElementById('teacherAssignPartnerSelect')?.value || '').trim();
+  const supSelect = document.getElementById('teacherAssignSupervisorSelect');
+  const supVal = (supSelect && !supSelect.disabled ? (supSelect.value || '') : '').trim();
+  const monVal = (document.getElementById('teacherAssignMonitorSelect')?.value || '').trim();
+  const canConfirm = Boolean(companyVal && supVal && monVal);
+  const confirmBtn = document.getElementById('teacherConfirmPlacementBtn');
+  if (confirmBtn) {
+    confirmBtn.disabled = !canConfirm;
+    confirmBtn.style.opacity = canConfirm ? '1' : '0.5';
+    confirmBtn.style.cursor = canConfirm ? 'pointer' : 'not-allowed';
+  }
+};
+
 window.updateTeacherAssignPreview = async function() {
   const sel = document.getElementById('teacherAssignPartnerSelect');
   const details = document.getElementById('teacherAssignPartnerDetails');
@@ -2257,12 +2288,7 @@ window.updateTeacherAssignPreview = async function() {
 
   const opt = sel.options[sel.selectedIndex];
   const companyVal = sel.value ? sel.value.trim() : '';
-  const confirmBtn = document.getElementById('teacherConfirmPlacementBtn');
-  if (confirmBtn) {
-    confirmBtn.disabled = !companyVal;
-    confirmBtn.style.opacity = companyVal ? '1' : '0.5';
-    confirmBtn.style.cursor = companyVal ? 'pointer' : 'not-allowed';
-  }
+  window.updateTeacherAssignSubmitState();
 
   if (!opt || !companyVal) {
     if (details) details.style.display = 'none';
@@ -2273,6 +2299,7 @@ window.updateTeacherAssignPreview = async function() {
     if (supNotice) {
       supNotice.innerHTML = '<span style="color:#64748b;"><i class="fa-solid fa-circle-info"></i> Please select a host company to view supervisors assigned to that company.</span>';
     }
+    window.updateTeacherAssignSubmitState();
     return;
   }
 
@@ -2371,7 +2398,11 @@ window.updateTeacherAssignPreview = async function() {
       if (supNotice) {
         supNotice.innerHTML = '<span style="color:#ef4444;"><i class="fa-solid fa-circle-xmark"></i> Failed to retrieve supervisors for this company.</span>';
       }
+    } finally {
+      window.updateTeacherAssignSubmitState();
     }
+  } else {
+    window.updateTeacherAssignSubmitState();
   }
 };
 
@@ -2393,22 +2424,35 @@ window.submitTeacherCompanyAssignment = async function(studentId, studentName) {
   const bypass = !!document.getElementById('teacherAssignBypassClearance')?.checked;
   const supSelect = document.getElementById('teacherAssignSupervisorSelect');
   const selectedSupOpt = supSelect && supSelect.selectedIndex >= 0 ? supSelect.options[supSelect.selectedIndex] : null;
+  const supVal = selectedSupOpt ? String(selectedSupOpt.value || '').trim() : '';
 
   const monSelect = document.getElementById('teacherAssignMonitorSelect');
   const selectedMonOpt = monSelect && monSelect.selectedIndex >= 0 ? monSelect.options[monSelect.selectedIndex] : null;
+  const monVal = selectedMonOpt ? String(selectedMonOpt.value || '').trim() : '';
 
   let supervisorId = null;
   let supervisorUsername = null;
   let supervisorName = null;
 
-  if (companyVal && selectedSupOpt && selectedSupOpt.value) {
-    if (selectedSupOpt.value === '__CONTACT__') {
-      supervisorName = selectedSupOpt.getAttribute('data-name') || '';
+  if (companyVal && supVal) {
+    if (supVal === '__CONTACT__') {
+      supervisorName = (selectedSupOpt.getAttribute('data-name') || '').trim();
     } else {
-      supervisorId = selectedSupOpt.getAttribute('data-id') || selectedSupOpt.value || null;
+      supervisorId = selectedSupOpt.getAttribute('data-id') || supVal || null;
       supervisorUsername = selectedSupOpt.getAttribute('data-username') || null;
       supervisorName = selectedSupOpt.getAttribute('data-name') || null;
     }
+  }
+
+  if (!supVal || (!supervisorId && !supervisorName)) {
+    showToast('Please select a workplace supervisor before deploying the student.', 'warning');
+    if (supSelect && !supSelect.disabled) supSelect.focus();
+    const submitBtn = document.getElementById('teacherConfirmPlacementBtn');
+    if (submitBtn) {
+      submitBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Confirm Placement';
+    }
+    window.updateTeacherAssignSubmitState();
+    return;
   }
 
   let activeTeacher = window.__teacherActiveUser || window.__capstoneCurrentUser;
@@ -2424,16 +2468,27 @@ window.submitTeacherCompanyAssignment = async function(studentId, studentName) {
   let monitorUsername = null;
   let monitorName = null;
 
-  if (selectedMonOpt && selectedMonOpt.value) {
-    if (selectedMonOpt.value === 'SELF') {
+  if (monVal) {
+    if (monVal === 'SELF') {
       monitorId = teacherId;
       monitorUsername = teacherUser;
       monitorName = teacherName;
     } else {
-      monitorId = selectedMonOpt.getAttribute('data-id') || selectedMonOpt.value || null;
+      monitorId = selectedMonOpt.getAttribute('data-id') || monVal || null;
       monitorUsername = selectedMonOpt.getAttribute('data-username') || null;
       monitorName = selectedMonOpt.getAttribute('data-name') || null;
     }
+  }
+
+  if (!monVal || (!monitorId && !monitorName)) {
+    showToast('Please select a teacher monitor before deploying the student.', 'warning');
+    if (monSelect) monSelect.focus();
+    const submitBtn = document.getElementById('teacherConfirmPlacementBtn');
+    if (submitBtn) {
+      submitBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Confirm Placement';
+    }
+    window.updateTeacherAssignSubmitState();
+    return;
   }
 
   try {

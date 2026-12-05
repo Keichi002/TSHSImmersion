@@ -56,7 +56,7 @@ import {
   openTeacherBulkDeleteStudentsModal
 } from './actions/teacherStudentBulkDelete.js';
 import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261205_v2';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261114_v2';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261205_v3';
 
 if (typeof window !== 'undefined') {
   window.showBulkCreateStudentAccountsModal = showBulkCreateStudentAccountsModal;

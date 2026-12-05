@@ -406,21 +406,21 @@ export async function showBulkDeployStudentsModal(preselectedStudentNames = null
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
             <div>
               <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:#1e293b; margin-bottom:5px;">
-                <i class="fa-solid fa-user-tie" style="color:#0284c7;"></i> Select Workplace Supervisor
+                <i class="fa-solid fa-user-tie" style="color:#0284c7;"></i> Select Workplace Supervisor <span style="color:#ef4444;">*</span>
               </label>
-              <select id="bulkDeploySupervisorSelect" class="form-input" style="width:100%; font-size:12.5px; padding:7px 10px; border-radius:8px; height:38px;">
+              <select id="bulkDeploySupervisorSelect" class="form-input" style="width:100%; font-size:12.5px; padding:7px 10px; border-radius:8px; height:38px;" onchange="window.updateBulkDeploySelectionCount()">
                 <option value="">-- Select Accredited Partner Industry First --</option>
               </select>
             </div>
             <div>
               <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:#1e293b; margin-bottom:5px;">
-                <i class="fa-solid fa-chalkboard-user" style="color:#0284c7;"></i> Select Teacher Monitor
+                <i class="fa-solid fa-chalkboard-user" style="color:#0284c7;"></i> Select Teacher Monitor <span style="color:#ef4444;">*</span>
               </label>
-              <select id="bulkDeployMonitorSelect" class="form-input" style="width:100%; font-size:12.5px; padding:7px 10px; border-radius:8px; height:38px;">
+              <select id="bulkDeployMonitorSelect" class="form-input" style="width:100%; font-size:12.5px; padding:7px 10px; border-radius:8px; height:38px;" onchange="window.updateBulkDeploySelectionCount()">
                 <option value="SELF" data-id="${teacherId}" data-username="${sanitizeHTML(teacherUser)}" data-name="${sanitizeHTML(teacherName)}" selected>
                   ${sanitizeHTML(teacherName)} (Adviser / Self)
                 </option>
-                <option value="">-- No Teacher Monitor --</option>
+                <option value="" disabled>-- Select Teacher Monitor --</option>
                 ${otherMonitors.length > 0 ? `
                   <optgroup label="Faculty Teacher Monitors (${otherMonitors.length})">
                     ${otherMonitorsHtml}
@@ -563,7 +563,11 @@ export async function updateBulkDeployCompanyPreview() {
     } catch (e) {
       supSelect.disabled = false;
       supSelect.innerHTML = '<option value="">-- Unable to load supervisors --</option>';
+    } finally {
+      updateBulkDeploySelectionCount();
     }
+  } else {
+    updateBulkDeploySelectionCount();
   }
 }
 
@@ -643,7 +647,10 @@ export function updateBulkDeploySelectionCount() {
     masterCb.indeterminate = visibleChecked > 0 && visibleChecked < visibleCbs.length;
   }
   const partnerVal = (document.getElementById('bulkDeployPartnerSelect')?.value || '').trim();
-  const canDeploy = totalChecked > 0 && partnerVal !== '';
+  const supSelect = document.getElementById('bulkDeploySupervisorSelect');
+  const supervisorVal = (supSelect && !supSelect.disabled ? (supSelect.value || '') : '').trim();
+  const monitorVal = (document.getElementById('bulkDeployMonitorSelect')?.value || '').trim();
+  const canDeploy = totalChecked > 0 && partnerVal !== '' && supervisorVal !== '' && monitorVal !== '';
   const submitBtn = document.getElementById('btnConfirmBulkDeploy');
   if (submitBtn) {
     submitBtn.disabled = !canDeploy;
@@ -669,22 +676,31 @@ export async function executeBulkStudentDeployment() {
 
   const supSelect = document.getElementById('bulkDeploySupervisorSelect');
   const selectedSupOpt = supSelect && supSelect.selectedIndex >= 0 ? supSelect.options[supSelect.selectedIndex] : null;
+  const supVal = selectedSupOpt ? String(selectedSupOpt.value || '').trim() : '';
 
   const monSelect = document.getElementById('bulkDeployMonitorSelect');
   const selectedMonOpt = monSelect && monSelect.selectedIndex >= 0 ? monSelect.options[monSelect.selectedIndex] : null;
+  const monVal = selectedMonOpt ? String(selectedMonOpt.value || '').trim() : '';
 
   let supervisorId = null;
   let supervisorUsername = null;
   let supervisorName = null;
 
-  if (selectedSupOpt && selectedSupOpt.value) {
-    if (selectedSupOpt.value === '__CONTACT__') {
-      supervisorName = selectedSupOpt.getAttribute('data-name') || '';
+  if (supVal) {
+    if (supVal === '__CONTACT__') {
+      supervisorName = (selectedSupOpt.getAttribute('data-name') || '').trim();
     } else {
-      supervisorId = selectedSupOpt.getAttribute('data-id') || selectedSupOpt.value || null;
+      supervisorId = selectedSupOpt.getAttribute('data-id') || supVal || null;
       supervisorUsername = selectedSupOpt.getAttribute('data-username') || null;
       supervisorName = selectedSupOpt.getAttribute('data-name') || null;
     }
+  }
+
+  if (!supVal || (!supervisorId && !supervisorName)) {
+    showToast('Please select a workplace supervisor before deploying students.', 'warning');
+    if (supSelect && !supSelect.disabled) supSelect.focus();
+    updateBulkDeploySelectionCount();
+    return;
   }
 
   let activeTeacher = (typeof window !== 'undefined' ? (window.__teacherActiveUser || window.__capstoneCurrentUser) : null);
@@ -700,16 +716,23 @@ export async function executeBulkStudentDeployment() {
   let monitorUsername = null;
   let monitorName = null;
 
-  if (selectedMonOpt && selectedMonOpt.value) {
-    if (selectedMonOpt.value === 'SELF') {
+  if (monVal) {
+    if (monVal === 'SELF') {
       monitorId = teacherId;
       monitorUsername = teacherUser;
       monitorName = teacherName;
     } else {
-      monitorId = selectedMonOpt.getAttribute('data-id') || selectedMonOpt.value || null;
+      monitorId = selectedMonOpt.getAttribute('data-id') || monVal || null;
       monitorUsername = selectedMonOpt.getAttribute('data-username') || null;
       monitorName = selectedMonOpt.getAttribute('data-name') || null;
     }
+  }
+
+  if (!monVal || (!monitorId && !monitorName)) {
+    showToast('Please select a teacher monitor before deploying students.', 'warning');
+    if (monSelect) monSelect.focus();
+    updateBulkDeploySelectionCount();
+    return;
   }
 
   const bypass = !!document.getElementById('bulkDeployBypassClearance')?.checked;
