@@ -25,8 +25,8 @@ import { getAnnouncementsForRole, getInboxAnnouncements } from '../../../storage
 import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
 import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js';
-import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20260922_v1';
-import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20260922_v1';
+import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
+import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
 
 /**
  * Renders the Student Profile section.

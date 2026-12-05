@@ -37,4 +37,4 @@ export {
 export {
   handleTeacherAction,
   handleTeacherTableClick
-} from './teacher/teacherActions.js?v=20261205_v3';
+} from './teacher/teacherActions.js?v=20261205_v5';

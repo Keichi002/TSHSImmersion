@@ -81,29 +81,47 @@ export function computeMatchPercentage(distance, threshold = 0.50) {
 export { getApiEndpoint };
 
 async function safeJsonFetch(url, options = {}) {
-  try {
-    const finalUrl = getApiEndpoint(url);
-    const res = await fetch(finalUrl, options);
-    const rawText = await res.text();
+  const finalUrl = getApiEndpoint(url);
+  const attempts = [
+    options,
+    { ...options, credentials: 'omit' }
+  ];
 
+  let lastErr = null;
+  for (let i = 0; i < attempts.length; i++) {
     try {
-      const parsed = JSON.parse(rawText);
-      if (!res.ok && parsed && parsed.error) {
-        return { success: false, error: parsed.error, ...parsed };
+      const res = await fetch(finalUrl, attempts[i]);
+      const rawText = await res.text();
+
+      try {
+        const parsed = JSON.parse(rawText);
+        if (!res.ok && parsed && parsed.error) {
+          return { success: false, error: parsed.error, ...parsed };
+        }
+        return parsed;
+      } catch (parseError) {
+        if (rawText.trim().startsWith('<')) {
+          return {
+            success: false,
+            error: `Server returned an unexpected response (HTTP ${res.status}). Please try again.`
+          };
+        }
+        return { success: false, error: rawText || 'Invalid JSON response from server.' };
       }
-      return parsed;
-    } catch (parseError) {
-      if (rawText.trim().startsWith('<')) {
-        return {
-          success: false,
-          error: 'PHP backend returned HTML. Please ensure Apache is running in XAMPP and accessible.'
-        };
+    } catch (netErr) {
+      lastErr = netErr;
+      if (i < attempts.length - 1) {
+        await new Promise((r) => setTimeout(r, 450));
       }
-      return { success: false, error: rawText || 'Invalid JSON response from server.' };
     }
-  } catch (netErr) {
-    return { success: false, error: netErr.message || 'Network connection failed.' };
   }
+
+  return {
+    success: false,
+    error: (lastErr && lastErr.message && lastErr.message !== 'Failed to fetch')
+      ? lastErr.message
+      : 'Network error while connecting to face recognition server. Please check your connection and try again.'
+  };
 }
 
 export function waitForVideoReady(videoEl) {
@@ -218,9 +236,14 @@ export async function captureFrameData(videoEl) {
     return { error: true, reason: 'CAMERA_NOT_READY', message: 'Camera feed initializing. Please wait a moment.' };
   }
 
+  const srcW = videoEl.videoWidth;
+  const srcH = videoEl.videoHeight;
+  const detectMax = 640;
+  const detectScale = Math.min(1, detectMax / Math.max(srcW, srcH));
+
   const canvas = document.createElement('canvas');
-  canvas.width = videoEl.videoWidth;
-  canvas.height = videoEl.videoHeight;
+  canvas.width = Math.max(1, Math.round(srcW * detectScale));
+  canvas.height = Math.max(1, Math.round(srcH * detectScale));
   const ctx = canvas.getContext('2d');
   ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
 
@@ -236,7 +259,18 @@ export async function captureFrameData(videoEl) {
     };
   }
 
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+  const thumbMax = 400;
+  const thumbScale = Math.min(1, thumbMax / Math.max(canvas.width, canvas.height));
+  let dataUrl = '';
+  if (thumbScale < 1) {
+    const thumbCanvas = document.createElement('canvas');
+    thumbCanvas.width = Math.max(1, Math.round(canvas.width * thumbScale));
+    thumbCanvas.height = Math.max(1, Math.round(canvas.height * thumbScale));
+    thumbCanvas.getContext('2d').drawImage(canvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
+    dataUrl = thumbCanvas.toDataURL('image/jpeg', 0.75);
+  } else {
+    dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+  }
 
   return {
     descriptor: result.descriptor,

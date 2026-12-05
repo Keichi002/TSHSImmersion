@@ -7,7 +7,7 @@ import {
   verifyStudentFace,
   computeDescriptorDistance,
   checkFaceUniqueness
-} from '../utils/faceRecognition.js';
+} from '../utils/faceRecognition.js?v=20261205_v5';
 import { saveToQueue, saveImage, STORES } from '../storage/offlineDB.js';
 import { isOnline } from '../storage/connectivityMonitor.js';
 
@@ -535,7 +535,7 @@ export async function openFaceRegistrationModal({
     const ctx = canvasPreview.getContext('2d');
     canvasPreview.width = capturedFrame.width;
     canvasPreview.height = capturedFrame.height;
-    ctx.drawImage(videoEl, 0, 0);
+    ctx.drawImage(videoEl, 0, 0, canvasPreview.width, canvasPreview.height);
 
     videoEl.style.display = 'none';
     canvasPreview.style.display = 'block';

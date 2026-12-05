@@ -28,8 +28,8 @@ import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAt
 import '../actions/studentPortfolioActions.js?v=20261205_v4';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
 import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261127_v6';
-import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20260922_v1';
-import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20260922_v1';
+import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
+import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
 
 if (typeof window !== 'undefined' && !window.formatDate) {
   window.formatDate = formatDate;

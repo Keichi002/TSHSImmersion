@@ -21,8 +21,8 @@ import {
   getHoursFromRange
 } from '../studentHelpers.js';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20260922_v1';
-import { openFaceAttendanceModal, openFaceRegistrationModal } from '../../../components/faceModal.js?v=20260922_v1';
-import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20260922_v1';
+import { openFaceAttendanceModal, openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
+import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
 import { isOnline } from '../../../storage/connectivityMonitor.js?v=20260922_v1';
 import { saveToQueue, saveImage, STORES, getQueue } from '../../../storage/offlineDB.js?v=20260922_v1';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';

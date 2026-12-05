@@ -16,13 +16,13 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261205_v4';
+} from './handlers/studentHandler.js?v=20261205_v5';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase
-} from './handlers/teacherHandler.js?v=20261205_v3';
+} from './handlers/teacherHandler.js?v=20261205_v5';
 
 import {
   handleSupervisorAction,
