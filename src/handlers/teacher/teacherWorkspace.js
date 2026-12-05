@@ -2487,28 +2487,37 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         typeof window !== 'undefined' &&
         (!window.__teacherMoaState ||
           window.__teacherMoaState.username !== curUsername ||
-          window.__teacherMoaState.role !== curRole)
+          window.__teacherMoaState.role !== curRole ||
+          (!window.__teacherMoaState.loading &&
+            (!window.__teacherMoaState.syncedAt || (nowMs - window.__teacherMoaState.syncedAt) > 10000)))
       ) {
-        window.__teacherMoaState = {
-          username: curUsername,
-          role: curRole,
-          loading: true,
-          loaded: false,
-          submissions: [],
-          availableCompanies: [],
-          assignedCompanies: [],
-          monitorMeta: {
-            isMonitor: isMoaMonitor,
-            isTeacher: !isMoaMonitor,
-            canSend: false,
-            sentCount: 0,
-            assignedCount: 0,
-            maxAllowed: 0,
-            sentPartnerIds: [],
-            assignedCompany: null,
-            assignedCompanyNames: []
-          }
-        };
+        const isFirstLoad = !window.__teacherMoaState ||
+          window.__teacherMoaState.username !== curUsername ||
+          window.__teacherMoaState.role !== curRole;
+        const prevState = isFirstLoad ? null : window.__teacherMoaState;
+        window.__teacherMoaState = prevState
+          ? { ...prevState, loading: true }
+          : {
+              username: curUsername,
+              role: curRole,
+              loading: true,
+              loaded: false,
+              syncedAt: 0,
+              submissions: [],
+              availableCompanies: [],
+              assignedCompanies: [],
+              monitorMeta: {
+                isMonitor: isMoaMonitor,
+                isTeacher: !isMoaMonitor,
+                canSend: false,
+                sentCount: 0,
+                assignedCount: 0,
+                maxAllowed: 0,
+                sentPartnerIds: [],
+                assignedCompany: null,
+                assignedCompanyNames: []
+              }
+            };
         getMoaSubmissions(currentUser)
           .then((data) => {
             window.__teacherMoaState = {
@@ -2516,6 +2525,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
               role: curRole,
               loading: false,
               loaded: true,
+              syncedAt: Date.now(),
               submissions: Array.isArray(data?.submissions) ? data.submissions : [],
               availableCompanies: Array.isArray(data?.availableCompanies) ? data.availableCompanies : [],
               assignedCompanies: Array.isArray(data?.assignedCompanies) ? data.assignedCompanies : [],
@@ -2535,6 +2545,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
             if (typeof window !== 'undefined' && window.__teacherMoaState) {
               window.__teacherMoaState.loading = false;
               window.__teacherMoaState.loaded = true;
+              window.__teacherMoaState.syncedAt = Date.now();
             }
             if (typeof window.renderWorkspace === 'function') window.renderWorkspace();
           });

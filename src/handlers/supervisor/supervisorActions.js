@@ -1080,6 +1080,12 @@ window.supervisorConfirmReceiveMoa = async function(submissionId) {
 
   try {
     const res = await receiveMoaSubmission(submissionId, remarks, ctxUser);
+    if (res?.submission && Array.isArray(supervisorState.moaSubmissions)) {
+      supervisorState.moaSubmissions = supervisorState.moaSubmissions.map(m =>
+        Number(m.id) === Number(submissionId) ? res.submission : m
+      );
+    }
+    try { localStorage.removeItem('capstone_partners'); } catch (e) {}
     closeModal();
     await syncSupervisorDataFromDatabase(ctxUser, true);
     if (typeof window.fetchLiveNotifications === 'function') {
