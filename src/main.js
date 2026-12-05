@@ -38,7 +38,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261205_v9';
+} from './handlers/adminHandler.js?v=20261205_v10';
 import './handlers/admin/adminExports.js?v=20261128_v4';
 
 import {
@@ -483,6 +483,8 @@ function resetLoginButton() {
 
 async function showApp() {
   resetLoginButton();
+  const lm = document.getElementById('loginMessage') || loginMessage;
+  if (lm) lm.textContent = '';
   try {
     document.documentElement.classList.add('has-active-session');
   } catch (e) {}
@@ -662,6 +664,8 @@ function performLogout() {
   }
 
   resetLoginButton();
+  const lm = document.getElementById('loginMessage') || loginMessage;
+  if (lm) lm.textContent = '';
 
   // Revert active screen to light mode for the login page
   // (The user's theme preference remains saved in capstone_theme_<username> so it will restore when they log back in)

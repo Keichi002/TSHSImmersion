@@ -51,8 +51,8 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
     var loginBtn = loginForm ? loginForm.querySelector('button[type="submit"]') : null;
     var originalBtnHTML = loginBtn ? loginBtn.innerHTML : 'Sign In';
 
-    var username = String(usernameInput && usernameInput.value ? usernameInput.value : '').toLowerCase().trim();
-    var password = String(passwordInput && passwordInput.value ? passwordInput.value : '').trim();
+    var username = String(usernameInput && usernameInput.value ? usernameInput.value : '').trim();
+    var password = String(passwordInput && passwordInput.value ? passwordInput.value : '');
 
     if (!validUsername(username)) {
       if (loginMessage) {
@@ -62,7 +62,7 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
       return;
     }
 
-    if (!validPassword(password)) {
+    if (!validPassword(password.trim())) {
       if (loginMessage) {
         loginMessage.textContent = 'Password must be at least 4 characters.';
         loginMessage.className = 'message text-red-600';

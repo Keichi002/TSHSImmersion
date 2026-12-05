@@ -1341,11 +1341,11 @@ const openEditUserModal = async (initialValues = {}) => {
           status: values.status || 'active',
           companyAssignment: (roleLower === 'supervisor' || roleLower === 'student') ? (values.companyAssignment || '') : '',
           sectionAssignment: isTeacherAdviser ? (values.sectionAssignment || '') : '',
-          track: (isTeacherAdviser || roleLower === 'student') ? (values.track || '') : '',
-          sendCredentials: true
+          track: (isTeacherAdviser || roleLower === 'student') ? (values.track || '') : ''
         };
         if (values.password && values.password.trim()) {
           updatePayload.password = values.password.trim();
+          updatePayload.sendCredentials = true;
         }
 
         const savedRecord = await updateUser(initialValues.id || initialValues.username || targetUsername, updatePayload, currentUser);
