@@ -6,7 +6,7 @@ import { getAnnouncementsForRole } from '../../storage/announcementStorage.js?v=
 import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261205_v7';
 import { supervisorState } from './supervisorState.js?v=20261205_v7';
 import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261205_v9';
-import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261206_v3';
+import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261206_v4';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
 
 function renderSectionShell(title, intro, content) {

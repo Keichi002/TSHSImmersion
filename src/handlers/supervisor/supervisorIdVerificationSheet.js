@@ -72,6 +72,56 @@ function clearSvUnsavedDraft(username) {
   } catch (e) {}
 }
 
+function getSvActorMeta(passedUser = null) {
+  let storedUser = null;
+  try {
+    storedUser = JSON.parse(sessionStorage.getItem('user') || 'null');
+  } catch (e) {}
+  const user = passedUser || gWindow.__supervisorCtx || gWindow.currentUser || gWindow.__capstoneCurrentUser || storedUser || {};
+  const actorUsername = String(user?.username || gWindow.__supervisorVerificationUsername || '').trim();
+  const actorRole = String(user?.role || 'supervisor').trim().toLowerCase();
+  const actorId = user?.dbId || user?.id || '';
+  return { actorUsername, actorRole, actorId };
+}
+
+function buildSvApiUrl(action, extraParams = {}, passedUser = null) {
+  const { actorUsername, actorRole, actorId } = getSvActorMeta(passedUser);
+  const qs = new URLSearchParams();
+  if (action) qs.set('action', action);
+  if (actorUsername) qs.set('actorUsername', actorUsername);
+  if (actorRole) qs.set('actorRole', actorRole);
+  if (actorId) qs.set('actorId', String(actorId));
+  Object.entries(extraParams || {}).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+  });
+  return `api/supervisor-verification.php?${qs.toString()}`;
+}
+
+function buildSvActorHeaders(extraHeaders = {}, passedUser = null) {
+  const { actorUsername, actorRole, actorId } = getSvActorMeta(passedUser);
+  const headers = { ...extraHeaders };
+  if (actorUsername) headers['X-Actor-Username'] = actorUsername;
+  if (actorRole) headers['X-Actor-Role'] = actorRole;
+  if (actorId) headers['X-Actor-Id'] = String(actorId);
+  return headers;
+}
+
+async function parseSvJsonResponse(res, fallbackMsg) {
+  const text = await res.text();
+  let json = null;
+  if (text && text.trim()) {
+    try {
+      json = JSON.parse(text);
+    } catch (e) {
+      throw new Error(fallbackMsg);
+    }
+  }
+  if (!res.ok || !json || !json.success) {
+    throw new Error(json?.error || json?.message || fallbackMsg);
+  }
+  return json;
+}
+
 // Auto-fill map for issuing authorities
 const SV_ISSUING_AUTHORITIES = {
   'Philippine Identification Card (PhilSys National ID)': 'Philippine Statistics Authority (PSA)',
@@ -429,12 +479,10 @@ gWindow.supervisorVerificationLoadData = async function(currentUser) {
     gWindow.__supervisorVerificationUsername = activeUsername;
   }
   try {
-    const res = await fetch('api/supervisor-verification.php?action=get_my_sheet', {
-      headers: { 'Cache-Control': 'no-cache' }
+    const res = await fetch(buildSvApiUrl('get_my_sheet', { include_sensitive: '1' }, currentUser), {
+      headers: buildSvActorHeaders({ 'Cache-Control': 'no-cache' }, currentUser)
     });
-    if (!res.ok) throw new Error('API request failed');
-    const json = await res.json();
-    if (!json.success) throw new Error(json.message || 'Error fetching verification data');
+    const json = await parseSvJsonResponse(res, 'Error fetching verification data');
 
     const d = json.data || {};
     window.__supervisorVerificationState = d;
@@ -758,10 +806,14 @@ gWindow.supervisorVerificationUploadFile = async function(inputEl, type) {
     return;
   }
 
+  const { actorUsername, actorRole, actorId } = getSvActorMeta();
   const formData = new FormData();
   formData.append('file', file);
   formData.append('type', type);
   formData.append('action', 'upload_document');
+  if (actorUsername) formData.append('actorUsername', actorUsername);
+  if (actorRole) formData.append('actorRole', actorRole);
+  if (actorId) formData.append('actorId', String(actorId));
 
   try {
     const previewEl = document.getElementById(`sv-${type}-preview`);
@@ -772,12 +824,12 @@ gWindow.supervisorVerificationUploadFile = async function(inputEl, type) {
       `;
     }
 
-    const res = await fetch('api/supervisor-verification.php', {
+    const res = await fetch(buildSvApiUrl('upload_document'), {
       method: 'POST',
+      headers: buildSvActorHeaders(),
       body: formData
     });
-    const json = await res.json();
-    if (!json.success) throw new Error(json.message || 'Upload failed');
+    const json = await parseSvJsonResponse(res, 'Upload failed');
 
     window.__supervisorVerificationState = window.__supervisorVerificationState || {};
     if (type === 'front') {
@@ -826,8 +878,17 @@ gWindow.supervisorVerificationRenderUploadedFile = function(type, fileUrl, filen
       </div>
     `;
   } else {
+    let resolvedUrl = getApiEndpoint(fileUrl);
+    if (resolvedUrl && resolvedUrl.includes('supervisor-verification-file.php')) {
+      const { actorUsername, actorId } = getSvActorMeta();
+      const sep = resolvedUrl.includes('?') ? '&' : '?';
+      const extra = [];
+      if (actorUsername) extra.push(`actorUsername=${encodeURIComponent(actorUsername)}`);
+      if (actorId) extra.push(`actorId=${encodeURIComponent(actorId)}`);
+      if (extra.length) resolvedUrl = `${resolvedUrl}${sep}${extra.join('&')}`;
+    }
     preview.innerHTML = `
-      <img src="${sanitizeHTML(getApiEndpoint(fileUrl))}" alt="${type} ID preview" class="sv-preview-thumb" />
+      <img src="${sanitizeHTML(resolvedUrl)}" alt="${type} ID preview" class="sv-preview-thumb" />
       <span style="font-size:13px; color:#64748b; font-weight:600;">${sanitizeHTML(filename)}</span>
     `;
   }
@@ -851,13 +912,19 @@ gWindow.supervisorVerificationRemoveFile = async function(type) {
   if (!confirm(`Are you sure you want to remove the ${type} ID document?`)) return;
 
   try {
-    const res = await fetch('api/supervisor-verification.php', {
+    const { actorUsername, actorRole, actorId } = getSvActorMeta();
+    const res = await fetch(buildSvApiUrl('remove_document'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'remove_document', type: type })
+      headers: buildSvActorHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        action: 'remove_document',
+        type: type,
+        actorUsername,
+        actorRole,
+        actorId
+      })
     });
-    const json = await res.json();
-    if (!json.success) throw new Error(json.message || 'Failed to remove document');
+    await parseSvJsonResponse(res, 'Failed to remove document');
 
     if (type === 'front') {
       window.__supervisorVerificationState.has_front = false;
@@ -900,9 +967,14 @@ gWindow.supervisorVerificationRemoveFile = async function(type) {
 /**
  * Saves current progress as a draft.
  */
-gWindow.supervisorVerificationSaveDraft = async function() {
+gWindow.supervisorVerificationSaveDraft = async function(options = {}) {
+  const { silentSuccess = false } = options || {};
+  const { actorUsername, actorRole, actorId } = getSvActorMeta();
   const payload = {
     action: 'save_draft',
+    actorUsername,
+    actorRole,
+    actorId,
     first_name: document.getElementById('sv-first-name')?.value || '',
     middle_name: document.getElementById('sv-middle-name')?.value || '',
     last_name: document.getElementById('sv-last-name')?.value || '',
@@ -921,21 +993,23 @@ gWindow.supervisorVerificationSaveDraft = async function() {
   };
 
   try {
-    const res = await fetch('api/supervisor-verification.php', {
+    const res = await fetch(buildSvApiUrl('save_draft'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildSvActorHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload)
     });
-    const json = await res.json();
-    if (!json.success) throw new Error(json.message || 'Draft save failed');
+    await parseSvJsonResponse(res, 'Draft save failed');
 
     window.__supervisorVerificationDirty = false;
     clearSvUnsavedDraft(gWindow.__supervisorVerificationUsername);
-    if (window.showToast) window.showToast('Verification draft saved successfully.', 'success');
-
+    if (!silentSuccess && window.showToast) {
+      window.showToast('Verification draft saved successfully.', 'success');
+    }
+    return true;
   } catch (err) {
     console.error('[Draft Error]', err);
     if (window.showToast) window.showToast(err.message || 'Error saving draft.', 'error');
+    return false;
   }
 };
 
@@ -947,17 +1021,32 @@ gWindow.supervisorVerificationSubmit = async function() {
     return;
   }
 
-  // First save any current changes as draft
-  await gWindow.supervisorVerificationSaveDraft();
+  const submitBtn = document.getElementById('sv-btn-submit');
+  const prevBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...';
+  }
 
   try {
-    const res = await fetch('api/supervisor-verification.php', {
+    // First save any current changes as draft; abort submit if draft save fails
+    const draftOk = await gWindow.supervisorVerificationSaveDraft({ silentSuccess: true });
+    if (!draftOk) {
+      return;
+    }
+
+    const { actorUsername, actorRole, actorId } = getSvActorMeta();
+    const res = await fetch(buildSvApiUrl('submit'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'submit' })
+      headers: buildSvActorHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        action: 'submit',
+        actorUsername,
+        actorRole,
+        actorId
+      })
     });
-    const json = await res.json();
-    if (!json.success) throw new Error(json.message || 'Submission failed');
+    await parseSvJsonResponse(res, 'Submission failed');
 
     window.__supervisorVerificationDirty = false;
     clearSvUnsavedDraft(gWindow.__supervisorVerificationUsername);
@@ -969,10 +1058,14 @@ gWindow.supervisorVerificationSubmit = async function() {
     gWindow.supervisorVerificationSetLocked(true, 'submitted');
 
     if (window.showToast) window.showToast('Verification sheet submitted successfully!', 'success');
-
   } catch (err) {
     console.error('[Submit Error]', err);
     if (window.showToast) window.showToast(err.message || 'Submission error.', 'error');
+  } finally {
+    if (submitBtn && !window.__supervisorVerificationState?.is_locked) {
+      submitBtn.innerHTML = prevBtnHtml;
+      gWindow.supervisorVerificationEvaluateChecklist();
+    }
   }
 };
 
