@@ -158,7 +158,10 @@ export async function getAssignedStudents() {
             requiredHours: 80,
             placementStatus,
             hasInfoSheet: Boolean(Number(s.has_info_sheet) || s.sis_id || s.sis_submitted_at),
-            infoSheetSubmittedAt: s.sis_submitted_at || null
+            infoSheetSubmittedAt: s.sis_submitted_at || null,
+            evaluationEligible: s.evaluationEligible !== undefined ? Boolean(s.evaluationEligible) : (renderedHours >= 80),
+            evaluationMissing: Array.isArray(s.evaluationMissing) ? s.evaluationMissing : (renderedHours < 80 ? [`Immersion Hours (${renderedHours}/80 hrs)`] : []),
+            evaluationChecklist: s.evaluationChecklist || null
           };
         });
 
@@ -613,51 +616,56 @@ export async function sealAppraisal(studentId) {
   const appraisals = getCollection(APPRAISALS_KEY, SEED_APPRAISALS);
   const target = appraisals.find((a) => String(a.studentId) === String(studentId));
   if (!target) throw new Error('Appraisal record not found.');
-  target.status = 'sealed';
-  target.sealedAt = new Date().toISOString().split('T')[0];
-  persist(APPRAISALS_KEY, appraisals);
 
   const students = getCollection(ASSIGNED_STUDENTS_KEY, SEED_ASSIGNED_STUDENTS);
   const student = students.find((s) => String(s.id) === String(studentId));
-  if (student) {
-    student.evaluationStatus = 'Sealed';
-    persist(ASSIGNED_STUDENTS_KEY, students);
+
+  if (student && student.evaluationEligible === false) {
+    const missingText = Array.isArray(student.evaluationMissing) && student.evaluationMissing.length
+      ? student.evaluationMissing.join(', ')
+      : 'All immersion requirements must be completed first.';
+    throw new Error(`Evaluation locked: ${missingText}`);
   }
 
-  try {
-    const totalPossible = 120;
-    const raw = target.rawScore || (target.weightedScore ? (target.weightedScore / 60) * 120 : 100);
-    const supervisorPercentage = Math.min(100, Math.max(0, (raw / totalPossible) * 100));
+  const totalPossible = 120;
+  const raw = target.rawScore || (target.weightedScore ? (target.weightedScore / 60) * 120 : 100);
+  const supervisorPercentage = Math.min(100, Math.max(0, (raw / totalPossible) * 100));
 
-    const ratings = target.ratings || {};
-    const criteriaKeys = [
-      'nature_of_business', 'products_services', 'target_clientele',
-      'organizational_structure', 'company_rules', 'safety_quality',
-      'dtr_compliance', 'daily_journal', 'hands_on_performance',
-      'punctuality', 'grooming', 'behavior'
-    ];
-    const numericStudentId = student?.dbId || student?.userId || parseInt(String(studentId).replace(/\D/g, ''), 10) || 1;
+  const ratings = target.ratings || {};
+  const criteriaKeys = [
+    'nature_of_business', 'products_services', 'target_clientele',
+    'organizational_structure', 'company_rules', 'safety_quality',
+    'dtr_compliance', 'daily_journal', 'hands_on_performance',
+    'punctuality', 'grooming', 'behavior'
+  ];
+  const numericStudentId = student?.dbId || student?.userId || parseInt(String(studentId).replace(/\D/g, ''), 10) || 1;
 
-    const evalPayload = {
-      student_id: numericStudentId,
-      studentId: numericStudentId,
-      studentName: target.studentName || student?.name || '',
-      endorsement: target.endorsement || '',
-      comments: target.feedback || '',
-      what_went_well: target.whatWentWell || target.what_went_well || '',
-      what_needs_improvement: target.whatNeedsImprovement || target.what_needs_improvement || '',
-      feedback_overall: target.feedback || '',
-      status: 'submitted'
-    };
-    criteriaKeys.forEach((k, idx) => {
-      evalPayload[k] = ratings[idx + 1] || 8;
-    });
+  const evalPayload = {
+    student_id: numericStudentId,
+    studentId: numericStudentId,
+    studentName: target.studentName || student?.name || '',
+    username: student?.username || '',
+    endorsement: target.endorsement || '',
+    comments: target.feedback || '',
+    what_went_well: target.whatWentWell || target.what_went_well || '',
+    what_needs_improvement: target.whatNeedsImprovement || target.what_needs_improvement || '',
+    feedback_overall: target.feedback || '',
+    status: 'submitted'
+  };
+  criteriaKeys.forEach((k, idx) => {
+    evalPayload[k] = ratings[idx + 1] || 8;
+  });
 
-    fetch('api/supervisor-eval.php', {
+  if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+    const supRes = await fetch('api/supervisor-eval.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(evalPayload)
-    }).catch(err => console.warn('Failed to sync to supervisor-eval.php:', err));
+    });
+    const supJson = await supRes.json().catch(() => null);
+    if (!supRes.ok || (supJson && supJson.success === false)) {
+      throw new Error(supJson?.message || supJson?.error || `Unable to submit evaluation (${supRes.status}).`);
+    }
 
     fetch('api/evaluations.php', {
       method: 'POST',
@@ -672,8 +680,15 @@ export async function sealAppraisal(studentId) {
     }).catch((err) => {
       console.warn('Failed to post evaluation to evaluations.php:', err);
     });
-  } catch (e) {
-    console.error('Failed in evaluation sync handler:', e);
+  }
+
+  target.status = 'sealed';
+  target.sealedAt = new Date().toISOString().split('T')[0];
+  persist(APPRAISALS_KEY, appraisals);
+
+  if (student) {
+    student.evaluationStatus = 'Sealed';
+    persist(ASSIGNED_STUDENTS_KEY, students);
   }
 
   return target;

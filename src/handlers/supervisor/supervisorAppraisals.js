@@ -1,7 +1,7 @@
 import { sanitizeHTML, openModal, closeModal, showToast } from '../../utils/security.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { supervisorState } from './supervisorState.js?v=20261205_v7';
-import { getStudentById, getAppraisalForStudent, renderSectionShell, renderStatusBadge } from './supervisorSections.js?v=20261206_v7';
+import { getStudentById, getAppraisalForStudent, renderSectionShell, renderStatusBadge } from './supervisorSections.js?v=20261206_v19';
 
 const SUPERVISOR_COMPETENCY_DOMAINS = [
   'Nature of the Business',
@@ -24,6 +24,65 @@ const ENDORSEMENT_OPTIONS = [
   'Satisfactory Immersion Completed'
 ];
 
+export function getSupervisorEvaluationLockState(student, appraisal = null) {
+  const isSealed = appraisal?.status === 'sealed' || appraisal?.status === 'submitted';
+  if (isSealed) {
+    return { locked: false, missing: [], checklist: student?.evaluationChecklist || null };
+  }
+  const rendered = Number(student?.renderedHours) || 0;
+  const serverMissing = Array.isArray(student?.evaluationMissing) ? student.evaluationMissing.filter(Boolean) : [];
+  const serverEligible = student?.evaluationEligible;
+
+  if (serverEligible === false || serverMissing.length > 0) {
+    return {
+      locked: true,
+      missing: serverMissing.length ? serverMissing : [`Immersion Hours (${rendered}/80 hrs)`],
+      checklist: student?.evaluationChecklist || null
+    };
+  }
+  if (serverEligible === true) {
+    return { locked: false, missing: [], checklist: student?.evaluationChecklist || null };
+  }
+  if (rendered < 80) {
+    return {
+      locked: true,
+      missing: [`Immersion Hours (${rendered}/80 hrs)`],
+      checklist: student?.evaluationChecklist || null
+    };
+  }
+  return { locked: false, missing: [], checklist: student?.evaluationChecklist || null };
+}
+
+function renderSupervisorLockedModalHtml(student, lockState) {
+  const missing = lockState?.missing?.length ? lockState.missing : ['All immersion requirements must be completed first.'];
+  return `
+    <div style="padding: 8px 4px; display: flex; flex-direction: column; gap: 14px;">
+      <div style="display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px;">
+        <span style="width: 36px; height: 36px; border-radius: 10px; background: #fef3c7; color: #b45309; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 16px;">
+          ${faIcon('lock', 'solid')}
+        </span>
+        <div>
+          <strong style="display: block; color: #92400e; font-size: 15px; margin-bottom: 4px;">Evaluation Locked Until Completion</strong>
+          <p style="margin: 0; color: #78350f; font-size: 13.5px; line-height: 1.5;">
+            <strong>${sanitizeHTML(student?.name || 'This learner')}</strong> must finish all required Work Immersion deliverables before the DepEd 60% Supervisor Evaluation can be conducted or submitted.
+          </p>
+        </div>
+      </div>
+
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px;">
+        <strong style="display: block; font-size: 13.5px; color: #334155; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.04em;">Remaining Requirements</strong>
+        <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: #b91c1c; font-size: 13.5px; font-weight: 600;">
+          ${missing.map(item => `<li>${sanitizeHTML(item)}</li>`).join('')}
+        </ul>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0;">
+        <button class="btn btn-secondary" type="button" onclick="closeModal()">Close</button>
+      </div>
+    </div>
+  `;
+}
+
 export function getAppraisalStatus(student, appraisal) {
   const rendered = Number(student?.renderedHours) || 0;
   const isSealed = appraisal?.status === 'sealed' || appraisal?.status === 'submitted';
@@ -32,6 +91,10 @@ export function getAppraisalStatus(student, appraisal) {
   }
   if (isSealed && rendered > 0) {
     return 'Submitted';
+  }
+  const lockState = getSupervisorEvaluationLockState(student, appraisal);
+  if (lockState.locked) {
+    return 'Locked';
   }
   if (rendered === 0) {
     return 'Not Started';
@@ -137,6 +200,7 @@ function renderSupervisorAppraisals(currentUser) {
 
                 const appraisal = getAppraisalForStudent(student.id);
                 const status = getAppraisalStatus(student, appraisal);
+                const lockState = getSupervisorEvaluationLockState(student, appraisal);
                 const isSealed = status === 'Completed' || (appraisal?.status === 'sealed' || appraisal?.status === 'submitted');
                 const rawScore = Number(appraisal?.rawScore) || 0;
                 const weightedScore = Number(appraisal?.weightedScore) || 0;
@@ -184,6 +248,10 @@ function renderSupervisorAppraisals(currentUser) {
                             ${faIcon('eye', 'solid')} Review
                           </button>
                         </div>
+                      ` : lockState.locked ? `
+                        <button class="btn btn-secondary btn-small" type="button" title="${sanitizeHTML('Locked: ' + lockState.missing.join(', '))}" onclick="window.supervisorOpenAppraisalModal('${sanitizeHTML(student.id)}')" style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; font-size: 13.5px; opacity: 0.78;">
+                          ${faIcon('lock', 'solid')} Locked
+                        </button>
                       ` : `
                         <button class="btn btn-primary btn-small" type="button" title="Evaluate Learner" onclick="window.supervisorOpenAppraisalModal('${sanitizeHTML(student.id)}')" style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 14px; font-size: 13.5px;">
                           ${faIcon('clipboard-user', 'solid')} ${status === 'In Progress' ? 'Resume Evaluation' : 'Evaluate'}
@@ -379,6 +447,16 @@ if (typeof window !== 'undefined') {
     }
 
     const appraisal = getAppraisalForStudent(studentId);
+    const lockState = getSupervisorEvaluationLockState(student, appraisal);
+    if (lockState.locked) {
+      showToast(`Evaluation locked for ${student.name}: ${lockState.missing[0] || 'Incomplete requirements'}`, 'warning');
+      openModal(
+        `Evaluation Locked — ${sanitizeHTML(student.name)}`,
+        renderSupervisorLockedModalHtml(student, lockState)
+      );
+      return;
+    }
+
     openModal(
       `DepEd 60% Work Immersion Evaluation — ${sanitizeHTML(student.name)}`,
       renderAppraisalModalContent(student, appraisal)

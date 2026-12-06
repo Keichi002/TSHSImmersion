@@ -3,9 +3,9 @@ import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { getAnnouncementsForRole } from '../../storage/announcementStorage.js?v=20261128_v7';
-import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261206_v10';
+import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261206_v19';
 import { supervisorState } from './supervisorState.js?v=20261205_v7';
-import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261205_v9';
+import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261206_v19';
 import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261206_v15';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
 
@@ -170,15 +170,15 @@ function renderDashboardOverview(currentUser) {
     });
   });
 
-  // 3. Students ready for 60% Evaluation
+  // 3. Students ready for 60% Evaluation (only unlocked once learner completes everything)
   supervisorState.students.forEach(s => {
     const ap = supervisorState.appraisals.find(a => String(a.studentId) === String(s.id) || a.studentName === s.name);
-    if ((Number(s.renderedHours) >= 80 || Number(s.renderedHours) >= 40) && (!ap || ap.status !== 'sealed')) {
+    if (s.evaluationEligible === true && (!ap || ap.status !== 'sealed')) {
       attentionItems.push({
         student: s.name,
         type: 'appraisal',
-        title: s.renderedHours >= 80 ? 'Completed 80 Hours — 60% Evaluation Ready' : 'Immersion Active — 60% Evaluation Pending',
-        detail: `DepEd 60% performance evaluation for ${sanitizeHTML(s.name)} is ready to be conducted.`,
+        title: 'All Requirements Completed — 60% Evaluation Ready',
+        detail: `DepEd 60% performance evaluation for ${sanitizeHTML(s.name)} is unlocked and ready to be conducted.`,
         actionLabel: 'Evaluate Trainee',
         actionFn: `window.supervisorOpenAppraisal('${sanitizeHTML(s.id)}')`,
         icon: 'clipboard-user',

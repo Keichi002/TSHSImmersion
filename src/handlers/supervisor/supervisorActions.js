@@ -16,8 +16,8 @@ import {
   sealAppraisal,
   getRecentActivity,
   getSupervisorKpis
-} from '../../storage/supervisorStorage.js?v=20261206_v10';
-import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261205_v9';
+} from '../../storage/supervisorStorage.js?v=20261206_v19';
+import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261206_v19';
 import {
   renderSectionShell,
   renderKpiCard,
@@ -28,9 +28,9 @@ import {
   getDtrForStudent,
   getJournalsForStudent,
   getMilestonesForStudent
-} from './supervisorSections.js?v=20261206_v7';
+} from './supervisorSections.js?v=20261206_v19';
 import { supervisorState } from './supervisorState.js?v=20261205_v7';
-import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261206_v7';
+import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261206_v19';
 import { getMoaSubmissions, receiveMoaSubmission } from '../../storage/moaStorage.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import {
@@ -215,11 +215,17 @@ function openStudentDossier(studentId) {
       </div>
 
       <div class="supervisor-action-row">
-        ${appraisal && appraisal.status === 'sealed' ? `
-          <button class="btn btn-primary" type="button" onclick="window.supervisorViewSealedModal('${sanitizeHTML(student.id)}')">${faIcon('certificate', 'solid')} View Sealed Certificate</button>
-        ` : `
-          <button class="btn btn-primary" type="button" onclick="window.supervisorOpenAppraisal('${sanitizeHTML(student.id)}')">${faIcon('clipboard-user', 'solid')} Open Evaluation</button>
-        `}
+        ${(() => {
+          const isSealedDossier = appraisal && appraisal.status === 'sealed';
+          const dossierLock = getSupervisorEvaluationLockState(student, appraisal);
+          if (isSealedDossier) {
+            return `<button class="btn btn-primary" type="button" onclick="window.supervisorViewSealedModal('${sanitizeHTML(student.id)}')">${faIcon('certificate', 'solid')} View Sealed Certificate</button>`;
+          }
+          if (dossierLock.locked) {
+            return `<button class="btn btn-secondary" type="button" title="${sanitizeHTML('Locked: ' + dossierLock.missing.join(', '))}" onclick="window.supervisorOpenAppraisal('${sanitizeHTML(student.id)}')" style="opacity: 0.78;">${faIcon('lock', 'solid')} Evaluation Locked</button>`;
+          }
+          return `<button class="btn btn-primary" type="button" onclick="window.supervisorOpenAppraisal('${sanitizeHTML(student.id)}')">${faIcon('clipboard-user', 'solid')} Open Evaluation</button>`;
+        })()}
 
         <button class="btn btn-secondary" type="button" onclick="window.viewStudentInfoSheet('${sanitizeHTML(student.dbId || student.id || student.name)}', '${sanitizeHTML(student.name)}', { lrn: '${sanitizeHTML(student.lrn || '')}', username: '${sanitizeHTML(student.username || '')}', email: '${sanitizeHTML(student.email || '')}' })">${faIcon('id-card', 'solid')} View Info Sheet</button>
         <button class="btn btn-secondary" type="button" onclick="window.supervisorViewStudentActivities('${sanitizeHTML(student.dbId || student.id || student.name)}', '${sanitizeHTML(student.name)}')">${faIcon('book-bookmark', 'solid')} Activities</button>
@@ -667,6 +673,12 @@ window.supervisorSaveDraftModal = async function (studentId) {
     return;
   }
 
+  const lockState = getSupervisorEvaluationLockState(student, getAppraisalForStudent(studentId));
+  if (lockState.locked) {
+    showToast(`Evaluation locked until ${student.name} completes all requirements: ${lockState.missing[0] || ''}`, 'warning');
+    return;
+  }
+
   const ratings = {};
   let rawScore = 0;
   for (let i = 1; i <= 12; i += 1) {
@@ -717,6 +729,12 @@ window.supervisorSealAppraisal = async function (studentId) {
   const studentCompany = (student.hostCompany || student.company || '').toLowerCase().trim();
   if (currentSupCompany && studentCompany && currentSupCompany !== studentCompany) {
     showToast(`Access Denied: You cannot evaluate ${student.name}. This student is assigned to "${student.hostCompany}", not your company.`, 'error');
+    return;
+  }
+
+  const lockState = getSupervisorEvaluationLockState(student, getAppraisalForStudent(studentId));
+  if (lockState.locked) {
+    showToast(`Evaluation locked until ${student.name} completes all requirements: ${lockState.missing[0] || ''}`, 'warning');
     return;
   }
 

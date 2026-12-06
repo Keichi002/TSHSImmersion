@@ -22,12 +22,12 @@ export {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from './teacher/teacherData.js?v=20261206_v10';
+} from './teacher/teacherData.js?v=20261206_v19';
 
 export {
   renderTeacherWorkspace,
   calcStudentDocsCompliance
-} from './teacher/teacherWorkspace.js?v=20261206_v15';
+} from './teacher/teacherWorkspace.js?v=20261206_v19';
 
 export {
   renderTeacherPortfolioSection,

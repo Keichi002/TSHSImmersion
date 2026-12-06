@@ -562,6 +562,8 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
             prof.photo || '',
             prof.teacherUsername || '',
             prof.teacherId || '',
+            Boolean(prof.evaluationEligible),
+            (prof.evaluationMissing || []).join('|'),
             Boolean(studentProfiles[name].portalAccount?.active),
             studentProfiles[name].portalAccount?.username || ''
           ]);
@@ -598,6 +600,9 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           prof.monitorId = s.monitor_id || prof.monitorId || null;
           prof.monitorUsername = s.monitor_username || prof.monitorUsername || '';
           prof.monitorName = s.monitor_name || prof.monitorName || '';
+          prof.evaluationEligible = s.evaluationEligible !== undefined ? Boolean(s.evaluationEligible) : Boolean(prof.evaluationEligible);
+          prof.evaluationMissing = Array.isArray(s.evaluationMissing) ? s.evaluationMissing : (Array.isArray(prof.evaluationMissing) ? prof.evaluationMissing : []);
+          prof.evaluationChecklist = s.evaluationChecklist || prof.evaluationChecklist || null;
           studentProfiles[name].profile = prof;
 
           if (s.user_id && s.portal_username) {
@@ -619,6 +624,8 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
             prof.photo || '',
             prof.teacherUsername || '',
             prof.teacherId || '',
+            Boolean(prof.evaluationEligible),
+            (prof.evaluationMissing || []).join('|'),
             Boolean(studentProfiles[name].portalAccount?.active),
             studentProfiles[name].portalAccount?.username || ''
           ]);
