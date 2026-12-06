@@ -28,6 +28,7 @@ import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
 import { getAnnouncementsForRole, markAnnouncementAsRead } from '../../../storage/announcementStorage.js?v=20260922_v1';
+import { apiRequest } from '../../../storage/apiClient.js?v=20260921_v2';
 
 function getUser() { return window.currentUser || null; }
 function renderWorkspace() { if (typeof window.renderWorkspace === 'function') window.renderWorkspace(); }
@@ -77,23 +78,39 @@ window.handleStudentPasswordSubmit = async function(event) {
   }
 
   try {
-    const res = await fetch(`api/users.php?username=${encodeURIComponent(currentUser.username)}`, {
+    const actorUsername = currentUser.username || '';
+    const actorRole = currentUser.role || 'student';
+    const actorId = currentUser.dbId || currentUser.id || '';
+    const qs = new URLSearchParams();
+    if (actorId) qs.set('id', String(actorId));
+    else qs.set('username', actorUsername);
+    qs.set('actorUsername', actorUsername);
+    qs.set('actorRole', actorRole);
+    if (actorId) qs.set('actorId', String(actorId));
+
+    const json = await apiRequest(`api/users.php?${qs.toString()}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Actor-Username': actorUsername,
+        'X-Actor-Role': actorRole
+      },
       body: JSON.stringify({
         password: newPassword,
-        currentPassword: currentPassword
+        currentPassword: currentPassword,
+        actorUsername,
+        actorRole,
+        actorId
       })
     });
-    const json = await res.json();
-    if (json.success) {
+    if (json && json.success) {
       delete currentUser.password;
       setSession('user', currentUser);
       showToast('Password updated successfully in database.', 'success');
       const form = document.getElementById('studentPasswordForm');
       if (form) form.reset();
     } else {
-      showToast(json.error || 'Unable to update password.', 'error');
+      showToast(json?.error || 'Unable to update password.', 'error');
     }
   } catch (error) {
     showToast(error.message || 'Unable to update password.', 'error');

@@ -28,9 +28,9 @@ import {
   getDtrForStudent,
   getJournalsForStudent,
   getMilestonesForStudent
-} from './supervisorSections.js?v=20261205_v9';
+} from './supervisorSections.js?v=20261206_v2';
 import { supervisorState } from './supervisorState.js?v=20261205_v7';
-import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261205_v9';
+import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261206_v2';
 import { getMoaSubmissions, receiveMoaSubmission } from '../../storage/moaStorage.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import {

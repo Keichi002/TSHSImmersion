@@ -7,6 +7,7 @@ import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261205
 import { supervisorState } from './supervisorState.js?v=20261205_v7';
 import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261205_v9';
 import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261008_v1';
+import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
 
 function renderSectionShell(title, intro, content) {
   return `
@@ -741,7 +742,12 @@ function renderJournalsAccomplishments(currentUser) {
 }
 
 function renderSupervisorProfile(currentUser) {
-  return renderSupervisorIdVerificationSheet(currentUser);
+  const sheetHtml = renderSupervisorIdVerificationSheet(currentUser);
+  const content = renderUnifiedProfilePage(currentUser, {
+    includeThemeCard: false,
+    extraHtml: `<div style="margin-top:4px;">${sheetHtml}</div>`
+  });
+  return renderSectionShell('Profile', currentUser.config?.sections?.Profile?.intro || '', content);
 }
 
 function renderSupervisorSettings(currentUser) {

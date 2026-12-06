@@ -16,20 +16,20 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261205_v9';
+} from './handlers/studentHandler.js?v=20261206_v2';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase
-} from './handlers/teacherHandler.js?v=20261205_v15';
+} from './handlers/teacherHandler.js?v=20261206_v2';
 
 import {
   handleSupervisorAction,
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261205_v14';
+} from './handlers/supervisorHandler.js?v=20261206_v2';
 
 import {
   handleAdminAction,
@@ -38,7 +38,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261205_v15';
+} from './handlers/adminHandler.js?v=20261206_v2';
 import './handlers/admin/adminExports.js?v=20261128_v4';
 
 import {
@@ -72,7 +72,7 @@ import {
   toggleProfileMenu,
   handleProfileAction,
   setProfileMenuUser
-} from './components/profileMenu.js?v=20261205_v2';
+} from './components/profileMenu.js?v=20261206_v2';
 
 import { logAction } from './storage/auditStorage.js?v=20260922_v1';
 import { getAllUsers } from './storage/userStorage.js?v=20261205_v11';

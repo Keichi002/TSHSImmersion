@@ -8,7 +8,7 @@ import './actions/teacherDocumentActions.js?v=20261202_v4';
 import './actions/teacherJournalActions.js?v=20260925_v6';
 import './actions/teacherEvaluationActions.js?v=20260925_v6';
 import './actions/teacherTransferReportActions.js?v=20260925_v6';
-import './actions/teacherProfileAnnouncementActions.js?v=20261128_v7';
+import './actions/teacherProfileAnnouncementActions.js?v=20261206_v2';
 
 export function handleTeacherAction(action, currentUser, currentSection) {
   const actionMap = {

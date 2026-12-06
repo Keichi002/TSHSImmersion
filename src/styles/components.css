@@ -3073,3 +3073,518 @@ table td,
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* --------------------------------------------------------------------------
+   Unified Full-Page My Profile & Inline Edit Profile (All Roles)
+   -------------------------------------------------------------------------- */
+.unified-profile-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 1120px;
+}
+
+.upf-hero {
+  background: var(--c-surface, #ffffff);
+  border: 1px solid var(--c-border, #e2e8f0);
+  border-radius: 16px;
+  padding: 26px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.08);
+}
+
+.upf-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.upf-avatar-wrap {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  flex-shrink: 0;
+}
+
+.upf-avatar-wrap img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--c-primary, #1e3a5f);
+  box-shadow: 0 6px 14px -4px rgba(30, 58, 95, 0.28);
+  background: #e2e8f0;
+  display: block;
+}
+
+.upf-avatar-cam {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background: var(--c-primary, #1e3a5f);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.upf-avatar-cam:hover {
+  transform: scale(1.06);
+  filter: brightness(1.1);
+}
+
+.upf-hero-info {
+  min-width: 0;
+}
+
+.upf-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.upf-role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: rgba(30, 58, 95, 0.1);
+  color: var(--c-primary, #1e3a5f);
+}
+
+.upf-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.upf-hero-info h3 {
+  margin: 0 0 4px 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--c-text, #0f172a);
+  letter-spacing: -0.015em;
+}
+
+.upf-hero-sub {
+  margin: 0;
+  font-size: 14.5px;
+  color: var(--c-text-muted, #64748b);
+}
+
+.upf-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.upf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 20px;
+}
+
+.upf-card {
+  background: var(--c-surface, #ffffff);
+  border: 1px solid var(--c-border, #e2e8f0);
+  border-radius: 14px;
+  padding: 22px 24px;
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.06);
+}
+
+.upf-edit-card {
+  border: 1.5px solid var(--c-primary, #1e3a5f);
+  box-shadow: 0 10px 26px -8px rgba(30, 58, 95, 0.18);
+}
+
+.upf-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--c-border, #e2e8f0);
+}
+
+.upf-card-head h4 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--c-text, #0f172a);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.upf-card-head p {
+  margin: 4px 0 0 0;
+  font-size: 13.5px;
+  color: var(--c-text-muted, #64748b);
+}
+
+.upf-chip {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--c-surface-hover, #f1f5f9);
+  color: var(--c-text-muted, #475569);
+}
+
+.upf-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.upf-kv-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--c-surface-hover, #f8fafc);
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+
+.upf-kv-row span {
+  color: var(--c-text-muted, #64748b);
+  font-weight: 500;
+}
+
+.upf-kv-row strong {
+  color: var(--c-text, #0f172a);
+  font-weight: 600;
+  text-align: right;
+  word-break: break-word;
+}
+
+.upf-text-success {
+  color: #059669 !important;
+}
+
+.upf-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.upf-photo-uploader {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--c-surface-hover, #f8fafc);
+  border: 1px solid var(--c-border, #e2e8f0);
+}
+
+.upf-photo-preview-box {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid var(--c-primary, #1e3a5f);
+  background: #e2e8f0;
+  flex-shrink: 0;
+}
+
+.upf-photo-preview-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.upf-photo-controls {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.upf-photo-controls label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-text, #1e293b);
+}
+
+.upf-photo-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.upf-file-input {
+  max-width: 260px;
+  font-size: 13.5px;
+  padding: 5px 8px;
+  border: 1px solid var(--c-border, #cbd5e1);
+  border-radius: 8px;
+  background: var(--c-surface, #ffffff);
+  color: var(--c-text, #1e293b);
+}
+
+.upf-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.upf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.upf-field-full {
+  grid-column: 1 / -1;
+}
+
+.upf-field label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--c-text, #1e293b);
+}
+
+.upf-req {
+  color: #ef4444;
+}
+
+.upf-input {
+  width: 100%;
+  padding: 10px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--c-border-strong, #cbd5e1);
+  background: var(--c-surface, #ffffff);
+  color: var(--c-text, #0f172a);
+  font-size: 14.5px;
+  font-weight: 500;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.upf-input:focus {
+  outline: none;
+  border-color: var(--c-primary, #1e3a5f);
+  box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.14);
+}
+
+.upf-field-hint {
+  font-size: 12.5px;
+  color: var(--c-text-muted, #64748b);
+  line-height: 1.4;
+}
+
+.upf-form-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-border, #e2e8f0);
+}
+
+.upf-btn-primary,
+.upf-btn-secondary,
+.upf-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 0.15s ease, filter 0.15s ease, background-color 0.15s ease;
+}
+
+.upf-btn-primary {
+  background: var(--c-primary, #1e3a5f);
+  color: #ffffff;
+  box-shadow: 0 4px 12px -4px rgba(30, 58, 95, 0.4);
+}
+
+.upf-btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+.upf-btn-primary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.upf-btn-secondary {
+  background: var(--c-surface-hover, #f1f5f9);
+  color: var(--c-text, #1e293b);
+  border-color: var(--c-border, #cbd5e1);
+}
+
+.upf-btn-secondary:hover {
+  filter: brightness(0.96);
+}
+
+.upf-btn-ghost {
+  background: transparent;
+  color: var(--c-text-muted, #64748b);
+  padding: 6px 10px;
+}
+
+.upf-btn-ghost:hover {
+  background: var(--c-surface-hover, #f1f5f9);
+  color: var(--c-text, #0f172a);
+}
+
+.upf-btn-sm {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+/* Change Password Modal Form */
+.upf-pw-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: min(440px, 84vw);
+  padding: 4px 2px;
+}
+
+.upf-pw-modal-sub {
+  margin: 0;
+  font-size: 14px;
+  color: var(--c-text-muted, #64748b);
+  line-height: 1.45;
+}
+
+.upf-pw-form {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.upf-pw-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.upf-pw-input-wrap .upf-input {
+  padding-right: 42px;
+}
+
+.upf-pw-eye {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: var(--c-text-muted, #64748b);
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.upf-pw-eye:hover {
+  color: var(--c-primary, #1e3a5f);
+  background: rgba(148, 163, 184, 0.14);
+}
+
+/* Dark theme & color theme integration */
+[data-theme='dark'] .upf-hero,
+[data-theme='dark'] .upf-card {
+  background: #111c2e;
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+[data-theme='dark'] .upf-photo-uploader,
+[data-theme='dark'] .upf-kv-row,
+[data-theme='dark'] .upf-chip {
+  background: #17243b;
+  border-color: rgba(148, 163, 184, 0.2);
+}
+
+[data-theme='dark'] .upf-input,
+[data-theme='dark'] .upf-file-input {
+  background: #0f172a;
+  color: #f1f5f9;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+
+[data-theme='dark'] .upf-hero-info h3,
+[data-theme='dark'] .upf-card-head h4,
+[data-theme='dark'] .upf-kv-row strong,
+[data-theme='dark'] .upf-field label,
+[data-theme='dark'] .upf-photo-controls label {
+  color: #f8fafc;
+}
+
+[data-theme='dark'] .upf-role-pill {
+  background: rgba(96, 165, 250, 0.16);
+  color: #93c5fd;
+}
+
+[data-theme='dark'] .upf-btn-secondary {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+:root[data-color-theme]:not([data-color-theme='default']) .upf-hero,
+:root[data-color-theme]:not([data-color-theme='default']) .upf-card {
+  background: var(--theme-surface, var(--c-surface));
+  border-color: var(--theme-card-border, var(--c-border));
+}
+
+@media (max-width: 720px) {
+  .upf-hero {
+    padding: 20px 18px;
+  }
+  .upf-card {
+    padding: 18px 16px;
+  }
+  .upf-form-grid {
+    grid-template-columns: 1fr;
+  }
+}

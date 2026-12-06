@@ -34,6 +34,7 @@ import { getFilesByUser, saveFile } from '../../storage/fileStorage.js?v=2026092
 import { getAnnouncementPriorityMeta, getAnnouncementsForRole, markAnnouncementAsRead } from '../../storage/announcementStorage.js?v=20261128_v7';
 import { BRIDGE_EVENTS, emitBridgeEvent, validateAction } from '../../storage/connectivityBridge.js';
 import { generateOfficialPortfolioHtml } from '../../storage/portfolioStorage.js?v=20261115_v2';
+import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 
 
 let currentUser = window.currentUser || null;
@@ -1975,16 +1976,30 @@ window.handleStudentPasswordSubmit = async function(event) {
   }
 
   try {
-    const res = await fetch(`api/users.php?username=${encodeURIComponent(currentUser.username)}`, {
+    const qs = new URLSearchParams();
+    if (currentUser.id) qs.set('id', String(currentUser.id));
+    else qs.set('username', currentUser.username);
+    qs.set('actorUsername', currentUser.username);
+    qs.set('actorRole', currentUser.role || 'student');
+    if (currentUser.id) qs.set('actorId', String(currentUser.id));
+
+    const json = await apiRequest(`api/users.php?${qs.toString()}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Actor-Username': currentUser.username || '',
+        'X-Actor-Role': currentUser.role || 'student'
+      },
       body: JSON.stringify({
+        username: currentUser.username,
+        actorUsername: currentUser.username,
+        actorRole: currentUser.role || 'student',
+        actorId: currentUser.id,
         password: newPassword,
         currentPassword: currentPassword
       })
     });
-    const json = await res.json();
-    if (json.success) {
+    if (json && json.success) {
       delete currentUser.password;
       setSession('user', currentUser);
       showToast('Password updated successfully in database.', 'success');
@@ -2408,7 +2423,15 @@ window.showStudentChangePhotoModal = function() {
   openModal('Change Profile Picture', content);
 };
 
-window.showStudentEditProfileModal = window.showStudentChangePhotoModal;
+window.showStudentEditProfileModal = function() {
+  window.__upfEditMode = true;
+  if (typeof window.navigateToSection === 'function') {
+    window.navigateToSection('Profile');
+  }
+  setTimeout(() => {
+    document.getElementById('upfEditProfileCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 60);
+};
 
 window.studentFiles = window.studentFiles || [];
 window.studentReports = studentReports || [];

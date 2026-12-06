@@ -5,7 +5,7 @@ import {
   viewStudentInfoSheet,
   showNeedHelpModal
 } from './student/studentInfoSheet.js?v=20261205_v8';
-import { renderStudentWorkspace } from './student/studentWorkspace.js?v=20261205_v9';
+import { renderStudentWorkspace } from './student/studentWorkspace.js?v=20261206_v2';
 import {
   studentState,
   resetStudentState,
@@ -17,7 +17,7 @@ import {
 import {
   checkStudentCompliance
 } from './student/studentHelpers.js?v=20261202_v4';
-import { checkStudentLateStatus } from './student/studentActions.js?v=20261205_v5';
+import { checkStudentLateStatus } from './student/studentActions.js?v=20261206_v2';
 
 
 const STUDENT_ACTION_MAP = {

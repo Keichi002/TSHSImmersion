@@ -18,7 +18,7 @@ export {
   renderJournalsAccomplishments,
   renderSupervisorProfile,
   renderSupervisorSettings
-} from './supervisor/supervisorSections.js?v=20261205_v9';
+} from './supervisor/supervisorSections.js?v=20261206_v2';
 
 export {
   handleSupervisorAction,
@@ -28,5 +28,5 @@ export {
 
 export {
   renderSupervisorWorkspace
-} from './supervisor/supervisorWorkspace.js?v=20261205_v9';
+} from './supervisor/supervisorWorkspace.js?v=20261206_v2';
 

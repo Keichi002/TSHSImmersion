@@ -27,6 +27,7 @@ import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
 import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261205_v8';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
+import { renderUnifiedProfilePage } from '../../../components/profileEditor.js?v=20261206_v2';
 
 /**
  * Renders the Student Profile section.
@@ -79,27 +80,8 @@ export function renderStudentProfile(ctx = {}) {
     (liveProfMatches && (window.__studentLiveProfile?.has_face_registered || window.__studentLiveProfile?.face_descriptor))
   );
 
-  html += `
+  const extraHtml = `
     <div class="profile-grid">
-      <!-- Profile Hero Card -->
-      <section class="profile-card profile-hero-card" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px;">
-        <div style="display:flex; align-items:center; gap:18px;">
-          <div class="profile-picture student-profile-pic-btn" style="position:relative; cursor:pointer; display:inline-block;" onclick="window.showStudentChangePhotoModal ? window.showStudentChangePhotoModal() : window.showStudentEditProfileModal()" title="Click to change profile picture or register face">
-            <img id="studentHeroAvatarImg" src="${safePhotoSrc}" alt="Profile Picture" onerror="this.onerror=null; this.src='${defaultFallback}';" style="width:76px; height:76px; border-radius:50%; object-fit:cover; border:3px solid #3b82f6; transition:transform 0.2s ease, filter 0.2s ease;" />
-            <div style="position:absolute; bottom:0; right:0; background:#3b82f6; color:#fff; width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13.5px; border:2px solid #fff; box-shadow:0 2px 5px rgba(0,0,0,0.25);">
-              <i class="fa-solid fa-camera"></i>
-            </div>
-          </div>
-          <div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span class="student-badge student-badge-primary">Student Profile</span>
-            </div>
-            <h4 style="margin:4px 0 2px 0;">${sanitizeHTML(profile.fullName || currentUser.displayName)}</h4>
-            <p class="muted" style="margin:0;">${sanitizeHTML(profile.track || 'Track not assigned')} &bull; ${sanitizeHTML(profile.section || 'Grade 12')}</p>
-          </div>
-        </div>
-      </section>
-
       <!-- Student Information Sheet — Primary Action Item -->
       <section class="profile-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; padding:18px 22px; border-radius:12px; border:1.5px solid ${window.__studentInfoSheetComplete ? '#bbf7d0' : '#93c5fd'}; background:${window.__studentInfoSheetComplete ? '#f0fdf4' : '#eff6ff'};">
         <div style="display:flex; align-items:center; gap:14px;">
@@ -121,20 +103,35 @@ export function renderStudentProfile(ctx = {}) {
         </div>
       </section>
 
-      <!-- Personal Information -->
+      <!-- Facial Biometrics Registration Status Card -->
+      <section id="studentProfileFaceCard" class="profile-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; padding:18px 22px; border-radius:12px; border:1.5px solid ${isFaceRegistered ? '#bbf7d0' : '#fed7aa'}; background:${isFaceRegistered ? '#f0fdf4' : '#fffbeb'};">
+        <div style="display:flex; align-items:center; gap:14px;">
+          <div id="studentProfileFaceIconBox" style="width:42px; height:42px; border-radius:10px; background:${isFaceRegistered ? '#dcfce7' : '#ffedd5'}; color:${isFaceRegistered ? '#16a34a' : '#ea580c'}; display:flex; align-items:center; justify-content:center; font-size:18px;">
+            <i class="fa-solid ${isFaceRegistered ? 'fa-face-smile' : 'fa-camera'}"></i>
+          </div>
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <h4 style="margin:0; font-size:16px; color:#1e293b; font-weight:700;">Facial Biometrics for Attendance</h4>
+              <span id="studentProfileFaceStatusBadge" class="student-badge ${isFaceRegistered ? 'student-badge-success' : 'student-badge-warning'}">
+                <i class="fa-solid ${isFaceRegistered ? 'fa-circle-check' : 'fa-circle-exclamation'}"></i> ${isFaceRegistered ? 'Registered' : 'Not Registered'}
+              </span>
+            </div>
+            <p id="studentProfileFaceStatusText" class="muted" style="margin:3px 0 0 0; font-size:14px;">${isFaceRegistered ? 'Your biometric profile is registered. Attendance time-in uses Face Capture (80%–100% match).' : 'Register your face profile here before timing in for attendance.'}</p>
+          </div>
+        </div>
+        <div>
+          <button id="studentProfileFaceActionBtn" class="btn ${isFaceRegistered ? 'btn-secondary' : 'btn-primary'} btn-small" type="button" onclick="window.studentEnrollFacialBiometrics()" style="display:flex; align-items:center; gap:8px; font-size:14px; padding:7px 15px;">
+            <i class="fa-solid fa-camera"></i> ${isFaceRegistered ? 'Re-scan / Update Face' : 'Register Face for Attendance'}
+          </button>
+        </div>
+      </section>
+
+      <!-- Biometric Demographics & Background -->
       <section class="profile-card" style="padding:20px 22px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff;">
         <div class="section-heading-row" style="margin-bottom:14px;">
-          <h4 style="margin:0; font-size:16px; font-weight:700; color:#0f172a;">Personal Information</h4>
+          <h4 style="margin:0; font-size:16px; font-weight:700; color:#0f172a;">Additional Background Details</h4>
         </div>
         <div class="details-list" style="display:flex; flex-direction:column; gap:10px;">
-          <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
-            <dt style="color:#64748b; font-size:14.5px;">Full Name</dt>
-            <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML(profile.fullName || currentUser.displayName || 'Not set')}</dd>
-          </div>
-          <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
-            <dt style="color:#64748b; font-size:14.5px;">LRN</dt>
-            <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML(profile.lrn || 'Not set')}</dd>
-          </div>
           <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
             <dt style="color:#64748b; font-size:14.5px;">Birthdate</dt>
             <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML(profile.dob || window.__studentInfoSheetData?.date_of_birth || 'Not set')}</dd>
@@ -151,25 +148,9 @@ export function renderStudentProfile(ctx = {}) {
             <dt style="color:#64748b; font-size:14.5px;">Sex</dt>
             <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML(profile.sex || window.__studentInfoSheetData?.sex || 'Not set')}</dd>
           </div>
-          <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
+          <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0;">
             <dt style="color:#64748b; font-size:14.5px;">Civil Status</dt>
             <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML(profile.civil_status || window.__studentInfoSheetData?.civil_status || 'Not set')}</dd>
-          </div>
-          <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
-            <dt style="color:#64748b; font-size:14.5px;">Track / Strand</dt>
-            <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML(profile.track || 'Not set')}</dd>
-          </div>
-          <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
-            <dt style="color:#64748b; font-size:14.5px;">Section</dt>
-            <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML(profile.section || 'Not set')}</dd>
-          </div>
-          <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
-            <dt style="color:#64748b; font-size:14.5px;">Email Address</dt>
-            <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML(profile.email || currentUser.email || 'Not set')}</dd>
-          </div>
-          <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0;">
-            <dt style="color:#64748b; font-size:14.5px;">Contact Number</dt>
-            <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML((profile.contact && !profile.contact.includes('@')) ? profile.contact : 'Not set')}</dd>
           </div>
         </div>
       </section>
@@ -247,6 +228,11 @@ export function renderStudentProfile(ctx = {}) {
     </div>
   `;
 
+  html = renderUnifiedProfilePage(currentUser, {
+    includeThemeCard: false,
+    extraHtml
+  });
+
   if (uname && typeof window !== 'undefined') {
     setTimeout(async () => {
       try {
@@ -265,7 +251,7 @@ export function renderStudentProfile(ctx = {}) {
               currentUser.facePhoto = fPhoto;
               currentUser.face_photo = fPhoto;
             }
-            const heroAvatar = document.getElementById('studentHeroAvatarImg');
+            const heroAvatar = document.getElementById('upfHeroAvatar') || document.getElementById('studentHeroAvatarImg');
             if (heroAvatar && (!heroAvatar.src || heroAvatar.src.includes('data:image/svg+xml') || heroAvatar.src.includes('avatarDataUri'))) {
               heroAvatar.src = fPhoto;
             }
@@ -302,7 +288,7 @@ export function renderStudentProfile(ctx = {}) {
                 }
                 sessionStorage.setItem('user', JSON.stringify(currentUser));
               } catch (e) {}
-              const heroAvatar = document.getElementById('studentHeroAvatarImg');
+              const heroAvatar = document.getElementById('upfHeroAvatar') || document.getElementById('studentHeroAvatarImg');
               if (heroAvatar) {
                 heroAvatar.src = defaultFallback;
               }
@@ -408,15 +394,15 @@ export function studentEnrollFacialBiometrics() {
           localStorage.setItem(sKey, JSON.stringify(curSaved));
         } catch (e) {}
       }
-      const heroAvatar = document.getElementById('studentHeroAvatarImg');
+      const heroAvatar = document.getElementById('upfHeroAvatar') || document.getElementById('studentHeroAvatarImg');
       if (heroAvatar && faceDataUrl) {
         heroAvatar.src = faceDataUrl;
       }
-      const topAvatar = document.getElementById('profileAvatarImg');
+      const topAvatar = document.getElementById('profileMenuAvatarImg') || document.getElementById('profileAvatarImg');
       if (topAvatar && faceDataUrl) {
         topAvatar.src = faceDataUrl;
       }
-      const topAvatarLg = document.getElementById('profileAvatarImgLg');
+      const topAvatarLg = document.getElementById('profileMenuAvatarLg') || document.getElementById('profileAvatarImgLg');
       if (topAvatarLg && faceDataUrl) {
         topAvatarLg.src = faceDataUrl;
       }
@@ -443,11 +429,11 @@ if (typeof window !== 'undefined') {
     syncStudentProfileFaceBadges(true);
     const facePhoto = e?.detail?.facePhoto;
     if (facePhoto) {
-      const heroAvatar = document.getElementById('studentHeroAvatarImg');
+      const heroAvatar = document.getElementById('upfHeroAvatar') || document.getElementById('studentHeroAvatarImg');
       if (heroAvatar) heroAvatar.src = facePhoto;
-      const topAvatar = document.getElementById('profileAvatarImg');
+      const topAvatar = document.getElementById('profileMenuAvatarImg') || document.getElementById('profileAvatarImg');
       if (topAvatar) topAvatar.src = facePhoto;
-      const topAvatarLg = document.getElementById('profileAvatarImgLg');
+      const topAvatarLg = document.getElementById('profileMenuAvatarLg') || document.getElementById('profileAvatarImgLg');
       if (topAvatarLg) topAvatarLg.src = facePhoto;
     }
   });

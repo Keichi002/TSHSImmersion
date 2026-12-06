@@ -12,6 +12,7 @@ import { getAllDtrRecords } from '../../storage/dtrStorage.js';
 import { getAllEvaluations } from '../../storage/evaluationStorage.js';
 import { getAllAnnouncements } from '../../storage/announcementStorage.js?v=20260921_v2';
 import { getSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
+import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
 
 
 export function renderAdminWorkspace(currentUser, section) {
@@ -765,59 +766,7 @@ export function renderAdminWorkspace(currentUser, section) {
   `;
   };
 
-  const renderProfilePage = () => {
-    let savedAdmin = {};
-    try {
-      const raw = localStorage.getItem('capstone_admin_profile');
-      if (raw) savedAdmin = JSON.parse(raw) || {};
-    } catch (e) {}
-    const fullName = currentUser?.displayName || currentUser?.fullName || [savedAdmin.firstName, savedAdmin.lastName].filter(Boolean).join(' ') || currentUser?.username || 'System Administrator';
-    const email = currentUser?.email || savedAdmin.email || 'Not specified';
-    const phone = currentUser?.contactNumber || savedAdmin.phone || '0917-000-9090';
-    const department = savedAdmin.department || 'Senior High School Department';
-    const photo = currentUser?.photo || savedAdmin.photo || '';
-    const avatarUri = photo || avatarDataUri(fullName, 140);
-
-    return `
-      <div class="admin-page">
-        <section class="admin-hero admin-hero-compact">
-          <div>
-            <p class="admin-eyebrow">Admin Workspace</p>
-            <h3>My Profile</h3>
-            <p>View and manage your administrator account details and security credentials.</p>
-          </div>
-          <div class="admin-hero-badge">Administrator</div>
-        </section>
-        <div class="admin-action-row">
-          <button class="admin-btn admin-btn-primary" type="button" data-profile-action="edit-profile">
-            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Profile
-          </button>
-          <button class="admin-btn admin-btn-secondary" type="button" data-profile-action="change-password">
-            <i class="fa-solid fa-key" aria-hidden="true"></i> Change Password
-          </button>
-        </div>
-        <div class="admin-grid-two">
-          <section class="admin-panel-card" style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">
-            <img src="${escapeHtml(avatarUri)}" alt="${escapeHtml(fullName)}" style="width:84px; height:84px; border-radius:50%; object-fit:cover; border:3px solid #182f4c;" />
-            <div>
-              <h4 style="margin:0 0 4px 0; font-size:18px; color:#0f172a;">${escapeHtml(fullName)}</h4>
-              <p style="margin:0 0 6px 0; font-size:14.5px; color:#64748b;">${escapeHtml(department)}</p>
-              <span class="admin-pill">Active Administrator</span>
-            </div>
-          </section>
-          <section class="admin-panel-card">
-            <div class="admin-panel-head"><strong>Account Information</strong><div class="admin-pill">Account</div></div>
-            <div class="admin-settings-list">
-              <div class="admin-setting-row"><span>System ID</span><strong>${escapeHtml(String(currentUser?.dbId || currentUser?.id || 'N/A'))}</strong></div>
-              <div class="admin-setting-row"><span>Username</span><strong>${escapeHtml(currentUser?.username || 'admin')}</strong></div>
-              <div class="admin-setting-row"><span>Email</span><strong>${escapeHtml(email)}</strong></div>
-              <div class="admin-setting-row"><span>Phone</span><strong>${escapeHtml(phone)}</strong></div>
-            </div>
-          </section>
-        </div>
-      </div>
-    `;
-  };
+  const renderProfilePage = () => renderUnifiedProfilePage(currentUser, { includeThemeCard: true });
 
   switch (section) {
     case 'User Accounts':
