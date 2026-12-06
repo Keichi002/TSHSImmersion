@@ -13,7 +13,7 @@ import { getAllEvaluations } from '../../storage/evaluationStorage.js';
 import { getAllAnnouncements } from '../../storage/announcementStorage.js?v=20260921_v2';
 import { getSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
-import { renderAdminSupervisorVerificationShell } from './adminSupervisorVerification.js?v=20261206_v5';
+import { renderAdminSupervisorVerificationShell } from './adminSupervisorVerification.js?v=20261206_v7';
 
 
 export function renderAdminWorkspace(currentUser, section) {

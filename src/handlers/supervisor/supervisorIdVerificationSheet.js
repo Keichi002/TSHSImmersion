@@ -479,8 +479,8 @@ gWindow.supervisorVerificationLoadData = async function(currentUser) {
     gWindow.__supervisorVerificationUsername = activeUsername;
   }
   try {
-    const res = await fetch(buildSvApiUrl('get_my_sheet', { include_sensitive: '1' }, currentUser), {
-      headers: buildSvActorHeaders({ 'Cache-Control': 'no-cache' }, currentUser)
+    const res = await fetch(buildSvApiUrl('get_my_sheet', { include_sensitive: '1', _t: Date.now() }, currentUser), {
+      method: 'GET'
     });
     const json = await parseSvJsonResponse(res, 'Error fetching verification data');
 

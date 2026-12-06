@@ -5,6 +5,7 @@ let svAdminRecords = [];
 let svAdminStatusFilter = '';
 let svAdminSearchQuery = '';
 let svAdminLoading = false;
+let svAdminErrorMsg = '';
 
 function getAdminActor() {
   let stored = null;
@@ -119,6 +120,20 @@ function renderSvAdminListContent() {
     return;
   }
 
+  if (svAdminErrorMsg) {
+    tableContainer.innerHTML = `
+      <div class="admin-empty-state" style="padding:32px 20px; text-align:center;">
+        <i class="fa-solid fa-triangle-exclamation" style="font-size:28px; color:#dc2626; margin-bottom:10px;"></i>
+        <div style="font-weight:700; color:#b91c1c; margin-bottom:4px;">Unable to load supervisor ID verification</div>
+        <div style="font-size:13.5px; color:#64748b; margin-bottom:14px;">${sanitizeHTML(svAdminErrorMsg)}</div>
+        <button type="button" class="admin-btn admin-btn-secondary" onclick="window.adminLoadSupervisorVerifications()">
+          <i class="fa-solid fa-arrows-rotate"></i> Try Again
+        </button>
+      </div>
+    `;
+    return;
+  }
+
   const query = svAdminSearchQuery.trim().toLowerCase();
   const statusF = svAdminStatusFilter.trim().toLowerCase();
   const filtered = svAdminRecords.filter(r => {
@@ -192,18 +207,30 @@ function renderSvAdminListContent() {
 
 export async function loadAdminSupervisorVerifications() {
   svAdminLoading = true;
+  svAdminErrorMsg = '';
   renderSvAdminListContent();
   try {
-    const json = await apiRequest(buildSvAdminUrl('admin_list'), {
+    const endpoint = getApiEndpoint(buildSvAdminUrl('admin_list', { _t: Date.now() }));
+    const res = await fetch(endpoint, {
       method: 'GET',
-      headers: buildSvAdminHeaders({ 'Cache-Control': 'no-cache' })
+      credentials: 'include'
     });
-    if (!json || !json.success) {
-      throw new Error(json?.error || json?.message || 'Unable to load verification submissions.');
+    const rawText = await res.text();
+    let json = null;
+    if (rawText && rawText.trim()) {
+      try {
+        json = JSON.parse(rawText);
+      } catch (parseErr) {
+        throw new Error(`Invalid server response (HTTP ${res.status}).`);
+      }
+    }
+    if (!res.ok || !json || !json.success) {
+      throw new Error(json?.error || json?.message || `Unable to load verification submissions (HTTP ${res.status}).`);
     }
     svAdminRecords = Array.isArray(json.data) ? json.data : [];
   } catch (err) {
-    showToast(err.message || 'Failed to load supervisor verification list.', 'error');
+    svAdminErrorMsg = err?.message || 'Unable to connect to supervisor verification service.';
+    showToast(svAdminErrorMsg, 'error');
   } finally {
     svAdminLoading = false;
     renderSvAdminListContent();
