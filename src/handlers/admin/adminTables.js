@@ -1,5 +1,5 @@
 import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
-import { openModal, closeModal, generateComplexPassword, validateComplexPassword } from '../../utils/security.js?v=20261205_v2';
+import { openModal, closeModal, generateComplexPassword, validateComplexPassword, openAppPrompt } from '../../utils/security.js?v=20261206_v3';
 import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus, invalidateUsersCache } from '../../storage/userStorage.js?v=20261206_v12';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, isPartnerMoaExpired } from '../../storage/partnerStorage.js?v=20261206_v16';
 import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStorage.js';
@@ -2576,7 +2576,15 @@ if (typeof window !== 'undefined') {
 
   window.adminResetUserPasswordPrompt = async function(userId, username, fullName) {
     const generatedPassword = generateComplexPassword();
-    const inputPassword = prompt(`Enter new complex password (min 8 chars: upper, lower, number, symbol) for ${fullName || username}:`, generatedPassword);
+    const inputPassword = await openAppPrompt({
+      title: 'Reset User Password',
+      message: `Enter new complex password (min 8 chars: upper, lower, number, symbol) for ${fullName || username}:`,
+      defaultValue: generatedPassword,
+      placeholder: 'Enter complex password',
+      confirmLabel: 'Reset Password',
+      required: true,
+      validator: (val) => validateComplexPassword(String(val || '').trim())
+    });
     if (!inputPassword) return;
     const cleanPassword = inputPassword.trim();
     const pwErr = validateComplexPassword(cleanPassword);

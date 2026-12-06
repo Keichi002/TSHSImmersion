@@ -20,7 +20,7 @@ import {
   getStudentRenderedHours,
   resolveJournalDayNumber
 } from '../studentHelpers.js?v=20261127_v6';
-import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20260922_v1';
+import { sanitizeHTML, showToast, openModal, closeModal, openAppConfirm } from '../../../utils/security.js?v=20261206_v3';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
@@ -1761,17 +1761,14 @@ if (!window.initPortfolioActivities) {
                 badge.textContent = 'Draft Saved';
               }
 
-              if (window.showToast) window.showToast('Draft saved successfully!', 'success');
-              else alert('Draft saved successfully!');
+              showToast('Draft saved successfully!', 'success');
           } else {
               const msg = data.error || data.message || 'Failed to save draft.';
-              if (window.showToast) window.showToast(msg, 'error');
-              else alert(msg);
+              showToast(msg, 'error');
           }
       } catch (e) {
           console.error(e);
-          if (window.showToast) window.showToast('Network error saving draft.', 'error');
-          else alert('Network error saving draft.');
+          showToast('Network error saving draft.', 'error');
       } finally {
           if (btn) {
             btn.disabled = false;
@@ -1786,7 +1783,12 @@ if (!window.initPortfolioActivities) {
       
       const sub = window.getStudentSubmissionForActivity(actId) || {};
       if (sub.status === 'submitted') {
-          if (!confirm('You have already submitted this activity. Are you sure you want to resubmit your answer?')) {
+          const confirmed = await openAppConfirm({
+              title: 'Resubmit Activity',
+              message: 'You have already submitted this activity. Are you sure you want to resubmit your answer?',
+              confirmLabel: 'Resubmit'
+          });
+          if (!confirmed) {
               return;
           }
       }
@@ -1796,8 +1798,7 @@ if (!window.initPortfolioActivities) {
       if (!window.validateActivityWordCount(act, answerText)) {
           const limit = parseInt(act.max_words);
           const err = `Word limit exceeded (${limit} words max). Please shorten your answer.`;
-          if (window.showToast) window.showToast(err, 'error');
-          else alert(err);
+          showToast(err, 'error');
           return;
       }
       
@@ -1820,20 +1821,17 @@ if (!window.initPortfolioActivities) {
           });
           const data = await res.json();
           if (data.success || data.status === 'success') {
-              if (window.showToast) window.showToast('Activity submitted to teacher successfully!', 'success');
-              else alert('Activity submitted to teacher successfully!');
+              showToast('Activity submitted to teacher successfully!', 'success');
               
               await window.loadPortfolioActivities();
               window.closeActivityDetail();
           } else {
               const msg = data.error || data.message || 'Failed to submit activity.';
-              if (window.showToast) window.showToast(msg, 'error');
-              else alert(msg);
+              showToast(msg, 'error');
           }
       } catch (e) {
           console.error(e);
-          if (window.showToast) window.showToast('Network error submitting activity.', 'error');
-          else alert('Network error submitting activity.');
+          showToast('Network error submitting activity.', 'error');
       } finally {
           if (btn) {
             btn.disabled = false;
@@ -1878,8 +1876,7 @@ if (!window.initPortfolioActivities) {
   window.uploadActivityImages = async function(actId) {
       const fileInput = document.getElementById('act-file-' + actId);
       if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
-          if (window.showToast) window.showToast('Please select an image file first.', 'error');
-          else alert('Please select an image file first.');
+          showToast('Please select an image file first.', 'error');
           return;
       }
       
@@ -1894,8 +1891,7 @@ if (!window.initPortfolioActivities) {
           });
           const data = await res.json();
           if (data.success) {
-              if (window.showToast) window.showToast('Image uploaded successfully!', 'success');
-              else alert('Image uploaded successfully!');
+              showToast('Image uploaded successfully!', 'success');
               
               // Reload submission to refresh attachment thumbnails
               const subRes = await fetch('api/activity-submissions.php?my=1&activity_id=' + encodeURIComponent(actId));
@@ -1911,13 +1907,11 @@ if (!window.initPortfolioActivities) {
               }
           } else {
               const msg = data.error || data.message || 'Image upload rejected.';
-              if (window.showToast) window.showToast(msg, 'error');
-              else alert(msg);
+              showToast(msg, 'error');
           }
       } catch (e) {
           console.error(e);
-          if (window.showToast) window.showToast('Network error uploading image.', 'error');
-          else alert('Network error uploading image.');
+          showToast('Network error uploading image.', 'error');
       }
   };
 }

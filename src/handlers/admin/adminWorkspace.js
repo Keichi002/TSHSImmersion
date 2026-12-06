@@ -1,7 +1,7 @@
 import { openModal, closeModal } from '../../utils/security.js?v=20261205_v2';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../utils/icons.js';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261206_v14';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261206_v15';
 import { getAllUsers } from '../../storage/userStorage.js?v=20261206_v12';
 import { getAllPartners } from '../../storage/partnerStorage.js?v=20261206_v16';
 import { getAllTracks } from '../../storage/trackStorage.js';
@@ -13,7 +13,7 @@ import { getAllEvaluations } from '../../storage/evaluationStorage.js';
 import { getAllAnnouncements } from '../../storage/announcementStorage.js?v=20260921_v2';
 import { getSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
-import { renderAdminSupervisorVerificationShell } from './adminSupervisorVerification.js?v=20261206_v8';
+import { renderAdminSupervisorVerificationShell } from './adminSupervisorVerification.js?v=20261206_v15';
 
 
 export function renderAdminWorkspace(currentUser, section) {

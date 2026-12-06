@@ -1,4 +1,4 @@
-import { openModal, closeModal, sanitizeHTML, showToast, confirmAction } from '../../../utils/security.js?v=20260921_v2';
+import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, openAppPrompt } from '../../../utils/security.js?v=20261206_v3';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../../storage/fileStorage.js?v=20260921_v2';
@@ -802,8 +802,15 @@ window.approveStudentDocDirect = function(studentName, docName) {
   });
 };
 
-window.rejectStudentDocDirect = function(studentName, docName) {
-  const remarks = prompt(`Reason for marking ${docName} deficient for ${studentName}:`, 'Missing physical document / incomplete.');
+window.rejectStudentDocDirect = async function(studentName, docName) {
+  const remarks = await openAppPrompt({
+    title: 'Mark Document Deficient',
+    message: `Reason for marking ${docName} deficient for ${studentName}:`,
+    defaultValue: 'Missing physical document / incomplete.',
+    placeholder: 'Enter reason or remarks',
+    confirmLabel: 'Mark Deficient',
+    required: true
+  });
   if (remarks === null) return;
   showToast(`Marked ${docName} as deficient for ${studentName}.`, 'warning');
   window.openTeacherStudentDocs(studentName);

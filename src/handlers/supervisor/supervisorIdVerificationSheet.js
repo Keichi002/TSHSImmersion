@@ -6,7 +6,7 @@
  * CSS classes prefixed with: .sv-...
  */
 
-import { sanitizeHTML, showToast } from '../../utils/security.js?v=20261008_v2';
+import { sanitizeHTML, showToast, openAppConfirm } from '../../utils/security.js?v=20261206_v3';
 import { faIcon } from '../../utils/icons.js?v=20261008_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 
@@ -909,7 +909,13 @@ gWindow.supervisorVerificationRenderUploadedFile = function(type, fileUrl, filen
  */
 gWindow.supervisorVerificationRemoveFile = async function(type) {
   if (window.__supervisorVerificationState?.is_locked) return;
-  if (!confirm(`Are you sure you want to remove the ${type} ID document?`)) return;
+  const confirmed = await openAppConfirm({
+    title: 'Remove ID Document',
+    message: `Are you sure you want to remove the ${type} ID document?`,
+    confirmLabel: 'Remove',
+    danger: true
+  });
+  if (!confirmed) return;
 
   try {
     const { actorUsername, actorRole, actorId } = getSvActorMeta();
@@ -1017,7 +1023,12 @@ gWindow.supervisorVerificationSaveDraft = async function(options = {}) {
  * Submits the sheet for administrator review.
  */
 gWindow.supervisorVerificationSubmit = async function() {
-  if (!confirm('Submit your Personal Background and Government ID for administrative verification? Once submitted, the sheet will remain locked while under review.')) {
+  const confirmed = await openAppConfirm({
+    title: 'Submit Verification',
+    message: 'Submit your Personal Background and Government ID for administrative verification? Once submitted, the sheet will remain locked while under review.',
+    confirmLabel: 'Submit Verification'
+  });
+  if (!confirmed) {
     return;
   }
 

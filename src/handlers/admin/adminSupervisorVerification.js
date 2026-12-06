@@ -1,5 +1,5 @@
 import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
-import { openModal, closeModal, showToast, sanitizeHTML } from '../../utils/security.js?v=20261205_v2';
+import { openModal, closeModal, showToast, sanitizeHTML, openAppConfirm } from '../../utils/security.js?v=20261206_v3';
 
 let svAdminRecords = [];
 let svAdminStatusFilter = '';
@@ -377,7 +377,13 @@ if (typeof window !== 'undefined') {
   };
 
   window.adminPurgeSupervisorVerification = async function(recordId) {
-    if (!confirm('Permanently purge encrypted ID files and verification record? This cannot be undone.')) {
+    const confirmed = await openAppConfirm({
+      title: 'Purge Verification Files',
+      message: 'Permanently purge encrypted ID files and verification record? This cannot be undone.',
+      confirmLabel: 'Purge Permanently',
+      danger: true
+    });
+    if (!confirmed) {
       return;
     }
     try {

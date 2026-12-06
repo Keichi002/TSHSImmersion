@@ -1,4 +1,4 @@
-import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword } from '../../../utils/security.js?v=20261205_v2';
+import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword, openAppConfirm } from '../../../utils/security.js?v=20261206_v3';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../../storage/fileStorage.js?v=20260921_v2';
@@ -1106,7 +1106,13 @@ window.filterUploadedRosterRows = function() {
 };
 
 window.deleteUploadedRosterItem = async function(id, name) {
-  if (!confirm(`Delete "${name}" from your uploaded Excel roster records?`)) {
+  const confirmed = await openAppConfirm({
+    title: 'Delete Roster Record',
+    message: `Delete "${name}" from your uploaded Excel roster records?`,
+    confirmLabel: 'Delete',
+    danger: true
+  });
+  if (!confirmed) {
     return;
   }
   const currentTeacher = window.__teacherActiveUser || window.__capstoneCurrentUser || { id: 2, username: 'teacher1' };
@@ -1127,7 +1133,13 @@ window.deleteUploadedRosterItem = async function(id, name) {
 };
 
 window.deleteEntireUploadedRoster = async function() {
-  if (!confirm('Are you sure you want to delete all uploaded Excel roster records and file for your account? This will clear all autocomplete entries from this upload.')) {
+  const confirmed = await openAppConfirm({
+    title: 'Clear Uploaded Roster',
+    message: 'Are you sure you want to delete all uploaded Excel roster records and file for your account? This will clear all autocomplete entries from this upload.',
+    confirmLabel: 'Delete All',
+    danger: true
+  });
+  if (!confirmed) {
     return;
   }
   const currentTeacher = window.__teacherActiveUser || window.__capstoneCurrentUser || { id: 2, username: 'teacher1' };

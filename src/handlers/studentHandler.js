@@ -5,7 +5,7 @@ import {
   viewStudentInfoSheet,
   showNeedHelpModal
 } from './student/studentInfoSheet.js?v=20261205_v8';
-import { renderStudentWorkspace } from './student/studentWorkspace.js?v=20261206_v2';
+import { renderStudentWorkspace } from './student/studentWorkspace.js?v=20261206_v15';
 import {
   studentState,
   resetStudentState,

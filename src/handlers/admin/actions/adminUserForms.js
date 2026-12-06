@@ -1,5 +1,5 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
-import { openModal, closeModal, generateComplexPassword, validateComplexPassword } from '../../../utils/security.js?v=20261205_v2';
+import { openModal, closeModal, generateComplexPassword, validateComplexPassword, openAppConfirm } from '../../../utils/security.js?v=20261206_v3';
 import { getAllUsers, getCachedUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js?v=20261206_v12';
 import { getAllPartners, getCachedPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../../storage/partnerStorage.js?v=20261206_v16';
 import { getAllTracks, getTrackById, createTrack } from '../../../storage/trackStorage.js';
@@ -12,7 +12,7 @@ import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnn
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
 import { renderThemeSettingsCard } from '../../../utils/theme.js';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261206_v14';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261206_v15';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack
@@ -1987,8 +1987,14 @@ const openEditUserModal = async (initialValues = {}) => {
         return showFormErrors(form, errors);
       }
 
-      if (isDeactivatingAccount && !confirm(`Are you sure you want to deactivate account "@${targetUsername || username}"? They will be logged out immediately if currently signed in.`)) {
-        return;
+      if (isDeactivatingAccount) {
+        const confirmedDeactivation = await openAppConfirm({
+          title: 'Confirm Account Deactivation',
+          message: `Are you sure you want to deactivate account "@${targetUsername || username}"? They will be logged out immediately if currently signed in.`,
+          confirmLabel: 'Confirm Deactivate',
+          danger: true
+        });
+        if (!confirmedDeactivation) return;
       }
 
       const submitBtn = form.querySelector('.user-btn-submit');

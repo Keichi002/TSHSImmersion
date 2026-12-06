@@ -1,5 +1,5 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
-import { openModal, closeModal } from '../../../utils/security.js?v=20260921_v2';
+import { openModal, closeModal, openAppConfirm } from '../../../utils/security.js?v=20261206_v3';
 import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, isPartnerMoaExpired } from '../../../storage/partnerStorage.js?v=20261205_v15';
 import { getAllTracks, getTrackById, createTrack } from '../../../storage/trackStorage.js';
@@ -239,7 +239,13 @@ window.adminReloadMoaList = async function(partnerId) {
 };
 
 window.adminDeleteMoaSignatory = async function(id, partnerId) {
-  if (!confirm('Are you sure you want to delete this MOA signatory?')) return;
+  const confirmed = await openAppConfirm({
+    title: 'Delete MOA Signatory',
+    message: 'Are you sure you want to delete this MOA signatory?',
+    confirmLabel: 'Delete',
+    danger: true
+  });
+  if (!confirmed) return;
   try {
     const res = await fetch(`api/moa.php?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
     const json = await res.json();
