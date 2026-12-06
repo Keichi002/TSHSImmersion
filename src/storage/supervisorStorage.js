@@ -204,7 +204,19 @@ export async function updateAssignedStudent(studentId, data = {}) {
   return target;
 }
 
-export async function getAllDtrRecords() {
+let supDtrInFlightPromise = null;
+let supDtrLastFetchedAt = 0;
+
+export async function getAllDtrRecords(force = false) {
+  const now = Date.now();
+  if (!force && supDtrInFlightPromise) {
+    return supDtrInFlightPromise;
+  }
+  if (!force && (now - supDtrLastFetchedAt < 3000)) {
+    const cached = getCollection(DTR_KEY, SEED_DTR_RECORDS);
+    if (Array.isArray(cached) && cached.length > 0) return cached;
+  }
+
   const company = getSupervisorCompany();
   let supId = '';
   let supUser = '';
@@ -216,43 +228,50 @@ export async function getAllDtrRecords() {
     supUser = user?.username || '';
   }
 
-  try {
-    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
-      const qParams = new URLSearchParams();
-      if (company) qParams.set('company', company);
-      if (supId) qParams.set('supervisor_id', supId);
-      if (supUser) qParams.set('supervisor_username', supUser);
-      const json = await apiRequest(`api/dtr.php?${qParams.toString()}`);
-      if (json && json.success && Array.isArray(json.data?.records || json.data)) {
-        const rawList = json.data.records || json.data;
-        const records = rawList.map((r) => {
-          const isApproved = (String(r.supervisorStatus || '').toLowerCase() === 'approved' || String(r.status || '').toLowerCase() === 'approved');
-          const isFlagged = (String(r.supervisorStatus || '').toLowerCase() === 'flagged' || String(r.supervisorStatus || '').toLowerCase() === 'returned' || String(r.status || '').toLowerCase() === 'flagged');
+  const runFetch = async () => {
+    try {
+      if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+        const qParams = new URLSearchParams();
+        if (company) qParams.set('company', company);
+        if (supId) qParams.set('supervisor_id', supId);
+        if (supUser) qParams.set('supervisor_username', supUser);
+        const json = await apiRequest(`api/dtr.php?${qParams.toString()}`);
+        if (json && json.success && Array.isArray(json.data?.records || json.data)) {
+          const rawList = json.data.records || json.data;
+          const records = rawList.map((r) => {
+            const isApproved = (String(r.supervisorStatus || '').toLowerCase() === 'approved' || String(r.status || '').toLowerCase() === 'approved');
+            const isFlagged = (String(r.supervisorStatus || '').toLowerCase() === 'flagged' || String(r.supervisorStatus || '').toLowerCase() === 'returned' || String(r.status || '').toLowerCase() === 'flagged');
 
-          return {
-            id: r.id,
-            dbId: r.id,
-            studentId: `st-${r.student_id || r.studentId || 1}`,
-            studentName: r.studentName || r.student_name,
-            shiftDate: r.date || r.shift_date || r.shiftDate,
-            timeIn: r.timeIn || r.time_in || '—',
-            timeOut: r.timeOut || r.time_out || (r.timeIn ? 'In Progress' : '—'),
-            hours: Number(r.hoursRendered || r.hours_rendered || r.hours) || (isApproved ? 8 : 0),
-            shiftStatus: (r.status || 'Present').charAt(0).toUpperCase() + (r.status || 'Present').slice(1).toLowerCase(),
-            verificationStatus: isApproved ? 'Approved' : (isFlagged ? 'Flagged' : 'Pending'),
-            remarks: r.remarks || r.supervisorRemarks || '',
-            geofenceAlert: Boolean(r.geofenceAlert || r.geofence_alert || (r.remarks && String(r.remarks).toLowerCase().includes('geofence')))
-          };
-        });
-        persist(DTR_KEY, records);
-        return records;
+            return {
+              id: r.id,
+              dbId: r.id,
+              studentId: `st-${r.student_id || r.studentId || 1}`,
+              studentName: r.studentName || r.student_name,
+              shiftDate: r.date || r.shift_date || r.shiftDate,
+              timeIn: r.timeIn || r.time_in || '—',
+              timeOut: r.timeOut || r.time_out || (r.timeIn ? 'In Progress' : '—'),
+              hours: Number(r.hoursRendered || r.hours_rendered || r.hours) || (isApproved ? 8 : 0),
+              shiftStatus: (r.status || 'Present').charAt(0).toUpperCase() + (r.status || 'Present').slice(1).toLowerCase(),
+              verificationStatus: isApproved ? 'Approved' : (isFlagged ? 'Flagged' : 'Pending'),
+              remarks: r.remarks || r.supervisorRemarks || '',
+              geofenceAlert: Boolean(r.geofenceAlert || r.geofence_alert || (r.remarks && String(r.remarks).toLowerCase().includes('geofence')))
+            };
+          });
+          persist(DTR_KEY, records);
+          supDtrLastFetchedAt = Date.now();
+          return records;
+        }
       }
+    } catch (e) {
+      console.warn('[SupervisorStorage] getAllDtrRecords API error:', e);
     }
-  } catch (e) {
-    console.warn('[SupervisorStorage] getAllDtrRecords API error:', e);
-  }
+    return getCollection(DTR_KEY, SEED_DTR_RECORDS);
+  };
 
-  return getCollection(DTR_KEY, SEED_DTR_RECORDS);
+  supDtrInFlightPromise = runFetch().finally(() => {
+    supDtrInFlightPromise = null;
+  });
+  return supDtrInFlightPromise;
 }
 
 export async function updateDtrRecord(recordId, data = {}) {

@@ -1285,8 +1285,7 @@ td .btn,
   align-items: center;
   justify-content: center;
   padding: 20px 16px;
-  background: rgba(15, 23, 42, 0.62);
-  backdrop-filter: blur(5px);
+  background: rgba(15, 23, 42, 0.68);
   overflow-y: auto;
 }
 .modal-content {
@@ -1467,8 +1466,7 @@ td .btn,
   align-items: center;
   justify-content: center;
   padding: 20px 16px;
-  background: rgba(11, 18, 32, 0.82);
-  backdrop-filter: blur(5px);
+  background: rgba(11, 18, 32, 0.84);
   overflow-y: auto;
 }
 .modal-dialog {

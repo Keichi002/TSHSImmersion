@@ -467,7 +467,7 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
                     try { sessionStorage.setItem('capstone_admin_user_role_filter', currentActiveRole); } catch (e) {}
                   }
 
-                  await ensureDatabaseReady();
+                  await ensureDatabaseReady(true);
                   refreshAdminWorkspace();
                 } catch (err) {
                   btnConfirm.disabled = false;
@@ -1560,12 +1560,26 @@ export async function loadAdminKpis() {
   }
 }
 
-export async function ensureDatabaseReady() {
-  const user = getUser();
-  if (!user || user.role !== 'admin') return true;
+let lastEnsureDatabaseAt = 0;
+let ensureDatabasePromise = null;
+const ADMIN_SYNC_TTL_MS = 20000;
 
-  try {
-    const [users, partners, tracks, logs, transfers, dtrs, evaluations, announcements, academic] = await Promise.all([
+export async function ensureDatabaseReady(force = false) {
+  const user = getUser();
+  if (!user || user.role !== 'admin') return false;
+
+  const now = Date.now();
+  if (!force && (now - lastEnsureDatabaseAt < ADMIN_SYNC_TTL_MS)) {
+    return false;
+  }
+  if (ensureDatabasePromise && !force) {
+    return ensureDatabasePromise;
+  }
+
+  const runSync = async () => {
+    lastEnsureDatabaseAt = Date.now();
+    try {
+      const [users, partners, tracks, logs, transfers, dtrs, evaluations, announcements, academic] = await Promise.all([
       getAllUsers(user).catch(() => []),
       getAllPartners(user).catch(() => []),
       getAllTracks().catch(() => []),
@@ -1907,7 +1921,14 @@ export async function ensureDatabaseReady() {
     console.warn('Unable to sync admin workspace with SQL database:', err);
   }
 
-  return true;
+    return true;
+  };
+
+  ensureDatabasePromise = runSync().finally(() => {
+    ensureDatabasePromise = null;
+    lastEnsureDatabaseAt = Date.now();
+  });
+  return ensureDatabasePromise;
 }
 
 if (typeof window !== 'undefined') {
@@ -2157,7 +2178,7 @@ window.adminSubmitAddTask = async function () {
     if (json && json.success) {
       showToast('Task added successfully.', 'success');
       closeModal();
-      await ensureDatabaseReady();
+      await ensureDatabaseReady(true);
       if (typeof window.renderWorkspace === 'function') {
         window.renderWorkspace();
       }
@@ -2182,7 +2203,7 @@ window.adminMarkTaskDone = async function (taskId) {
     const json = await res.json();
     if (json && json.success) {
       showToast('Task marked as completed.', 'success');
-      await ensureDatabaseReady();
+      await ensureDatabaseReady(true);
       if (typeof window.renderWorkspace === 'function') {
         window.renderWorkspace();
       }

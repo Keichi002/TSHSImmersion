@@ -243,19 +243,32 @@ export function navigateToSection(section) {
   updateNavActiveState();
   Promise.resolve()
     .then(() => ctx.renderDashboard())
+    .finally(() => {
+      clearTimeout(releaseTimer);
+      navigationInProgress = false;
+    })
     .then(() => {
-      if (currentUser?.role === 'admin' && typeof window.ensureDatabaseReady === 'function') {
-        window.ensureDatabaseReady().then(() => {
+      const skipBgRefreshSections = ['Profile', 'Settings', 'Supervisor ID Verification'];
+      if (
+        currentUser?.role === 'admin' &&
+        !skipBgRefreshSections.includes(section) &&
+        typeof window.ensureDatabaseReady === 'function'
+      ) {
+        window.ensureDatabaseReady(false).then((didSync) => {
+          if (!didSync || ctx.getSection() !== section) return;
+          const modalBackdrop = document.getElementById('modalBackdrop');
+          if (modalBackdrop && !modalBackdrop.classList.contains('hidden')) return;
+          const activeEl = document.activeElement;
+          const content = document.getElementById('workspaceContent');
+          if (content && activeEl && content.contains(activeEl) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(String(activeEl.tagName || '').toUpperCase())) {
+            return;
+          }
           if (typeof window.renderWorkspace === 'function') window.renderWorkspace();
         }).catch(() => {});
       }
     })
     .catch((err) => {
       console.error('[Navigation Error]', err);
-    })
-    .finally(() => {
-      clearTimeout(releaseTimer);
-      navigationInProgress = false;
     });
 }
 

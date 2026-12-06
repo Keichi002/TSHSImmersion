@@ -16,7 +16,7 @@ import {
   sealAppraisal,
   getRecentActivity,
   getSupervisorKpis
-} from '../../storage/supervisorStorage.js?v=20261205_v7';
+} from '../../storage/supervisorStorage.js?v=20261206_v10';
 import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261205_v9';
 import {
   renderSectionShell,
@@ -74,7 +74,7 @@ function shouldSkipSupervisorAutoRender() {
 
 export async function syncSupervisorDataFromDatabase(currentUser, force = false) {
   const now = Date.now();
-  if (!force && (isSyncingSupervisorData || (now - lastSupervisorSyncTime < 8000))) {
+  if (!force && (isSyncingSupervisorData || (now - lastSupervisorSyncTime < 15000))) {
     return;
   }
   isSyncingSupervisorData = true;

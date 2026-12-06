@@ -13,7 +13,7 @@ import {
   saveStudentState,
   syncStudentDataFromDatabase,
   getStudentStorageKey
-} from './student/studentState.js?v=20261123_v6';
+} from './student/studentState.js?v=20261206_v10';
 import {
   checkStudentCompliance
 } from './student/studentHelpers.js?v=20261202_v4';

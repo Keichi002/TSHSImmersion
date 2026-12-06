@@ -16,20 +16,20 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261206_v2';
+} from './handlers/studentHandler.js?v=20261206_v10';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase
-} from './handlers/teacherHandler.js?v=20261206_v2';
+} from './handlers/teacherHandler.js?v=20261206_v10';
 
 import {
   handleSupervisorAction,
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261206_v7';
+} from './handlers/supervisorHandler.js?v=20261206_v10';
 
 import {
   handleAdminAction,
@@ -38,7 +38,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261206_v9';
+} from './handlers/adminHandler.js?v=20261206_v10';
 import './handlers/admin/adminExports.js?v=20261128_v4';
 
 import {
@@ -51,7 +51,7 @@ import {
   buildSidebarBrand,
   renderNav,
   syncSectionFromHash
-} from './components/navigation.js?v=20261206_v5';
+} from './components/navigation.js?v=20261206_v10';
 
 import {
   initializeNotifications,
@@ -551,14 +551,14 @@ async function showApp() {
 
     if (!window.__notificationsLivePollInterval) {
       window.__notificationsLivePollInterval = setInterval(() => {
-        if (currentUser && !isLoggedOut) {
+        if (currentUser && !isLoggedOut && !document.hidden) {
           fetchLiveNotifications().catch(() => {});
         }
-      }, 5000);
+      }, 10000);
     }
 
     if (currentUser?.role === 'admin') {
-      ensureDatabaseReady().then(() => renderDashboard()).catch(() => {});
+      ensureDatabaseReady(false).then(() => renderDashboard()).catch(() => {});
     } else if (['teacher', 'adviser', 'monitor'].includes(currentUser?.role)) {
       syncTeacherDataFromDatabase(currentUser, true)
         .then(() => loadTeacherStudentData())
@@ -566,10 +566,10 @@ async function showApp() {
         .catch(() => {});
       if (!window.__teacherLivePollInterval) {
         window.__teacherLivePollInterval = setInterval(() => {
-          if (currentUser && !isLoggedOut && ['teacher', 'adviser', 'monitor'].includes(currentUser?.role)) {
+          if (currentUser && !isLoggedOut && !document.hidden && ['teacher', 'adviser', 'monitor'].includes(currentUser?.role)) {
             syncTeacherDataFromDatabase(currentUser, false).catch(() => {});
           }
-        }, 15000);
+        }, 20000);
       }
     } else if (currentUser?.role === 'supervisor') {
       syncSupervisorDataFromDatabase(currentUser, true)
@@ -577,10 +577,10 @@ async function showApp() {
         .catch(() => {});
       if (!window.__supervisorLivePollInterval) {
         window.__supervisorLivePollInterval = setInterval(() => {
-          if (currentUser && !isLoggedOut && currentUser?.role === 'supervisor') {
+          if (currentUser && !isLoggedOut && !document.hidden && currentUser?.role === 'supervisor') {
             syncSupervisorDataFromDatabase(currentUser, false).catch(() => {});
           }
-        }, 15000);
+        }, 20000);
       }
     } else if (currentUser?.role === 'student') {
       syncStudentDataFromDatabase(currentUser)
@@ -593,10 +593,10 @@ async function showApp() {
         .catch(() => {});
       if (!window.__studentLivePollInterval) {
         window.__studentLivePollInterval = setInterval(() => {
-          if (currentUser && !isLoggedOut && currentUser?.role === 'student') {
+          if (currentUser && !isLoggedOut && !document.hidden && currentUser?.role === 'student') {
             syncStudentDataFromDatabase(currentUser).catch(() => {});
           }
-        }, 15000);
+        }, 20000);
       }
     }
   } catch (err) {

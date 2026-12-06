@@ -1,6 +1,6 @@
 import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20261205_v5';
 import { showToast } from '../../utils/security.js?v=20261205_v2';
-import { syncTeacherDataFromDatabase } from './teacherData.js?v=20261202_v3';
+import { syncTeacherDataFromDatabase } from './teacherData.js?v=20261206_v10';
 
 import './actions/teacherAttendanceActions.js?v=20260925_v6';
 import './actions/teacherStudentActions.js?v=20261205_v3';

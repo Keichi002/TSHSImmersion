@@ -498,7 +498,7 @@ let lastTeacherSyncTime = 0;
 
 export function syncTeacherDataFromDatabase(currentUser, force = false) {
   const now = Date.now();
-  if (!force && (isSyncingTeacherData || (now - lastTeacherSyncTime < 8000))) {
+  if (!force && (isSyncingTeacherData || (now - lastTeacherSyncTime < 15000))) {
     return Promise.resolve();
   }
   isSyncingTeacherData = true;
