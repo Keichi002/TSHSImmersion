@@ -11,11 +11,11 @@ import { renderStudentDashboard, renderStudentExecutiveOverview } from './sectio
 import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261206_v2';
 import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261205_v8';
 import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261205_v8';
-import { renderStudentReports } from './sections/studentJournalSection.js?v=20261205_v8';
+import { renderStudentReports } from './sections/studentJournalSection.js?v=20261206_v19';
 import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261206_v15';
 import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261205_v8';
 import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261205_v8';
-import { renderStudentSettings } from './sections/studentSettingsSection.js?v=20261205_v9';
+import { renderStudentSettings } from './sections/studentSettingsSection.js?v=20261206_v19';
 import { renderStudentHelp } from './sections/studentHelpSection.js?v=20261128_v4';
 
 let currentUser = window.currentUser || null;
@@ -908,27 +908,6 @@ function bindStudentWorkspaceEvents(section, currentUser) {
         window.handleStudentPasswordSubmit(e);
       });
     }
-
-    const prefMap = {
-      settingDocApproved: 'docApproved',
-      settingAttendanceReminder: 'attendanceReminder',
-      settingEvaluations: 'evaluations',
-      settingCompanyChange: 'companyChange',
-      settingAnnouncements: 'announcements'
-    };
-
-    Object.keys(prefMap).forEach(id => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.addEventListener('change', () => {
-          const settingsKey = getStudentStorageKey(currentUser.username, 'settings');
-          const currentSettings = JSON.parse(localStorage.getItem(settingsKey) || '{}');
-          currentSettings[prefMap[id]] = el.checked;
-          localStorage.setItem(settingsKey, JSON.stringify(currentSettings));
-          showToast('Notification preference updated.', 'info');
-        });
-      }
-    });
   }
 }
 

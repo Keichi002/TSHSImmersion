@@ -54,7 +54,6 @@ export function renderStudentSettings(ctx = {}) {
   const studentAttendanceSort = ctx.studentAttendanceSort || studentState.attendanceSort || 'newest';
   const studentAttendancePage = ctx.studentAttendancePage || studentState.attendancePage || 1;
   let html = '';
-      const settings = JSON.parse(localStorage.getItem(getStudentStorageKey(currentUser.username, 'settings')) || '{}');
       html += `
         <div class="module-shell"><section class="module-page-header"><div><p class="eyebrow">Settings</p><h3>Account Preferences</h3><p class="muted">Update your profile settings and manage security preferences.</p></div></section><div class="settings-grid">
           ${renderThemeSettingsCard({ cardClass: 'settings-card' })}
@@ -80,70 +79,6 @@ export function renderStudentSettings(ctx = {}) {
               <button class="btn btn-primary" type="button" id="registerFaceBtn" style="display:inline-flex;align-items:center;gap:8px;">
                 <i class="fa-solid fa-camera"></i> Register / Update My Face
               </button>
-            </div>
-          </section>
-          <section class="settings-card">
-            <div class="section-heading-row">
-              <h4>Notification Preferences</h4>
-              <span class="student-badge student-badge-info">Alerts</span>
-            </div>
-            <p class="muted" style="margin-bottom: 16px;">Choose which updates you want to receive. Changes are saved automatically.</p>
-            <div class="notification-pref-list">
-              <div class="notification-pref-item">
-                <div class="notification-pref-icon success"><i class="fa-solid fa-file-circle-check" aria-hidden="true"></i></div>
-                <div class="notification-pref-info">
-                  <strong>Document Approved</strong>
-                  <p>Get notified when your submitted documents are approved by the coordinator.</p>
-                </div>
-                <label class="switch">
-                  <input type="checkbox" id="settingDocApproved" ${settings.docApproved ? 'checked' : ''} />
-                  <span class="switch-slider"></span>
-                </label>
-              </div>
-              <div class="notification-pref-item">
-                <div class="notification-pref-icon warning"><i class="fa-solid fa-clock" aria-hidden="true"></i></div>
-                <div class="notification-pref-info">
-                  <strong>Attendance Reminder</strong>
-                  <p>Receive reminders to log your time in and time out for the day.</p>
-                </div>
-                <label class="switch">
-                  <input type="checkbox" id="settingAttendanceReminder" ${settings.attendanceReminder ? 'checked' : ''} />
-                  <span class="switch-slider"></span>
-                </label>
-              </div>
-              <div class="notification-pref-item">
-                <div class="notification-pref-icon info"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></div>
-                <div class="notification-pref-info">
-                  <strong>Evaluation Available</strong>
-                  <p>Get notified when your teacher or supervisor releases a new evaluation.</p>
-                </div>
-                <label class="switch">
-                  <input type="checkbox" id="settingEvaluations" ${settings.evaluations ? 'checked' : ''} />
-                  <span class="switch-slider"></span>
-                </label>
-              </div>
-              <div class="notification-pref-item">
-                <div class="notification-pref-icon danger"><i class="fa-solid fa-building-circle-exclamation" aria-hidden="true"></i></div>
-                <div class="notification-pref-info">
-                  <strong>Company Change Updates</strong>
-                  <p>Stay informed about the status of your company transfer requests.</p>
-                </div>
-                <label class="switch">
-                  <input type="checkbox" id="settingCompanyChange" ${settings.companyChange ? 'checked' : ''} />
-                  <span class="switch-slider"></span>
-                </label>
-              </div>
-              <div class="notification-pref-item">
-                <div class="notification-pref-icon primary"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i></div>
-                <div class="notification-pref-info">
-                  <strong>Announcements</strong>
-                  <p>Receive school, coordinator, and industry partner announcements.</p>
-                </div>
-                <label class="switch">
-                  <input type="checkbox" id="settingAnnouncements" ${settings.announcements ? 'checked' : ''} />
-                  <span class="switch-slider"></span>
-                </label>
-              </div>
             </div>
           </section>
           <section class="settings-card">

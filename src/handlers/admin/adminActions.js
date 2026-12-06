@@ -20,7 +20,7 @@ import {
 } from './adminModals.js?v=20261206_v16';
 import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261206_v17';
 import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261206_v16';
-import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261206_v16';
+import { openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261206_v16';
 import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261206_v16';
 
 export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
@@ -62,7 +62,6 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
       window.openIndustryForm = openIndustryForm;
       window.openAcademicForm = openAcademicForm;
       window.openTransferForm = openTransferForm;
-      window.openDtrForm = openDtrForm;
       window.openEvaluationForm = openEvaluationForm;
       window.openAnnouncementForm = openAnnouncementForm;
 
@@ -892,108 +891,6 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
           });
           break;
         }
-        case 'add-dtr':
-          openDtrForm('create');
-          break;
-        case 'approve-dtr':
-          openConfirmModal({ title: 'Approve DTR & Journal', message: 'This will approve the DTR entry, update the student rendered hours, and update their 80-hour progress.', confirmLabel: 'Approve DTR', onConfirm: () => {
-            logAction('Approved DTR', currentUser, 'attendance', null, 'DTR entry approved').catch(() => {});
-            showToast('DTR approved. Student hours updated.');
-          }});
-          break;
-        case 'teacher-verify':
-          openFormModal({
-            title: 'Teacher Verification',
-            subtitle: 'Add teacher feedback and verify this DTR entry.',
-            submitLabel: 'Verify Entry',
-            fields: [
-              { name: 'feedback', label: 'Teacher feedback', type: 'textarea', required: true, value: '' },
-            ],
-            onSubmit: (values, form) => {
-              if (!values.feedback?.toString().trim()) {
-                showFormErrors(form, [{ field: 'feedback', message: 'Teacher feedback is required.' }]);
-                return;
-              }
-              logAction('Teacher verified DTR', currentUser, 'attendance', null, `Feedback: ${values.feedback}`).catch(() => {});
-              closeModal();
-              showToast('Teacher verification recorded.');
-            }
-          });
-          break;
-        case 'request-revision':
-          openFormModal({
-            title: 'Request Revision',
-            subtitle: 'Enter comments for the student to revise this DTR entry.',
-            submitLabel: 'Request Revision',
-            fields: [
-              { name: 'comments', label: 'Revision comments', type: 'textarea', required: true, value: '' },
-            ],
-            onSubmit: (values, form) => {
-              if (!values.comments?.toString().trim()) {
-                showFormErrors(form, [{ field: 'comments', message: 'Revision comments are required.' }]);
-                return;
-              }
-              logAction('Requested DTR revision', currentUser, 'attendance', null, `Comments: ${values.comments}`).catch(() => {});
-              closeModal();
-              showToast('Revision requested. Entry marked for revision.');
-            }
-          });
-          break;
-        case 'view-dtr': {
-          const tr = button.closest('tr');
-          const cells = tr ? Array.from(tr.querySelectorAll('td')).map(td => td.textContent.trim()) : [];
-          const studentName = cells[0] || 'Student Intern';
-          const studentId = cells[1] || 'LRN-12345';
-          const shiftDate = cells[2] || '2026-08-20';
-          const hostComp = cells[3] || 'Partner Company';
-          const shiftTime = cells[4] || '08:00 - 17:00';
-          const hours = cells[5] || '8h';
-          const tasks = cells[6] || 'Daily immersion duties.';
-          const status = cells[11] || 'Approved';
-
-          openInteractiveModal(`DTR Entry Details — ${escapeHtml(studentName)}`, `
-            <div class="user-modal-wrapper" style="padding: 24px; max-width: 580px;">
-              <div class="user-modal-header" style="border-bottom: 1px solid #e2e8f0; padding-bottom: 16px; margin-bottom: 20px;">
-                <div class="user-modal-icon" style="background: rgba(37, 99, 235, 0.1); color: #2563eb;">
-                  <i class="fa-solid fa-clock-rotate-left"></i>
-                </div>
-                <div class="user-modal-header-text">
-                  <h4>Daily Time Record (DTR)</h4>
-                  <p>${escapeHtml(studentName)} &bull; ${escapeHtml(hostComp)}</p>
-                </div>
-                <button type="button" class="user-modal-close-btn" data-admin-cancel-modal aria-label="Close modal">
-                  <i class="fa-solid fa-xmark"></i>
-                </button>
-              </div>
-
-              <div class="acad-form-card" style="margin-bottom: 18px;">
-                <h5 class="acad-form-card-title">
-                  <i class="fa-solid fa-calendar-day" style="color:#2563eb;"></i> Shift Information
-                </h5>
-                <div class="acad-grid-2col" style="margin-top: 10px;">
-                  <div><span style="font-size:13px; color:#64748b; font-weight:700; text-transform:uppercase;">Shift Date</span><p style="font-weight:600; color:#1e293b; margin-top:2px;">${escapeHtml(shiftDate)}</p></div>
-                  <div><span style="font-size:13px; color:#64748b; font-weight:700; text-transform:uppercase;">Time Schedule</span><p style="font-weight:600; color:#1e293b; margin-top:2px;">${escapeHtml(shiftTime)} (${escapeHtml(hours)})</p></div>
-                  <div><span style="font-size:13px; color:#64748b; font-weight:700; text-transform:uppercase;">Host Partner</span><p style="font-weight:600; color:#1e293b; margin-top:2px;">${escapeHtml(hostComp)}</p></div>
-                  <div><span style="font-size:13px; color:#64748b; font-weight:700; text-transform:uppercase;">Approval Status</span><p style="font-weight:700; color:#10b981; margin-top:2px;">${escapeHtml(status)}</p></div>
-                </div>
-              </div>
-
-              <div class="acad-form-card" style="margin-bottom: 20px;">
-                <h5 class="acad-form-card-title">
-                  <i class="fa-solid fa-list-check" style="color:#0f766e;"></i> Accomplished Work & Tasks
-                </h5>
-                <p style="font-size:15px; line-height:1.5; color:#334155; margin-top:8px; background:#f8fafc; padding:12px; border-radius:6px; border:1px solid #e2e8f0;">${escapeHtml(tasks)}</p>
-              </div>
-
-              <div class="acad-modal-actions">
-                <button class="user-btn-cancel" type="button" data-admin-cancel-modal>Close</button>
-              </div>
-            </div>
-          `, () => {
-            document.querySelectorAll('[data-admin-cancel-modal]').forEach(b => b.addEventListener('click', closeModal));
-          });
-          break;
-        }
         case 'add-evaluation':
           openEvaluationForm('create');
           break;
@@ -1315,35 +1212,6 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
             }
           });
           break;
-        case 'upload-backup':
-          openInteractiveModal(title, `
-            <div class="admin-modal-body">
-              <h4>Upload Database Backup (.SQL)</h4>
-              <p>Select a verified .sql backup archive to restore into the active database.</p>
-              <div class="acad-form-card" style="margin: 16px 0; border: 2px dashed #cbd5e1; text-align: center; padding: 24px;">
-                <i class="fa-solid fa-cloud-arrow-up" style="font-size: 32px; color: #2563eb; margin-bottom: 8px;"></i>
-                <p style="font-size: 14.5px; color: #64748b;">Drag and drop .sql file or click to browse</p>
-                <input type="file" id="adminSqlFileInput" accept=".sql" style="margin-top: 10px; font-size: 13.5px;" />
-              </div>
-              <div class="admin-action-row">
-                <button class="admin-btn admin-btn-primary" type="button" data-admin-restore-btn>Restore Backup</button>
-                <button class="admin-btn admin-btn-secondary" type="button" data-admin-cancel-modal>Cancel</button>
-              </div>
-            </div>
-          `, () => {
-            document.querySelector('[data-admin-restore-btn]')?.addEventListener('click', () => {
-              const fileInput = document.getElementById('adminSqlFileInput');
-              if (!fileInput?.files?.length) {
-                showToast('Please select a .sql backup file to restore.', 'warning');
-                return;
-              }
-              showToast('Backup restored successfully. Database reloaded.', 'success');
-              closeModal();
-              refreshAdminWorkspace();
-            });
-            document.querySelector('[data-admin-cancel-modal]')?.addEventListener('click', closeModal);
-          });
-          break;
         case 'save-settings':
           openSettingsForm('save', readInlineSettingsFormValues());
           break;
@@ -1385,32 +1253,7 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
             }
           });
           break;
-        case 'system-health':
-          openInteractiveModal(title, `
-            <div class="admin-modal-body">
-              <h4><i class="fa-solid fa-server" style="color:#2563eb; margin-right:6px;"></i> System Operational Health & Connectivity</h4>
-              <p>Live status check of the TSHS Work Immersion core modules and database engine.</p>
-              <div class="admin-summary-list">
-                <div class="admin-summary-row"><span>Frontend Portal UI</span><strong style="color:#10b981;"><i class="fa-solid fa-circle-check"></i> Operational (v2.4.1)</strong></div>
-                <div class="admin-summary-row"><span>Local Store Engine</span><strong style="color:#10b981;"><i class="fa-solid fa-circle-check"></i> Operational & Synchronized</strong></div>
-                <div class="admin-summary-row"><span>MySQL Database</span><strong style="color:#10b981;"><i class="fa-solid fa-database"></i> Connected (Active SQL Database)</strong></div>
-                <div class="admin-summary-row"><span>Role-Based Permissions</span><strong style="color:#10b981;"><i class="fa-solid fa-shield-halved"></i> Active & Protected</strong></div>
-                <div class="admin-summary-row"><span>Immersion Requirement Standard</span><strong style="color:#2563eb;"><i class="fa-solid fa-clock"></i> 80 Hours Strictly Enforced</strong></div>
-              </div>
-              <div class="admin-action-row" style="margin-top:16px;">
-                <button class="admin-btn admin-btn-secondary" type="button" data-admin-cancel-modal>Close</button>
-              </div>
-            </div>
-          `, () => {
-            document.querySelector('[data-admin-cancel-modal]')?.addEventListener('click', closeModal);
-          });
-          break;
-        case 'view-detail':
-        case 'edit-item':
-        case 'delete-item':
-        case 'workflow':
         default:
-          openInteractiveModal(title, `<div class="admin-modal-body"><h4>${escapeHtml(title)}</h4><p>Action completed in a polished workflow panel.</p><div class="admin-status-box"><strong>Ready</strong><span>The selected task is available for review.</span></div></div>`);
           break;
       }
     });
@@ -1735,12 +1578,6 @@ export async function ensureDatabaseReady(force = false) {
           return r;
         })
       };
-      user.config.sections['Academic Setup'].summaryCards = [
-        { icon: 'calendar', label: 'Academic Term', value: '2026-2027' },
-        { icon: 'monitoring', label: 'Core System Version', value: '2.4.1' },
-        { icon: 'export', label: 'Last SQL Backup', value: 'Aug 16, 2026' },
-        { icon: 'active', label: 'System State', value: 'Operational' }
-      ];
     }
 
     // 4. Populate Host Company Change Requests
@@ -1827,21 +1664,10 @@ export async function ensureDatabaseReady(force = false) {
         ])
       };
       user.config.sections['Performance Evaluation'].summaryCards = [
-        { icon: 'students', label: 'Total Students for Grading', value: String(evaluations.length || 1) },
-        { icon: 'star', label: 'Supervisor Evaluated', value: String(evaluations.filter(e => e.supervisorRating).length || 1) },
-        { icon: 'teachers', label: 'Teacher Evaluated', value: String(evaluations.filter(e => e.teacherRating).length || 1) },
-        { icon: 'active', label: 'Sealed Final Grades Released', value: String(evaluations.filter(e => e.status === 'evaluated-sealed' || e.status === 'Sealed').length || 1) }
-      ];
-    }
-
-    // 8. Populate Reports & Analytics
-    if (user.config?.sections?.['Reports & Analytics']) {
-      user.config.sections['Reports & Analytics'].summaryCards = [
-        { icon: 'students', label: 'Total Enrolled Students', value: String(studentCount) },
-        { icon: 'assigned', label: 'Active Placements', value: String(activePlacements) },
-        { icon: 'attendance', label: 'Attendance Rate', value: '98%' },
-        { icon: 'star', label: 'Evaluation Completion Rate', value: '100%' },
-        { icon: 'documents', label: 'Portfolio Clearance Rate', value: '100%' }
+        { icon: 'students', label: 'Total Students for Grading', value: String(evaluations.length) },
+        { icon: 'star', label: 'Supervisor Evaluated', value: String(evaluations.filter(e => e.supervisorRating).length) },
+        { icon: 'teachers', label: 'Teacher Evaluated', value: String(evaluations.filter(e => e.teacherRating).length) },
+        { icon: 'active', label: 'Sealed Final Grades Released', value: String(evaluations.filter(e => e.status === 'evaluated-sealed' || e.status === 'Sealed').length) }
       ];
     }
 

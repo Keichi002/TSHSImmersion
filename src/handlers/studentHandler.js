@@ -1,11 +1,10 @@
-import { openModal } from '../utils/security.js?v=20261205_v2';
 import {
   checkStudentInfoSheetStatus,
   openStudentInfoSheetModal,
   viewStudentInfoSheet,
   showNeedHelpModal
 } from './student/studentInfoSheet.js?v=20261205_v8';
-import { renderStudentWorkspace } from './student/studentWorkspace.js?v=20261206_v15';
+import { renderStudentWorkspace } from './student/studentWorkspace.js?v=20261206_v19';
 import {
   studentState,
   resetStudentState,
@@ -44,8 +43,6 @@ export function handleStudentAction(action, currentUser) {
     showNeedHelpModal(currentUser);
     return;
   }
-
-  openModal(action, '<p class="p-4 text-slate-500">Coming soon.</p>');
 }
 
 export {

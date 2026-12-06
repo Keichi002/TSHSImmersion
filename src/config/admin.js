@@ -82,12 +82,6 @@ export default {
         subtitle: 'Manage strands, sections, school years, and required immersion hours.',
         badge: 'Academic Configuration'
       },
-      summaryCards: [
-        { icon: 'calendar', label: 'Academic Term', value: '2026-2027' },
-        { icon: 'monitoring', label: 'Core System Version', value: '2.4.1' },
-        { icon: 'export', label: 'Last SQL Backup', value: 'Aug 09, 2026' },
-        { icon: 'active', label: 'System State', value: 'Operational' }
-      ],
       table: {
         columns: ['Strand Code', 'Strand Full Name', 'Section Name', 'School Year', 'Required Hours', 'Status', 'Action'],
         rows: []
@@ -154,13 +148,6 @@ export default {
         subtitle: 'Generate master rosters, deployment summaries, compliance reports, and final grade reports.',
         badge: 'Data & Insights'
       },
-      summaryCards: [
-        { icon: 'students', label: 'Total Enrolled Students', value: '0' },
-        { icon: 'assigned', label: 'Active Placements', value: '0' },
-        { icon: 'attendance', label: 'Attendance Rate', value: '0%' },
-        { icon: 'star', label: 'Evaluation Completion Rate', value: '0%' },
-        { icon: 'documents', label: 'Portfolio Clearance Rate', value: '0%' }
-      ],
       table: {
         columns: ['Student Name', 'Strand', 'Assigned Host Partner', 'Teacher Coordinator', 'Academic Status', 'Actions'],
         rows: []

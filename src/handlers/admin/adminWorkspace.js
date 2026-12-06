@@ -685,7 +685,6 @@ export function renderAdminWorkspace(currentUser, section) {
       ${renderSummaryCards()}
       <div class="admin-action-row">
         <button class="admin-btn admin-btn-primary" type="button" data-admin-action="download-backup" data-modal-title="Download SQL Backup">${getAdminIcon('export')} Download SQL Backup</button>
-        <button class="admin-btn admin-btn-secondary" type="button" data-admin-action="system-health" data-modal-title="System Health">${getAdminIcon('monitoring')} System Operational Health</button>
       </div>
       <div class="admin-grid-two">
         <section class="admin-panel-card">

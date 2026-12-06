@@ -174,11 +174,6 @@ export function renderStudentReports(ctx = {}) {
                     <label>Supervisor Remarks</label>
                     <textarea id="journalSupervisorRemarks" class="form-input" rows="3" readonly>${sanitizeHTML(draft.supervisorRemarks || 'Awaiting supervisor review.')}</textarea>
                   </div>
-                  <div class="form-group full-width">
-                    <label>Attachments</label>
-                    <input type="file" id="journalAttachments" class="form-input" multiple />
-                    <p class="muted">You can attach images or files related to today's work.</p>
-                  </div>
                 </div>
                 <div class="journal-form-actions">
                   <button class="btn btn-secondary" type="button" onclick="window.handleStudentJournalDraft()">Save Draft</button>
@@ -219,7 +214,7 @@ export function renderStudentReports(ctx = {}) {
                   <div class="detail-item"><dt>Solutions Applied</dt><dd>${sanitizeHTML(entry.solutionsApplied || 'None listed')}</dd></div>
                   <div class="detail-item" style="background: #f0fdf4; border-radius: 6px; padding: 10px; margin: 6px 0;"><dt style="color: #15803d; font-weight: 700;">Learner's Reflection</dt><dd style="color: #166534; font-weight: 500;">${sanitizeHTML(entry.reflection || 'No reflection recorded.')}</dd></div>
                   <div class="detail-item"><dt>Teacher / Supervisor Remarks</dt><dd>${sanitizeHTML(entry.remarks || entry.supervisorRemarks || 'No remarks yet')}</dd></div>
-                  <div class="detail-item"><dt>Attachments</dt><dd>${sanitizeHTML((entry.attachments || []).join(', ') || 'No attachments')}</dd></div>
+                  ${(entry.attachments || []).length ? `<div class="detail-item"><dt>Attachments</dt><dd>${sanitizeHTML(entry.attachments.join(', '))}</dd></div>` : ''}
                 </div>
               </div>
             ` : '<p class="muted">The selected journal entry could not be found.</p>'}
