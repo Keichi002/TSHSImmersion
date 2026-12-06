@@ -220,31 +220,27 @@ export function openAppConfirm({
 
     const overlay = document.createElement('div');
     overlay.id = 'appStackedConfirmOverlay';
+    overlay.className = 'app-dialog-overlay';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;';
-
-    const accentBg = danger ? 'rgba(220,38,38,0.12)' : 'rgba(24,47,76,0.1)';
-    const accentColor = danger ? '#dc2626' : '#182f4c';
-    const confirmBg = danger ? '#dc2626' : '#182f4c';
 
     overlay.innerHTML = `
-      <div style="width:100%;max-width:440px;background:var(--c-surface,#ffffff);color:var(--c-text,#0f172a);border:1px solid var(--c-border-strong,#e2e8f0);border-radius:14px;box-shadow:0 22px 45px rgba(15,23,42,0.24);overflow:hidden;font-family:inherit;">
-        <div style="display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--c-border,#e2e8f0);">
-          <div style="width:38px;height:38px;border-radius:10px;background:${accentBg};color:${accentColor};display:grid;place-items:center;font-size:17px;flex-shrink:0;">
+      <div class="app-dialog-card">
+        <div class="app-dialog-header">
+          <div class="app-dialog-icon${danger ? ' is-danger' : ''}">
             <i class="fa-solid ${danger ? 'fa-triangle-exclamation' : 'fa-circle-question'}"></i>
           </div>
-          <h4 style="margin:0;flex:1;font-size:16.5px;font-weight:700;color:var(--c-text,#0f172a);">${sanitizeHTML(String(title))}</h4>
-          <button type="button" data-app-dialog-cancel aria-label="Close" style="background:none;border:none;color:#94a3b8;font-size:17px;cursor:pointer;padding:4px 6px;">
+          <h4 class="app-dialog-title">${sanitizeHTML(String(title))}</h4>
+          <button type="button" class="app-dialog-close" data-app-dialog-cancel aria-label="Close">
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
-        <div style="padding:18px 20px;">
-          <p style="margin:0;font-size:14.5px;line-height:1.55;color:var(--c-text-muted,#334155);">${sanitizeHTML(String(message))}</p>
+        <div class="app-dialog-body">
+          <p class="app-dialog-message">${sanitizeHTML(String(message))}</p>
         </div>
-        <div style="display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;background:var(--c-surface-muted,#f8fafc);border-top:1px solid var(--c-border,#e2e8f0);">
-          <button type="button" data-app-dialog-cancel style="height:38px;padding:0 16px;border-radius:9px;border:1px solid var(--c-border-strong,#cbd5e1);background:var(--c-surface,#ffffff);color:var(--c-text,#334155);font-size:14px;font-weight:600;cursor:pointer;">${sanitizeHTML(String(cancelLabel))}</button>
-          <button type="button" data-app-dialog-confirm style="height:38px;padding:0 18px;border-radius:9px;border:none;background:${confirmBg};color:#ffffff;font-size:14px;font-weight:700;cursor:pointer;">${sanitizeHTML(String(confirmLabel))}</button>
+        <div class="app-dialog-footer">
+          <button type="button" class="app-dialog-btn app-dialog-btn-cancel" data-app-dialog-cancel>${sanitizeHTML(String(cancelLabel))}</button>
+          <button type="button" class="app-dialog-btn ${danger ? 'app-dialog-btn-danger' : 'app-dialog-btn-confirm'}" data-app-dialog-confirm>${sanitizeHTML(String(confirmLabel))}</button>
         </div>
       </div>
     `;
@@ -297,29 +293,29 @@ export function openAppPrompt({
 
     const overlay = document.createElement('div');
     overlay.id = 'appStackedPromptOverlay';
+    overlay.className = 'app-dialog-overlay';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;';
 
     overlay.innerHTML = `
-      <form data-app-prompt-form style="width:100%;max-width:460px;background:var(--c-surface,#ffffff);color:var(--c-text,#0f172a);border:1px solid var(--c-border-strong,#e2e8f0);border-radius:14px;box-shadow:0 22px 45px rgba(15,23,42,0.24);overflow:hidden;font-family:inherit;">
-        <div style="display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--c-border,#e2e8f0);">
-          <div style="width:38px;height:38px;border-radius:10px;background:rgba(24,47,76,0.1);color:#182f4c;display:grid;place-items:center;font-size:17px;flex-shrink:0;">
+      <form class="app-dialog-card" data-app-prompt-form>
+        <div class="app-dialog-header">
+          <div class="app-dialog-icon">
             <i class="fa-solid fa-pen-to-square"></i>
           </div>
-          <h4 style="margin:0;flex:1;font-size:16.5px;font-weight:700;color:var(--c-text,#0f172a);">${sanitizeHTML(String(title))}</h4>
-          <button type="button" data-app-dialog-cancel aria-label="Close" style="background:none;border:none;color:#94a3b8;font-size:17px;cursor:pointer;padding:4px 6px;">
+          <h4 class="app-dialog-title">${sanitizeHTML(String(title))}</h4>
+          <button type="button" class="app-dialog-close" data-app-dialog-cancel aria-label="Close">
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
-        <div style="padding:18px 20px;">
-          ${message ? `<p style="margin:0 0 12px 0;font-size:14.5px;line-height:1.5;color:var(--c-text-muted,#334155);">${sanitizeHTML(String(message))}</p>` : ''}
-          <input type="${sanitizeHTML(String(inputType))}" data-app-prompt-input value="${sanitizeHTML(String(defaultValue))}" placeholder="${sanitizeHTML(String(placeholder))}" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:9px;border:1px solid var(--c-border-strong,#cbd5e1);background:var(--c-surface,#ffffff);color:var(--c-text,#0f172a);font-size:14.5px;" />
-          <div data-app-prompt-error style="display:none;margin-top:8px;font-size:13px;color:#dc2626;font-weight:600;"></div>
+        <div class="app-dialog-body">
+          <p class="app-dialog-message">${sanitizeHTML(String(message))}</p>
+          <input type="${sanitizeHTML(String(inputType))}" class="app-dialog-input" data-app-prompt-input value="${sanitizeHTML(String(defaultValue))}" placeholder="${sanitizeHTML(String(placeholder))}" />
+          <div class="app-dialog-error" data-app-prompt-error></div>
         </div>
-        <div style="display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;background:var(--c-surface-muted,#f8fafc);border-top:1px solid var(--c-border,#e2e8f0);">
-          <button type="button" data-app-dialog-cancel style="height:38px;padding:0 16px;border-radius:9px;border:1px solid var(--c-border-strong,#cbd5e1);background:var(--c-surface,#ffffff);color:var(--c-text,#334155);font-size:14px;font-weight:600;cursor:pointer;">${sanitizeHTML(String(cancelLabel))}</button>
-          <button type="submit" style="height:38px;padding:0 18px;border-radius:9px;border:none;background:#182f4c;color:#ffffff;font-size:14px;font-weight:700;cursor:pointer;">${sanitizeHTML(String(confirmLabel))}</button>
+        <div class="app-dialog-footer">
+          <button type="button" class="app-dialog-btn app-dialog-btn-cancel" data-app-dialog-cancel>${sanitizeHTML(String(cancelLabel))}</button>
+          <button type="submit" class="app-dialog-btn app-dialog-btn-confirm">${sanitizeHTML(String(confirmLabel))}</button>
         </div>
       </form>
     `;
@@ -395,6 +391,9 @@ if (typeof window !== 'undefined') {
   window.openAppConfirm = openAppConfirm;
   window.openAppPrompt = openAppPrompt;
   window.confirmAction = confirmAction;
+  window.alert = (message) => {
+    showToast(String(message ?? ''), 'info');
+  };
   window.sanitizeHTML = sanitizeHTML;
   window.generateComplexPassword = generateComplexPassword;
   window.validateComplexPassword = validateComplexPassword;

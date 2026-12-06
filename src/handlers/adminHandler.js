@@ -11,7 +11,7 @@ export {
   adminTableFilterStrand,
   adminRefreshAcademicStrandFilter,
   adminTableFilterStatus
-} from './admin/adminTables.js?v=20261206_v15';
+} from './admin/adminTables.js?v=20261206_v16';
 
 export {
   exportTableToExcel,
@@ -33,11 +33,11 @@ export {
   showAddPartner,
   showAddAccount,
   showAddTrack
-} from './admin/adminModals.js?v=20261205_v15';
+} from './admin/adminModals.js?v=20261206_v16';
 
 export {
   renderAdminWorkspace
-} from './admin/adminWorkspace.js?v=20261206_v15';
+} from './admin/adminWorkspace.js?v=20261206_v16';
 
 export {
   bindAdminWorkspaceActions,
@@ -46,4 +46,4 @@ export {
   setAdminContext,
   loadAdminKpis,
   ensureDatabaseReady
-} from './admin/adminActions.js?v=20261206_v15';
+} from './admin/adminActions.js?v=20261206_v16';
