@@ -1064,31 +1064,69 @@ window.supervisorOpenReceiveMoaModal = function(submissionId) {
   const fileLink = sub.fileUrl ? getApiEndpoint(sub.fileUrl) : '';
   const senderRoleLabel = sub.senderRole === 'monitor' ? 'Teacher Monitor' : 'Teacher';
 
-  openModal(`Receive MOA — ${sanitizeHTML(sub.title || 'Memorandum of Agreement')}`, `
-    <form onsubmit="event.preventDefault(); window.supervisorConfirmReceiveMoa(${Number(sub.id)});" style="max-width:540px; padding:4px;">
-      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px; margin-bottom:14px; font-size:14.5px;">
-        <div style="margin-bottom:6px;"><strong>Company:</strong> ${sanitizeHTML(sub.companyName || '')}</div>
-        <div style="margin-bottom:6px;"><strong>Sent By:</strong> ${sanitizeHTML(sub.senderName || sub.senderUsername || '')} (${sanitizeHTML(senderRoleLabel)})</div>
-        ${sub.notes ? `<div style="margin-bottom:6px;"><strong>Sender Notes:</strong> ${sanitizeHTML(sub.notes)}</div>` : ''}
-        ${sub.fileName && fileLink ? `
-          <div style="margin-top:8px;">
-            <a href="${sanitizeHTML(fileLink)}" target="_blank" rel="noopener" style="color:#2563eb; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:5px;">
-              <i class="fa-solid fa-file-arrow-down"></i> Download / View Attached File (${sanitizeHTML(sub.fileName)})
-            </a>
+  openModal('Receive MOA', `
+    <form class="sup-receive-moa-form" onsubmit="event.preventDefault(); window.supervisorConfirmReceiveMoa(${Number(sub.id)});">
+      <div class="sup-receive-moa-hero">
+        <div class="sup-receive-moa-hero-left">
+          <div class="sup-receive-moa-hero-icon">
+            <i class="fa-solid fa-file-signature"></i>
+          </div>
+          <div class="sup-receive-moa-hero-text">
+            <h4>${sanitizeHTML(sub.title || 'Memorandum of Agreement')}</h4>
+            <p>Review submission details and confirm partner receipt</p>
+          </div>
+        </div>
+        <span class="sup-receive-moa-pill">
+          <i class="fa-solid fa-clock"></i> Pending Receipt
+        </span>
+      </div>
+
+      <div class="sup-receive-moa-meta-grid">
+        <div class="sup-receive-moa-meta-item">
+          <span class="sup-receive-moa-meta-label"><i class="fa-solid fa-building"></i> Partner Company</span>
+          <span class="sup-receive-moa-meta-value">${sanitizeHTML(sub.companyName || 'Not specified')}</span>
+        </div>
+        <div class="sup-receive-moa-meta-item">
+          <span class="sup-receive-moa-meta-label"><i class="fa-solid fa-user-tie"></i> Sent By</span>
+          <span class="sup-receive-moa-meta-value">${sanitizeHTML(sub.senderName || sub.senderUsername || '')} (${sanitizeHTML(senderRoleLabel)})</span>
+        </div>
+        ${sub.notes ? `
+          <div class="sup-receive-moa-meta-item is-full">
+            <span class="sup-receive-moa-meta-label"><i class="fa-solid fa-message"></i> Sender Notes</span>
+            <div class="sup-receive-moa-notes-box">${sanitizeHTML(sub.notes)}</div>
           </div>
         ` : ''}
       </div>
 
-      <div style="margin-bottom:14px;">
-        <label style="font-weight:600; font-size:14.5px; color:#1e293b; display:block; margin-bottom:5px;">
-          Supervisor Remarks (Optional)
+      ${sub.fileName && fileLink ? `
+        <div class="sup-receive-moa-attachment">
+          <div class="sup-receive-moa-attachment-info">
+            <div class="sup-receive-moa-attachment-icon">
+              <i class="fa-solid fa-file-pdf"></i>
+            </div>
+            <div style="min-width:0;">
+              <div class="sup-receive-moa-attachment-name" title="${sanitizeHTML(sub.fileName)}">${sanitizeHTML(sub.fileName)}</div>
+              <div class="sup-receive-moa-attachment-sub">Attached MOA document</div>
+            </div>
+          </div>
+          <a href="${sanitizeHTML(fileLink)}" target="_blank" rel="noopener" class="sup-receive-moa-attachment-btn">
+            <i class="fa-solid fa-file-arrow-down"></i> Open File
+          </a>
+        </div>
+      ` : ''}
+
+      <div class="sup-receive-moa-field">
+        <label for="supReceiveMoaRemarks" class="sup-receive-moa-label">
+          Supervisor Remarks <span>(Optional)</span>
         </label>
-        <textarea id="supReceiveMoaRemarks" rows="3" placeholder="e.g. Received and noted for company filing..." style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:14.5px; resize:vertical;"></textarea>
+        <textarea id="supReceiveMoaRemarks" class="sup-receive-moa-textarea" rows="3" placeholder="e.g. Received and noted for company filing..."></textarea>
       </div>
 
-      <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:10px; border-top:1px solid #e2e8f0;">
-        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-        <button type="submit" id="supConfirmReceiveMoaBtn" class="btn btn-primary" style="background:#0d9488; border-color:#0d9488; color:#ffffff;">
+      <div class="sup-receive-moa-footer">
+        <button type="button" class="sup-receive-moa-btn-cancel" onclick="closeModal()">
+          <i class="fa-solid fa-xmark"></i> Cancel
+        </button>
+        <button type="submit" id="supConfirmReceiveMoaBtn" class="sup-receive-moa-btn-confirm">
           <i class="fa-solid fa-circle-check"></i> Confirm Receipt of MOA
         </button>
       </div>
