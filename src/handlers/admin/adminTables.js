@@ -79,8 +79,11 @@ function updateAdminSection(currentUserArg, sectionName, updater) {
 }
 
 function applyUserStatusToSection(currentUserArg, { userIds = [], usernames = [], status = 'active' } = {}) {
+  if (typeof window !== 'undefined' && typeof window.bumpAdminSyncToken === 'function') {
+    window.bumpAdminSyncToken();
+  }
   const idSet = new Set((userIds || []).map(v => String(v ?? '').trim()).filter(Boolean));
-  const unameSet = new Set((usernames || []).map(v => String(v ?? '').trim().toLowerCase()).filter(Boolean));
+  const unameSet = new Set((usernames || []).map(v => String(v ?? '').replace(/^@/, '').trim().toLowerCase()).filter(Boolean));
   const statusLower = String(status || 'active').trim().toLowerCase();
   const statusLabel = statusLower.charAt(0).toUpperCase() + statusLower.slice(1);
 
@@ -88,7 +91,7 @@ function applyUserStatusToSection(currentUserArg, { userIds = [], usernames = []
     const rows = Array.isArray(sectionData?.table?.rows) ? sectionData.table.rows : [];
     sectionData.table.rows = rows.map((row) => {
       const rId = String(row?._id ?? row?._user?.id ?? '').trim();
-      const rUname = String(row?._user?.username ?? row?.[3] ?? '').trim().toLowerCase();
+      const rUname = String(row?._user?.username ?? row?.[3] ?? '').replace(/^@/, '').trim().toLowerCase();
       const isMatch = (rId && idSet.has(rId)) || (rUname && unameSet.has(rUname));
       if (!isMatch) return row;
       const updatedRow = [...row];
@@ -215,7 +218,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
         const uStatus = (rowData ? String(rowData[4] || 'Active') : 'Active').toLowerCase();
         const isDeactivated = uStatus === 'inactive' || uStatus === 'suspended' || uStatus === 'disabled';
         return `<div class="admin-user-action-group">
-          <button class="admin-btn-edit-navy" type="button" data-admin-action="edit-user" data-user-id="${escapeHtml(String(uId))}" data-username="${escapeHtml(uUsername)}" data-user-name="${escapeHtml(uName)}" data-first-name="${escapeHtml(String(rowData?._user?.firstName || ""))}" data-last-name="${escapeHtml(String(rowData?._user?.lastName || ""))}" data-middle-name="${escapeHtml(String(rowData?._user?.middleName || ""))}" data-suffix="${escapeHtml(String(rowData?._user?.suffix || ""))}" data-user-email="${escapeHtml(uEmail)}" data-user-role="${escapeHtml(uRole)}" data-section="${escapeHtml(String(rowData?._user?.sectionAssignment || rowData?._user?.section || ""))}" data-track="${escapeHtml(String(rowData?._user?.track || rowData?._user?.strand || ""))}" data-company="${escapeHtml(String(rowData?._user?.companyAssignment || rowData?._user?.company || ""))}" data-companies="${escapeHtml(JSON.stringify(Array.isArray(rowData?._user?.companyAssignments) ? rowData._user.companyAssignments : []))}" data-modal-title="Edit User">
+          <button class="admin-btn-edit-navy" type="button" data-admin-action="edit-user" data-user-id="${escapeHtml(String(uId))}" data-username="${escapeHtml(uUsername)}" data-user-name="${escapeHtml(uName)}" data-first-name="${escapeHtml(String(rowData?._user?.firstName || ""))}" data-last-name="${escapeHtml(String(rowData?._user?.lastName || ""))}" data-middle-name="${escapeHtml(String(rowData?._user?.middleName || ""))}" data-suffix="${escapeHtml(String(rowData?._user?.suffix || ""))}" data-user-email="${escapeHtml(uEmail)}" data-user-role="${escapeHtml(uRole)}" data-user-status="${escapeHtml(uStatus)}" data-section="${escapeHtml(String(rowData?._user?.sectionAssignment || rowData?._user?.section || ""))}" data-track="${escapeHtml(String(rowData?._user?.track || rowData?._user?.strand || ""))}" data-company="${escapeHtml(String(rowData?._user?.companyAssignment || rowData?._user?.company || ""))}" data-companies="${escapeHtml(JSON.stringify(Array.isArray(rowData?._user?.companyAssignments) ? rowData._user.companyAssignments : []))}" data-modal-title="Edit User">
             <i class="fa-solid fa-pen-to-square"></i> Edit
           </button>
           <button class="admin-btn-icon-sq admin-btn-deactivate" type="button" onclick="window.adminToggleUserStatusRow('${escapeHtml(String(uId))}', '${escapeHtml(uUsername)}', '${isDeactivated ? 'active' : 'inactive'}')" title="${isDeactivated ? 'Activate User' : 'Deactivate User'}">

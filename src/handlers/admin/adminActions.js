@@ -11,14 +11,14 @@ import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluatio
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20260921_v2';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
-import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole } from './adminTables.js?v=20261206_v13';
+import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole } from './adminTables.js?v=20261206_v14';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261123_v2';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack,
   openAcademicStudentsModal, printAcademicAdvisoryList
 } from './adminModals.js?v=20261205_v15';
-import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261206_v13';
+import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261206_v14';
 import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261205_v15';
 import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261128_v4';
 import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261128_v5';
@@ -172,7 +172,7 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
           const name = cells[0] || 'User Profile';
           const role = cells[1] || 'Student';
           const email = cells[2] || '';
-          const status = cells[4] || cells[3] || 'Active';
+          const status = button.dataset.userStatus || cells[5] || cells[4] || 'Active';
           const username = email ? email.split('@')[0] : name.toLowerCase().replace(/\s+/g, '.');
 
           openInteractiveModal(`Account Details — ${name}`, `
@@ -229,7 +229,7 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
           const name = button.dataset.userName || cells[0] || '';
           const role = button.dataset.userRole || cells[1] || 'Student';
           const email = button.dataset.userEmail || cells[2] || '';
-          const status = cells[4] || cells[3] || 'Active';
+          const status = button.dataset.userStatus || cells[5] || cells[4] || 'Active';
           const username = button.dataset.username || (email ? email.split('@')[0] : name.toLowerCase().replace(/\s+/g, '.'));
           const userId = button.dataset.userId || '';
           const section = button.dataset.section || '';
@@ -1562,7 +1562,17 @@ export async function loadAdminKpis() {
 
 let lastEnsureDatabaseAt = 0;
 let ensureDatabasePromise = null;
+let ensureSyncToken = 0;
 const ADMIN_SYNC_TTL_MS = 20000;
+
+export function bumpAdminSyncToken() {
+  ensureSyncToken += 1;
+  lastEnsureDatabaseAt = 0;
+}
+
+if (typeof window !== 'undefined') {
+  window.bumpAdminSyncToken = bumpAdminSyncToken;
+}
 
 export async function ensureDatabaseReady(force = false) {
   const user = getUser();
@@ -1576,20 +1586,24 @@ export async function ensureDatabaseReady(force = false) {
     return ensureDatabasePromise;
   }
 
+  const mySyncToken = ++ensureSyncToken;
   const runSync = async () => {
     lastEnsureDatabaseAt = Date.now();
     try {
       const [users, partners, tracks, logs, transfers, dtrs, evaluations, announcements, academic] = await Promise.all([
-      getAllUsers(user).catch(() => []),
-      getAllPartners(user).catch(() => []),
+      getAllUsers(user, force).catch(() => []),
+      getAllPartners(user, force).catch(() => []),
       getAllTracks().catch(() => []),
       getAllAuditLogs().catch(() => []),
       getAllTransfers().catch(() => []),
       getAllDtrRecords().catch(() => []),
       getAllEvaluations().catch(() => []),
       getAllAnnouncements().catch(() => []),
-      getAllAcademicRecords().catch(() => [])
+      getAllAcademicRecords(force).catch(() => [])
     ]);
+    if (mySyncToken !== ensureSyncToken) {
+      return false;
+    }
 
     const studentCount = users.filter(u => String(u.role).toLowerCase() === 'student').length;
     const teacherCount = users.filter(u => String(u.role).toLowerCase() === 'teacher').length;
@@ -1925,8 +1939,10 @@ export async function ensureDatabaseReady(force = false) {
   };
 
   ensureDatabasePromise = runSync().finally(() => {
-    ensureDatabasePromise = null;
-    lastEnsureDatabaseAt = Date.now();
+    if (mySyncToken === ensureSyncToken) {
+      ensureDatabasePromise = null;
+      lastEnsureDatabaseAt = Date.now();
+    }
   });
   return ensureDatabasePromise;
 }

@@ -12,7 +12,7 @@ import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnn
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
 import { renderThemeSettingsCard } from '../../../utils/theme.js';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261206_v13';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261206_v14';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack
@@ -1330,6 +1330,9 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
           status: values.status || 'active'
         }, currentUser);
 
+        if (typeof window !== 'undefined' && typeof window.bumpAdminSyncToken === 'function') {
+          window.bumpAdminSyncToken();
+        }
         updateAdminSection(currentUser, 'User Accounts', (sectionData) => {
 
           const rows = Array.isArray(sectionData?.table?.rows) ? sectionData.table.rows : [];
@@ -2046,6 +2049,9 @@ const openEditUserModal = async (initialValues = {}) => {
         }
 
 
+        if (typeof window !== 'undefined' && typeof window.bumpAdminSyncToken === 'function') {
+          window.bumpAdminSyncToken();
+        }
         updateAdminSection(currentUser, 'User Accounts', (sectionData) => {
           const rows = Array.isArray(sectionData?.table?.rows) ? sectionData.table.rows : [];
           const resolvedRoleCode = String(savedRecord?.role || roleLower || 'student').toLowerCase();
