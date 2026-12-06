@@ -1,10 +1,10 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal, generateComplexPassword, validateComplexPassword } from '../../../utils/security.js?v=20261205_v2';
-import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js?v=20261205_v11';
-import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../../storage/partnerStorage.js?v=20261205_v15';
+import { getAllUsers, getCachedUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js?v=20261206_v12';
+import { getAllPartners, getCachedPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../../storage/partnerStorage.js?v=20261206_v16';
 import { getAllTracks, getTrackById, createTrack } from '../../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../../storage/auditStorage.js';
-import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../../storage/academicStorage.js';
+import { getAllAcademicRecords, getCachedAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../../storage/academicStorage.js?v=20261206_v6';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../../storage/transferStorage.js';
 import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../../storage/dtrStorage.js';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../../storage/evaluationStorage.js';
@@ -12,7 +12,7 @@ import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnn
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
 import { renderThemeSettingsCard } from '../../../utils/theme.js';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261205_v11';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261206_v11';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack
@@ -510,9 +510,9 @@ function setupTeacherTrackStrandCascading({
     });
   };
 
-  trackStrandSelect.addEventListener('change', () => {
+  trackStrandSelect.onchange = () => {
     updateSectionsForTrackStrand(trackStrandSelect.value, '');
-  });
+  };
 
   const curStrand = matchedTrackStrand || trackStrandSelect.value;
   if (curStrand) {
@@ -560,6 +560,71 @@ function parseFullName(fullName = '') {
   };
 }
 
+function computeOccupiedTeacherSections(allUsers = [], { excludeId = null, excludeUsername = '' } = {}) {
+  const exId = excludeId !== null && excludeId !== undefined ? String(excludeId) : '';
+  const exUname = String(excludeUsername || '').trim().toLowerCase();
+  return new Set(
+    (allUsers || [])
+      .filter(u => {
+        if (!['teacher', 'adviser'].includes(String(u.role || '').toLowerCase())) return false;
+        const st = String(u.status || 'active').toLowerCase();
+        if (st === 'deleted' || st === 'inactive') return false;
+        if (exId && String(u.id) === exId) return false;
+        if (exUname && String(u.username || '').trim().toLowerCase() === exUname) return false;
+        return true;
+      })
+      .map(u => String(u.sectionAssignment || u.section_assignment || u.advisorySection || u.section || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
+function buildPartnerSelectOptionsHtml(partners = [], selectedCompany = '') {
+  const selNorm = String(selectedCompany || '').trim().toLowerCase();
+  return (partners || []).map(p => {
+    const pName = p.companyName || p.name || '';
+    const isSel = selNorm && pName.trim().toLowerCase() === selNorm;
+    return `<option value="${escapeHtml(pName)}" ${isSel ? 'selected' : ''}>${escapeHtml(pName)}</option>`;
+  }).join('');
+}
+
+/**
+ * Return cached user/partner/academic data immediately when warm so Add/Edit modals open in 0ms,
+ * while refreshing all 3 sources in parallel in the background (or awaiting in parallel if cold).
+ */
+async function loadUserFormContext() {
+  const cachedUsers = getCachedUsers();
+  const cachedPartners = getCachedPartners();
+  const cachedAcademic = getCachedAcademicRecords();
+
+  const refreshPromise = Promise.all([
+    getAllUsers().catch(() => cachedUsers || []),
+    getAllPartners().catch(() => cachedPartners || []),
+    getAllAcademicRecords().catch(() => cachedAcademic || [])
+  ]);
+
+  const hasWarmCache =
+    (Array.isArray(cachedUsers) && cachedUsers.length > 0) ||
+    (Array.isArray(cachedPartners) && cachedPartners.length > 0) ||
+    (Array.isArray(cachedAcademic) && cachedAcademic.length > 0);
+
+  if (hasWarmCache) {
+    return {
+      allUsers: Array.isArray(cachedUsers) ? cachedUsers : [],
+      partners: Array.isArray(cachedPartners) ? cachedPartners : [],
+      academicRecords: Array.isArray(cachedAcademic) ? cachedAcademic : [],
+      refreshPromise
+    };
+  }
+
+  const [allUsers, partners, academicRecords] = await refreshPromise;
+  return {
+    allUsers: Array.isArray(allUsers) ? allUsers : [],
+    partners: Array.isArray(partners) ? partners : [],
+    academicRecords: Array.isArray(academicRecords) ? academicRecords : [],
+    refreshPromise: null
+  };
+}
+
 const openUserForm = async (mode = 'create', initialValues = {}) => {
   let selectedRole = initialValues.role || 'Teacher';
   if (selectedRole.toLowerCase() === 'admin') {
@@ -574,8 +639,7 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
   const initLastName = initialValues.lastName || parsedInitName.lastName || '';
   const initSuffix = initialValues.suffix || parsedInitName.suffix || '';
 
-  let allUsers = [];
-  try { allUsers = await getAllUsers(); } catch (e) { allUsers = []; }
+  let { allUsers, partners, academicRecords, refreshPromise } = await loadUserFormContext();
 
   let userRecord = null;
   const targetId = initialValues.id;
@@ -584,36 +648,13 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
     userRecord = allUsers.find(u => (targetId && String(u.id) === String(targetId)) || (targetUname && String(u.username).toLowerCase() === targetUname));
   }
 
-  let partners = [];
-  try {
-    partners = await getAllPartners();
-  } catch (e) {
-    partners = [];
-  }
-
-  let academicRecords = [];
-  try {
-    academicRecords = await getAllAcademicRecords();
-  } catch (e) {
-    academicRecords = [];
-  }
-
   const currentSection = String(initialValues.sectionAssignment || initialValues.section || '').trim();
-  const occupiedSections = new Set(
-    (allUsers || [])
-      .filter(u => ['teacher', 'adviser'].includes(String(u.role || '').toLowerCase()) && String(u.status || 'active').toLowerCase() !== 'deleted' && String(u.status || '').toLowerCase() !== 'inactive')
-      .map(u => String(u.sectionAssignment || u.section_assignment || u.advisorySection || u.section || '').trim().toLowerCase())
-      .filter(Boolean)
-  );
+  let occupiedSections = computeOccupiedTeacherSections(allUsers);
 
   const initialMonCompanies = parseCompanyAssignmentsList(initialValues.companyAssignments || initialValues.companyAssignment || initialValues.company);
   const singleInitialCompany = initialMonCompanies.length === 1 ? initialMonCompanies[0] : (initialValues.companyAssignment || initialValues.company || '');
 
-  const partnerOptions = (partners || []).map(p => {
-    const pName = p.companyName || p.name || '';
-    const isSel = singleInitialCompany === pName;
-    return `<option value="${escapeHtml(pName)}" ${isSel ? 'selected' : ''}>${escapeHtml(pName)}</option>`;
-  }).join('');
+  const partnerOptions = buildPartnerSelectOptionsHtml(partners, singleInitialCompany);
 
   const isCreateMonRequired = selectedRole.toLowerCase() === 'monitor';
   const createOccupiedCompanyOwners = buildOccupiedMonitorCompanyMap(allUsers, {
@@ -980,6 +1021,39 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
       initialSection: String(initialValues.sectionAssignment || initialValues.section || '').trim()
     });
 
+    if (refreshPromise) {
+      refreshPromise.then(([freshUsers, freshPartners, freshAcademic]) => {
+        if (!form || !document.body.contains(form)) return;
+        if (Array.isArray(freshUsers) && freshUsers.length > 0) {
+          allUsers = freshUsers;
+          occupiedSections = computeOccupiedTeacherSections(allUsers);
+        }
+        if (Array.isArray(freshPartners) && freshPartners.length > 0) {
+          partners = freshPartners;
+          const compSelect = document.getElementById('userCompanyAssignment');
+          if (compSelect) {
+            const curComp = compSelect.value || singleInitialCompany;
+            compSelect.innerHTML = `<option value="">-- Select Partner Industry --</option>${buildPartnerSelectOptionsHtml(partners, curComp)}`;
+          }
+        }
+        if (Array.isArray(freshAcademic) && freshAcademic.length > 0) {
+          academicRecords = freshAcademic;
+        }
+        const tSel = document.getElementById('userTrackAssignment');
+        const sSel = document.getElementById('userSectionAssignment');
+        if (tSel && sSel) {
+          setupTeacherTrackStrandCascading({
+            trackStrandSelect: tSel,
+            sectionSelect: sSel,
+            academicRecords,
+            occupiedSections,
+            initialTrackStrand: tSel.value || String(initialValues.track || initialValues.strand || '').trim(),
+            initialSection: sSel.value || String(initialValues.sectionAssignment || initialValues.section || '').trim()
+          });
+        }
+      }).catch(() => {});
+    }
+
     if (togglePassBtn && passInput) {
       togglePassBtn.addEventListener('click', () => {
         const isPass = passInput.type === 'password';
@@ -1076,7 +1150,7 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
 
       // Refresh current users list to check against latest database state
       try {
-        const latestUsers = await getAllUsers();
+        const latestUsers = await getAllUsers(null, true);
         if (Array.isArray(latestUsers) && latestUsers.length > 0) {
           allUsers = latestUsers;
         }
@@ -1270,8 +1344,7 @@ const openEditUserModal = async (initialValues = {}) => {
   const username = initialValues.username || (email ? email.split('@')[0] : fullName.toLowerCase().replace(/\s+/g, '.'));
   const initials = fullName ? fullName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'U';
 
-  let allUsers = [];
-  try { allUsers = await getAllUsers(); } catch (e) { allUsers = []; }
+  let { allUsers, partners, academicRecords, refreshPromise } = await loadUserFormContext();
 
   let userRecord = null;
   const targetId = initialValues.id;
@@ -1286,20 +1359,6 @@ const openEditUserModal = async (initialValues = {}) => {
   const lastName = initialValues.lastName || userRecord?.lastName || parsedNames.lastName || '';
   const suffix = initialValues.suffix || userRecord?.suffix || parsedNames.suffix || '';
 
-  let partners = [];
-  try {
-    partners = await getAllPartners();
-  } catch (e) {
-    partners = [];
-  }
-
-  let academicRecords = [];
-  try {
-    academicRecords = await getAllAcademicRecords();
-  } catch (e) {
-    academicRecords = [];
-  }
-
   const rawInitialCompanies = (Array.isArray(initialValues.companyAssignments) && initialValues.companyAssignments.length > 0)
     ? initialValues.companyAssignments
     : (Array.isArray(userRecord?.companyAssignments) && userRecord.companyAssignments.length > 0
@@ -1313,24 +1372,12 @@ const openEditUserModal = async (initialValues = {}) => {
   const editingUserId = initialValues.id;
   const editingUsername = String(initialValues.username || '').toLowerCase();
 
-  const occupiedSections = new Set(
-    (allUsers || [])
-      .filter(u => {
-        if (!['teacher', 'adviser'].includes(String(u.role || '').toLowerCase())) return false;
-        if (String(u.status || '').toLowerCase() === 'deleted' || String(u.status || '').toLowerCase() === 'inactive') return false;
-        if (editingUserId && String(u.id) === String(editingUserId)) return false;
-        if (editingUsername && String(u.username || '').toLowerCase() === editingUsername) return false;
-        return true;
-      })
-      .map(u => String(u.sectionAssignment || u.section_assignment || u.advisorySection || u.section || '').trim().toLowerCase())
-      .filter(Boolean)
-  );
+  let occupiedSections = computeOccupiedTeacherSections(allUsers, {
+    excludeId: editingUserId,
+    excludeUsername: editingUsername
+  });
 
-  const partnerOptions = (partners || []).map(p => {
-    const pName = p.companyName || p.name || '';
-    const isSel = currentCompany.toLowerCase() === pName.toLowerCase();
-    return `<option value="${escapeHtml(pName)}" ${isSel ? 'selected' : ''}>${escapeHtml(pName)}</option>`;
-  }).join('');
+  const partnerOptions = buildPartnerSelectOptionsHtml(partners, currentCompany);
 
   const editOccupiedCompanyOwners = buildOccupiedMonitorCompanyMap(allUsers, {
     excludeId: editingUserId,
@@ -1643,6 +1690,45 @@ const openEditUserModal = async (initialValues = {}) => {
       initialSection: String(currentSection || '').trim()
     });
 
+    if (refreshPromise) {
+      refreshPromise.then(([freshUsers, freshPartners, freshAcademic]) => {
+        if (!form || !document.body.contains(form)) return;
+        if (Array.isArray(freshUsers) && freshUsers.length > 0) {
+          allUsers = freshUsers;
+          occupiedSections = computeOccupiedTeacherSections(allUsers, {
+            excludeId: editingUserId,
+            excludeUsername: editingUsername
+          });
+          if (!userRecord && (targetId || targetUname)) {
+            userRecord = allUsers.find(u => (targetId && String(u.id) === String(targetId)) || (targetUname && String(u.username).toLowerCase() === targetUname));
+          }
+        }
+        if (Array.isArray(freshPartners) && freshPartners.length > 0) {
+          partners = freshPartners;
+          const compSelect = document.getElementById('editUserCompanyAssignment');
+          if (compSelect) {
+            const curComp = compSelect.value || currentCompany || userRecord?.companyAssignment || userRecord?.company || '';
+            compSelect.innerHTML = `<option value="">-- Select Partner Industry --</option>${buildPartnerSelectOptionsHtml(partners, curComp)}`;
+          }
+        }
+        if (Array.isArray(freshAcademic) && freshAcademic.length > 0) {
+          academicRecords = freshAcademic;
+        }
+        const tSel = document.getElementById('editUserTrackAssignment');
+        const sSel = document.getElementById('editUserSectionAssignment');
+        if (tSel && sSel) {
+          setupTeacherTrackStrandCascading({
+            trackStrandSelect: tSel,
+            sectionSelect: sSel,
+            academicRecords,
+            occupiedSections,
+            initialTrackStrand: tSel.value || String(initialValues.track || initialValues.strand || userRecord?.track || userRecord?.strand || '').trim(),
+            initialSection: sSel.value || String(currentSection || userRecord?.sectionAssignment || userRecord?.section || '').trim()
+          });
+        }
+      }).catch(() => {});
+    }
+
     document.querySelectorAll('[data-admin-cancel-modal]').forEach((btn) => {
       btn.addEventListener('click', closeModal);
     });
@@ -1737,7 +1823,7 @@ const openEditUserModal = async (initialValues = {}) => {
 
       // Refresh current users list to check against latest database state
       try {
-        const latestUsers = await getAllUsers();
+        const latestUsers = await getAllUsers(null, true);
         if (Array.isArray(latestUsers) && latestUsers.length > 0) {
           allUsers = latestUsers;
         }

@@ -5,18 +5,38 @@ import { generateComplexPassword } from '../utils/security.js?v=20261205_v2';
 
 const SEED_USERS = [];
 
+const USERS_CACHE_TTL_MS = 15000;
+let cachedUsersSnapshot = null;
+let cachedUsersActor = '';
+let cachedUsersFetchedAt = 0;
+let inFlightUsersPromise = null;
+
 function getUsers() {
   return load('users') || [];
 }
 
+export function getCachedUsers() {
+  if (Array.isArray(cachedUsersSnapshot) && cachedUsersSnapshot.length > 0) {
+    return cachedUsersSnapshot;
+  }
+  return getUsers();
+}
+
+export function invalidateUsersCache() {
+  cachedUsersSnapshot = null;
+  cachedUsersActor = '';
+  cachedUsersFetchedAt = 0;
+}
+
 function persistUsers(users) {
   save('users', users);
+  cachedUsersSnapshot = users;
   try {
     localStorage.setItem('capstone_users', JSON.stringify(users));
   } catch (e) {}
 }
 
-export async function getAllUsers(currentUser) {
+export async function getAllUsers(currentUser, force = false) {
   let actor = currentUser;
   if (!actor && typeof window !== 'undefined' && window.currentUser) actor = window.currentUser;
   if (!actor && typeof sessionStorage !== 'undefined') {
@@ -24,94 +44,120 @@ export async function getAllUsers(currentUser) {
   }
   const actorUsername = actor?.username || 'admin';
   const actorRole = actor?.role || 'admin';
+  const actorKey = `${actorUsername}:${actorRole}`;
+  const forceRefresh = force === true || Boolean(force && force.force);
 
-  let fetchedUsers = null;
-  let isLiveApi = false;
-  try {
-    const json = await apiRequest(`api/users.php?actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}&_t=${Date.now()}`);
-    if (json && json.success && Array.isArray(json.data)) {
-      fetchedUsers = json.data;
-      isLiveApi = true;
-    }
-  } catch (e) {}
-
-  if (!fetchedUsers || !fetchedUsers.length) {
-    if (!isLiveApi) {
-      fetchedUsers = getUsers();
-    } else {
-      fetchedUsers = [];
-    }
+  if (!forceRefresh && cachedUsersSnapshot && cachedUsersActor === actorKey && (Date.now() - cachedUsersFetchedAt) < USERS_CACHE_TTL_MS) {
+    return cachedUsersSnapshot;
+  }
+  if (!forceRefresh && inFlightUsersPromise && inFlightUsersPromise.actorKey === actorKey) {
+    return inFlightUsersPromise.promise;
   }
 
-  // When live database is connected, MySQL is the authoritative source of truth.
-  // Purge any stale localStorage caches from dropped tables or deleted teachers/students.
-  if (isLiveApi) {
+  const runFetch = (async () => {
+    let fetchedUsers = null;
+    let isLiveApi = false;
     try {
-      const validDbUsernames = new Set(fetchedUsers.map(u => String(u.username || '').toLowerCase()));
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith('capstone_teacher_synced_students_')) {
-          const tUser = k.replace('capstone_teacher_synced_students_', '').toLowerCase();
-          if (!validDbUsernames.has(tUser)) {
-            localStorage.removeItem(k);
+      const json = await apiRequest(`api/users.php?actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}&_t=${Date.now()}`);
+      if (json && json.success && Array.isArray(json.data)) {
+        fetchedUsers = json.data;
+        isLiveApi = true;
+      }
+    } catch (e) {}
+
+    if (!fetchedUsers || !fetchedUsers.length) {
+      if (!isLiveApi) {
+        fetchedUsers = getUsers();
+      } else {
+        fetchedUsers = [];
+      }
+    }
+
+    // When live database is connected, MySQL is the authoritative source of truth.
+    // Purge any stale localStorage caches from dropped tables or deleted teachers/students.
+    if (isLiveApi) {
+      try {
+        const validDbUsernames = new Set(fetchedUsers.map(u => String(u.username || '').toLowerCase()));
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('capstone_teacher_synced_students_')) {
+            const tUser = k.replace('capstone_teacher_synced_students_', '').toLowerCase();
+            if (!validDbUsernames.has(tUser)) {
+              localStorage.removeItem(k);
+            }
           }
         }
-      }
-    } catch (err) {}
-  } else {
-    // Only in offline fallback mode without database connection do we merge local teacher rosters
-    try {
-      const existingUsernames = new Set(fetchedUsers.map(u => String(u.username || '').toLowerCase()));
-      const existingNames = new Set(fetchedUsers.map(u => String(u.fullName || u.full_name || '').toLowerCase()));
+      } catch (err) {}
+    } else {
+      // Only in offline fallback mode without database connection do we merge local teacher rosters
+      try {
+        const existingUsernames = new Set(fetchedUsers.map(u => String(u.username || '').toLowerCase()));
+        const existingNames = new Set(fetchedUsers.map(u => String(u.fullName || u.full_name || '').toLowerCase()));
 
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith('capstone_teacher_synced_students_')) {
-          const stored = JSON.parse(localStorage.getItem(k) || '{}');
-          Object.entries(stored).forEach(([name, data]) => {
-            const cleanName = String(name || '').trim();
-            if (!cleanName || existingNames.has(cleanName.toLowerCase())) return;
-            const pAccount = data?.portalAccount;
-            if (!pAccount || !pAccount.active) return;
-            const prof = data?.profile || {};
-            const uName = (pAccount.username || prof.email?.split('@')[0] || cleanName.toLowerCase().replace(/[^a-z0-9]/g, '.'));
-            if (existingUsernames.has(uName.toLowerCase())) return;
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('capstone_teacher_synced_students_')) {
+            const stored = JSON.parse(localStorage.getItem(k) || '{}');
+            Object.entries(stored).forEach(([name, data]) => {
+              const cleanName = String(name || '').trim();
+              if (!cleanName || existingNames.has(cleanName.toLowerCase())) return;
+              const pAccount = data?.portalAccount;
+              if (!pAccount || !pAccount.active) return;
+              const prof = data?.profile || {};
+              const uName = (pAccount.username || prof.email?.split('@')[0] || cleanName.toLowerCase().replace(/[^a-z0-9]/g, '.'));
+              if (existingUsernames.has(uName.toLowerCase())) return;
 
-            const studentUser = {
-              id: 'local_' + Math.random().toString(36).substr(2, 7),
-              fullName: cleanName,
-              username: uName,
-              email: prof.email || prof.contact || `${uName}@gmail.com`,
-              role: 'student',
-              status: 'active',
-              lrn: prof.lrn || '',
-              track: prof.track || 'TVL-ICT',
-              section: prof.section || 'A',
-              companyAssignment: prof.company || '',
-              company: prof.company || '',
-              teacherName: prof.teacherName || '',
-              teacherUsername: prof.teacherUsername || k.replace('capstone_teacher_synced_students_', ''),
-              teacherId: prof.teacherId || null,
-              createdAt: new Date().toISOString()
-            };
-            fetchedUsers.push(studentUser);
-            existingNames.add(cleanName.toLowerCase());
-            existingUsernames.add(uName.toLowerCase());
-          });
+              const studentUser = {
+                id: 'local_' + Math.random().toString(36).substr(2, 7),
+                fullName: cleanName,
+                username: uName,
+                email: prof.email || prof.contact || `${uName}@gmail.com`,
+                role: 'student',
+                status: 'active',
+                lrn: prof.lrn || '',
+                track: prof.track || 'TVL-ICT',
+                section: prof.section || 'A',
+                companyAssignment: prof.company || '',
+                company: prof.company || '',
+                teacherName: prof.teacherName || '',
+                teacherUsername: prof.teacherUsername || k.replace('capstone_teacher_synced_students_', ''),
+                teacherId: prof.teacherId || null,
+                createdAt: new Date().toISOString()
+              };
+              fetchedUsers.push(studentUser);
+              existingNames.add(cleanName.toLowerCase());
+              existingUsernames.add(uName.toLowerCase());
+            });
+          }
         }
-      }
-    } catch (err) {}
+      } catch (err) {}
+    }
+
+    // Permanent removal: Student Trainee must NEVER appear or be revived
+    fetchedUsers = (fetchedUsers || []).filter(u => {
+      const fn = String(u.fullName || u.full_name || '').trim().toLowerCase();
+      const un = String(u.username || '').trim().toLowerCase();
+      return fn !== 'student trainee' && !fn.includes('trainee') && un !== 'student';
+    });
+
+    persistUsers(fetchedUsers);
+    if (isLiveApi) {
+      cachedUsersActor = actorKey;
+      cachedUsersFetchedAt = Date.now();
+    }
+    return fetchedUsers;
+  })();
+
+  if (!forceRefresh) {
+    inFlightUsersPromise = { actorKey, promise: runFetch };
   }
-
-  // Permanent removal: Student Trainee must NEVER appear or be revived
-  fetchedUsers = (fetchedUsers || []).filter(u => {
-    const fn = String(u.fullName || u.full_name || '').trim().toLowerCase();
-    const un = String(u.username || '').trim().toLowerCase();
-    return fn !== 'student trainee' && !fn.includes('trainee') && un !== 'student';
-  });
-
-  persistUsers(fetchedUsers);
-  return fetchedUsers;
+  try {
+    return await runFetch;
+  } finally {
+    if (inFlightUsersPromise && inFlightUsersPromise.promise === runFetch) {
+      inFlightUsersPromise = null;
+    }
+  }
 }
 
 export async function getUserByUsername(username, currentUser) {
@@ -184,6 +230,7 @@ export async function createUser(data = {}, currentUser) {
       body: JSON.stringify(payload)
     });
     if (json && json.success && json.data) {
+      invalidateUsersCache();
       const users = getUsers();
       users.unshift(json.data);
       persistUsers(users);
@@ -290,6 +337,7 @@ export async function updateUser(id, data = {}, currentUser) {
       body: JSON.stringify(payload)
     });
     if (json && json.success && json.data) {
+      invalidateUsersCache();
       const users = getUsers();
       const idx = users.findIndex((u) => String(u.id) === String(id));
       if (idx !== -1) users[idx] = json.data;
@@ -362,6 +410,7 @@ export async function deleteUser(id, currentUser) {
     // Continue even if database 404s (e.g. user was only local or already deleted)
   }
 
+  invalidateUsersCache();
   const users = getUsers().filter((user) =>
     String(user.id).toLowerCase().trim() !== targetStr &&
     String(user.username || '').toLowerCase().trim() !== targetStr &&

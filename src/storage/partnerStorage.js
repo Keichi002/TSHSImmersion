@@ -3,12 +3,30 @@ import { load, save, seedIfEmpty, nextId, findById } from './localStore.js';
 
 const SEED_PARTNERS = [];
 
+const PARTNERS_CACHE_TTL_MS = 15000;
+let cachedPartnersSnapshot = null;
+let cachedPartnersFetchedAt = 0;
+let inFlightPartnersPromise = null;
+
 function getPartners() {
   return load('partners') || [];
 }
 
+export function getCachedPartners() {
+  if (Array.isArray(cachedPartnersSnapshot) && cachedPartnersSnapshot.length > 0) {
+    return cachedPartnersSnapshot;
+  }
+  return getPartners();
+}
+
+export function invalidatePartnersCache() {
+  cachedPartnersSnapshot = null;
+  cachedPartnersFetchedAt = 0;
+}
+
 function persistPartners(partners) {
   save('partners', partners);
+  cachedPartnersSnapshot = partners;
 }
 
 function getActorParams(currentUser) {
@@ -27,16 +45,43 @@ function getActorParams(currentUser) {
   return { actorUsername: username, actorRole: role, actorId: userId };
 }
 
-export async function getAllPartners(currentUser) {
+let cachedPartnersActor = '';
+
+export async function getAllPartners(currentUser, force = false) {
   const { actorUsername, actorRole } = getActorParams(currentUser);
+  const actorKey = `${actorUsername}:${actorRole}`;
+  const forceRefresh = force === true || Boolean(force && force.force);
+
+  if (!forceRefresh && cachedPartnersSnapshot && cachedPartnersActor === actorKey && (Date.now() - cachedPartnersFetchedAt) < PARTNERS_CACHE_TTL_MS) {
+    return cachedPartnersSnapshot;
+  }
+  if (!forceRefresh && inFlightPartnersPromise && inFlightPartnersPromise.actorKey === actorKey) {
+    return inFlightPartnersPromise.promise;
+  }
+
+  const runFetch = (async () => {
+    try {
+      const json = await apiRequest(`api/partners.php?actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}`);
+      if (json && json.success && Array.isArray(json.data)) {
+        persistPartners(json.data);
+        cachedPartnersActor = actorKey;
+        cachedPartnersFetchedAt = Date.now();
+        return json.data;
+      }
+    } catch (e) {}
+    return getPartners();
+  })();
+
+  if (!forceRefresh) {
+    inFlightPartnersPromise = { actorKey, promise: runFetch };
+  }
   try {
-    const json = await apiRequest(`api/partners.php?actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}`);
-    if (json && json.success && Array.isArray(json.data)) {
-      persistPartners(json.data);
-      return json.data;
+    return await runFetch;
+  } finally {
+    if (inFlightPartnersPromise && inFlightPartnersPromise.promise === runFetch) {
+      inFlightPartnersPromise = null;
     }
-  } catch (e) {}
-  return getPartners();
+  }
 }
 
 export async function getPartnerById(id, currentUser) {
@@ -74,6 +119,7 @@ export async function createPartner(data = {}, currentUser) {
       body: JSON.stringify(payload)
     });
     if (json && json.success && json.data) {
+      invalidatePartnersCache();
       const partners = getPartners();
       partners.unshift(json.data);
       persistPartners(partners);
@@ -128,6 +174,7 @@ export async function updatePartner(id, data = {}, currentUser) {
       body: JSON.stringify(payload)
     });
     if (json && json.success && json.data) {
+      invalidatePartnersCache();
       const partners = getPartners();
       const idx = partners.findIndex((p) => String(p.id) === String(id));
       if (idx !== -1) partners[idx] = json.data;
@@ -170,6 +217,7 @@ export async function deletePartner(id, currentUser) {
       body: JSON.stringify({ actorUsername, actorRole, actorId })
     });
     if (json && json.success) {
+      invalidatePartnersCache();
       const partners = getPartners().filter((p) => String(p.id) !== String(id));
       persistPartners(partners);
       return true;

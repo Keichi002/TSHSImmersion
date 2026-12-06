@@ -27,26 +27,67 @@ export function deduplicateAcademicRecords(records = []) {
   return [...map.values()];
 }
 
+const ACADEMIC_CACHE_TTL_MS = 15000;
+let cachedAcademicSnapshot = null;
+let cachedAcademicFetchedAt = 0;
+let inFlightAcademicPromise = null;
+
 function getAcademicFallback() {
   return deduplicateAcademicRecords(load('academic') || []);
 }
 
-function persistAcademicFallback(records) {
-  save('academic', deduplicateAcademicRecords(records));
+export function getCachedAcademicRecords() {
+  if (Array.isArray(cachedAcademicSnapshot) && cachedAcademicSnapshot.length > 0) {
+    return cachedAcademicSnapshot;
+  }
+  return getAcademicFallback();
 }
 
-export async function getAllAcademicRecords() {
-  try {
-    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
-      const json = await apiRequest('api/academic.php');
-      if (json && json.success && Array.isArray(json.data)) {
-        const clean = deduplicateAcademicRecords(json.data);
-        persistAcademicFallback(clean);
-        return clean;
+export function invalidateAcademicCache() {
+  cachedAcademicSnapshot = null;
+  cachedAcademicFetchedAt = 0;
+}
+
+function persistAcademicFallback(records) {
+  const clean = deduplicateAcademicRecords(records);
+  save('academic', clean);
+  cachedAcademicSnapshot = clean;
+}
+
+export async function getAllAcademicRecords(force = false) {
+  const forceRefresh = force === true || Boolean(force && force.force);
+  if (!forceRefresh && cachedAcademicSnapshot && (Date.now() - cachedAcademicFetchedAt) < ACADEMIC_CACHE_TTL_MS) {
+    return cachedAcademicSnapshot;
+  }
+  if (!forceRefresh && inFlightAcademicPromise) {
+    return inFlightAcademicPromise;
+  }
+
+  const runFetch = (async () => {
+    try {
+      if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+        const json = await apiRequest('api/academic.php');
+        if (json && json.success && Array.isArray(json.data)) {
+          const clean = deduplicateAcademicRecords(json.data);
+          persistAcademicFallback(clean);
+          cachedAcademicFetchedAt = Date.now();
+          return clean;
+        }
       }
+    } catch (e) {}
+    return getAcademicFallback();
+  })();
+
+  if (!forceRefresh) {
+    inFlightAcademicPromise = runFetch;
+  }
+  try {
+    return await runFetch;
+  } finally {
+    if (inFlightAcademicPromise === runFetch) {
+      inFlightAcademicPromise = null;
     }
-  } catch (e) {}
-  return getAcademicFallback();
+  }
 }
 
 export async function getAcademicRecordById(id, currentUser) {
@@ -87,6 +128,7 @@ export async function createAcademicRecord(data = {}, currentUser) {
         })
       });
       if (json && json.success && json.data) {
+        invalidateAcademicCache();
         const created = json.data;
         const all = getAcademicFallback();
         all.push(created);
@@ -147,6 +189,7 @@ export async function updateAcademicRecord(id, data = {}, currentUser) {
         })
       });
       if (json && json.success && json.data) {
+        invalidateAcademicCache();
         const all = getAcademicFallback();
         const target = all.find((r) => String(r.id) === String(id));
         if (target) Object.assign(target, json.data);
@@ -206,6 +249,7 @@ export async function deleteAcademicRecord(idOrQuery, currentUser) {
       });
       const json = await res.json();
       if (json && json.success) {
+        invalidateAcademicCache();
         let records = getAcademicFallback();
         if (isObj) {
           records = records.filter(r => {
