@@ -958,15 +958,13 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
 
     const updateSuggestedUsername = () => {
       if (usernameInput && usernameInput.dataset.userEdited === '1') return;
+      const first = firstNameInput ? firstNameInput.value.trim() : '';
+      const last = lastNameInput ? lastNameInput.value.trim() : '';
       let handle = '';
-      if (emailInput && emailInput.value.includes('@')) {
+      if (first || last) {
+        handle = `${first} ${last}`.trim().toLowerCase().replace(/\s+/g, '.').replace(/[^a-z0-9_.]/g, '');
+      } else if (emailInput && emailInput.value.includes('@')) {
         handle = emailInput.value.split('@')[0].toLowerCase().replace(/[^a-z0-9_.]/g, '');
-      } else {
-        const first = firstNameInput ? firstNameInput.value.trim() : '';
-        const last = lastNameInput ? lastNameInput.value.trim() : '';
-        if (first || last) {
-          handle = `${first} ${last}`.trim().toLowerCase().replace(/\s+/g, '.').replace(/[^a-z0-9_.]/g, '');
-        }
       }
       if (handle && handle !== 'admin' && usernameInput) {
         usernameInput.value = handle;
