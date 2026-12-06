@@ -40,8 +40,8 @@ import {
   hasStudentCompletedDocs,
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261206_v10';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261128_v3';
+} from './teacherData.js?v=20261206_v20';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261206_v20';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
@@ -55,9 +55,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261205_v2';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261205_v3';
+} from './actions/teacherStudentBulkDelete.js?v=20261206_v20';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261206_v20';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261206_v20';
 
 if (typeof window !== 'undefined') {
   window.showBulkCreateStudentAccountsModal = showBulkCreateStudentAccountsModal;

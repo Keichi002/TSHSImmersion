@@ -495,6 +495,7 @@ if (typeof window !== 'undefined') {
 
 let isSyncingTeacherData = false;
 let lastTeacherSyncTime = 0;
+let teacherSyncSeq = 0;
 
 export function syncTeacherDataFromDatabase(currentUser, force = false) {
   const now = Date.now();
@@ -503,6 +504,7 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
   }
   isSyncingTeacherData = true;
   lastTeacherSyncTime = now;
+  const mySyncSeq = ++teacherSyncSeq;
 
   let sessionUser = {};
   try { sessionUser = JSON.parse(sessionStorage.getItem('user') || '{}'); } catch(e) {}
@@ -515,14 +517,15 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
   const teacherRole = String(resolvedTeacher?.role || 'teacher').toLowerCase();
   const teacherSection = String(resolvedTeacher?.sectionAssignment || resolvedTeacher?.section || resolvedTeacher?.advisorySection || '').trim().toLowerCase();
   const teacherTrack = String(resolvedTeacher?.track || resolvedTeacher?.strand || '').trim().toLowerCase();
-  const teacherQuery = `?teacher_username=${encodeURIComponent(teacherUser)}&teacher_id=${encodeURIComponent(teacherId)}&teacher_name=${encodeURIComponent(teacherName)}&actorUsername=${encodeURIComponent(teacherUser)}&actorRole=${encodeURIComponent(teacherRole)}&actorId=${encodeURIComponent(teacherId)}`;
+  const teacherQuery = `?teacher_username=${encodeURIComponent(teacherUser)}&teacher_id=${encodeURIComponent(teacherId)}&teacher_name=${encodeURIComponent(teacherName)}&actorUsername=${encodeURIComponent(teacherUser)}&actorRole=${encodeURIComponent(teacherRole)}&actorId=${encodeURIComponent(teacherId)}&_t=${Date.now()}`;
 
   for (const name of DUMMY_NAMES) {
     delete studentProfiles[name];
   }
 
   // 1. Sync Assigned Students from MySQL for this Teacher
-  const pStudents = fetch(getApiEndpoint(`api/students.php${teacherQuery}`)).then(r => r.json()).then(res => {
+  const pStudents = fetch(getApiEndpoint(`api/students.php${teacherQuery}`), { cache: 'no-store' }).then(r => r.json()).then(res => {
+    if (mySyncSeq !== teacherSyncSeq) return;
     if (res.success && Array.isArray(res.data)) {
       let changed = false;
       const dbNames = new Set(res.data.map(s => (s.full_name || s.fullName || '').trim().toLowerCase()).filter(Boolean));
@@ -841,7 +844,9 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
   }).catch(() => {});
 
   return Promise.allSettled([pStudents, pDtr, pReports, pEvals, pTransfers, pFiles, pSentAnnouncements, pCustomActs]).finally(() => {
-    isSyncingTeacherData = false;
+    if (mySyncSeq === teacherSyncSeq) {
+      isSyncingTeacherData = false;
+    }
   });
 }
 
