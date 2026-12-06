@@ -1083,18 +1083,28 @@
 
    
   .notification-dropdown {
+    position: fixed !important;
+    top: 62px !important;
     left: 10px !important;
     right: 10px !important;
     width: auto !important;
     max-width: none !important;
+    max-height: calc(100vh - 76px) !important;
+    overflow-y: auto !important;
+    z-index: 1000 !important;
   }
 
    
   .profile-menu-dropdown {
+    position: fixed !important;
+    top: 62px !important;
     left: 10px !important;
     right: 10px !important;
     width: auto !important;
     max-width: none !important;
+    max-height: calc(100vh - 76px) !important;
+    overflow-y: auto !important;
+    z-index: 1000 !important;
   }
 
    
@@ -1122,7 +1132,7 @@
 
 @media (max-width: 480px) {
   .kpi-grid {
-    grid-template-columns: repeat(2, 1fr) !important;
+    grid-template-columns: repeat(2, 1fr);
   }
 
   .kpi-card {
@@ -1139,7 +1149,7 @@
 
   .journal-stats-grid,
   .module-stats-grid {
-    grid-template-columns: repeat(2, 1fr) !important;
+    grid-template-columns: repeat(2, 1fr);
   }
 
   .journal-stat-card strong {
@@ -1147,7 +1157,7 @@
   }
 
   .student-metric-grid {
-    grid-template-columns: repeat(3, 1fr) !important;
+    grid-template-columns: repeat(2, 1fr);
   }
 
   .progress-cards-grid {
@@ -1274,6 +1284,8 @@
 
   .notification-dropdown,
   .profile-menu-dropdown {
+    position: fixed !important;
+    top: 62px !important;
     left: 8px !important;
     right: 8px !important;
     width: auto !important;
@@ -1643,6 +1655,15 @@
 
 
 
+@media (max-width: 1024px) {
+  .teacher-dashboard-metrics,
+  .admin-highlight-grid,
+  .supervisor-dashboard-metrics {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+}
+
 @media (max-width: 768px) {
   .teacher-dashboard-metrics,
   .admin-highlight-grid,
@@ -1652,12 +1673,18 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 540px) {
   .teacher-dashboard-metrics,
   .admin-highlight-grid,
   .supervisor-dashboard-metrics {
     grid-template-columns: 1fr;
     gap: 10px;
+  }
+  .modal-body [style*="grid-template-columns:1fr 1fr"],
+  .modal-body [style*="grid-template-columns: 1fr 1fr"],
+  .modal-body [style*="grid-template-columns:repeat(2"],
+  .modal-body [style*="grid-template-columns: repeat(2"] {
+    grid-template-columns: 1fr !important;
   }
 }
 
@@ -1721,8 +1748,8 @@
 
 @media (max-width: 480px) {
   .student-metric-grid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
   }
   .student-metric-card {
     padding: 10px 8px;
@@ -2000,6 +2027,8 @@
   }
   .notification-dropdown,
   .profile-menu-dropdown {
+    position: fixed !important;
+    top: 58px !important;
     left: 6px !important;
     right: 6px !important;
     width: auto !important;
@@ -2340,8 +2369,12 @@
 [data-theme='dark'] .bg-white {
   background: var(--c-surface, #1e293b) !important;
 }
-[data-theme='dark'] .bg-slate-50 {
+[data-theme='dark'] .bg-slate-50,
+[data-theme='dark'] .bg-slate-100 {
   background: var(--c-surface-alt, #152033) !important;
+}
+[data-theme='dark'] .bg-blue-50 {
+  background: rgba(59, 130, 246, 0.15) !important;
 }
 [data-theme='dark'] .text-slate-700,
 [data-theme='dark'] .text-slate-800 {

@@ -1183,12 +1183,10 @@
 }
 
 /* 7. Universal Inline Style Dark Overrides */
+[data-theme='dark'] [style*="background:#fff"],
+[data-theme='dark'] [style*="background: #fff"],
 [data-theme='dark'] [style*="background:#ffffff"],
-[data-theme='dark'] [style*="background: #ffffff"],
-[data-theme='dark'] [style*="background:#fff;"],
-[data-theme='dark'] [style*="background: #fff;"],
-[data-theme='dark'] [style*="background:#fff "],
-[data-theme='dark'] [style*="background: #fff "] {
+[data-theme='dark'] [style*="background: #ffffff"] {
   background: #1e293b !important;
   border-color: #334155 !important;
 }
@@ -1196,7 +1194,15 @@
 [data-theme='dark'] [style*="background:#f8fafc"],
 [data-theme='dark'] [style*="background: #f8fafc"],
 [data-theme='dark'] [style*="background:#f1f5f9"],
-[data-theme='dark'] [style*="background: #f1f5f9"] {
+[data-theme='dark'] [style*="background: #f1f5f9"],
+[data-theme='dark'] [style*="background:#fafbfc"],
+[data-theme='dark'] [style*="background: #fafbfc"],
+[data-theme='dark'] [style*="background:#fafbfe"],
+[data-theme='dark'] [style*="background: #fafbfe"],
+[data-theme='dark'] [style*="background:#f9fafb"],
+[data-theme='dark'] [style*="background: #f9fafb"],
+[data-theme='dark'] [style*="background:#eef2f7"],
+[data-theme='dark'] [style*="background: #eef2f7"] {
   background: #152033 !important;
   border-color: #334155 !important;
 }
@@ -1206,14 +1212,22 @@
 [data-theme='dark'] [style*="color:#1e293b"],
 [data-theme='dark'] [style*="color: #1e293b"],
 [data-theme='dark'] [style*="color:#182f4c"],
-[data-theme='dark'] [style*="color: #182f4c"] {
+[data-theme='dark'] [style*="color: #182f4c"],
+[data-theme='dark'] [style*="color:#1e3a5f"],
+[data-theme='dark'] [style*="color: #1e3a5f"],
+[data-theme='dark'] [style*="color:#111827"],
+[data-theme='dark'] [style*="color: #111827"] {
   color: #f8fafc !important;
 }
 
 [data-theme='dark'] [style*="color:#334155"],
 [data-theme='dark'] [style*="color: #334155"],
 [data-theme='dark'] [style*="color:#475569"],
-[data-theme='dark'] [style*="color: #475569"] {
+[data-theme='dark'] [style*="color: #475569"],
+[data-theme='dark'] [style*="color:#374151"],
+[data-theme='dark'] [style*="color: #374151"],
+[data-theme='dark'] [style*="color:#4b5563"],
+[data-theme='dark'] [style*="color: #4b5563"] {
   color: #cbd5e1 !important;
 }
 
@@ -1222,17 +1236,11 @@
   color: #94a3b8 !important;
 }
 
-[data-theme='dark'] [style*="border:1px solid #e2e8f0"],
-[data-theme='dark'] [style*="border: 1px solid #e2e8f0"],
-[data-theme='dark'] [style*="border:1px solid #cbd5e1"],
-[data-theme='dark'] [style*="border: 1px solid #cbd5e1"] {
-  border-color: #334155 !important;
-}
-
-[data-theme='dark'] [style*="border:2px solid #e2e8f0"],
-[data-theme='dark'] [style*="border: 2px solid #e2e8f0"],
-[data-theme='dark'] [style*="border-bottom:2px solid #e2e8f0"],
-[data-theme='dark'] [style*="border-bottom: 2px solid #e2e8f0"] {
+[data-theme='dark'] [style*="1px solid #e2e8f0"],
+[data-theme='dark'] [style*="1px solid #cbd5e1"],
+[data-theme='dark'] [style*="1px solid #f1f5f9"],
+[data-theme='dark'] [style*="2px solid #e2e8f0"],
+[data-theme='dark'] [style*="2px solid #cbd5e1"] {
   border-color: #334155 !important;
 }
 
@@ -1282,6 +1290,12 @@
 
 [data-theme='dark'] [style*="color:#065f46"],
 [data-theme='dark'] [style*="color: #065f46"],
+[data-theme='dark'] [style*="color:#15803d"],
+[data-theme='dark'] [style*="color: #15803d"],
+[data-theme='dark'] [style*="color:#059669"],
+[data-theme='dark'] [style*="color: #059669"],
+[data-theme='dark'] [style*="color:#16a34a"],
+[data-theme='dark'] [style*="color: #16a34a"],
 [data-theme='dark'] [style*="color:#166534"],
 [data-theme='dark'] [style*="color: #166534"],
 [data-theme='dark'] [style*="color:#14532d"],
@@ -1291,6 +1305,12 @@
 
 [data-theme='dark'] [style*="color:#1e40af"],
 [data-theme='dark'] [style*="color: #1e40af"],
+[data-theme='dark'] [style*="color:#1e3a8a"],
+[data-theme='dark'] [style*="color: #1e3a8a"],
+[data-theme='dark'] [style*="color:#0369a1"],
+[data-theme='dark'] [style*="color: #0369a1"],
+[data-theme='dark'] [style*="color:#0284c7"],
+[data-theme='dark'] [style*="color: #0284c7"],
 [data-theme='dark'] [style*="color:#1d4ed8"],
 [data-theme='dark'] [style*="color: #1d4ed8"] {
   color: #93c5fd !important;
@@ -1298,13 +1318,21 @@
 
 /* Alert & Notice Tinted Backgrounds in Dark Mode */
 [data-theme='dark'] [style*="background:#ecfdf5"],
-[data-theme='dark'] [style*="background: #ecfdf5"] {
+[data-theme='dark'] [style*="background: #ecfdf5"],
+[data-theme='dark'] [style*="background:#f0fdf4"],
+[data-theme='dark'] [style*="background: #f0fdf4"],
+[data-theme='dark'] [style*="background:#dcfce7"],
+[data-theme='dark'] [style*="background: #dcfce7"] {
   background: rgba(34, 197, 94, 0.15) !important;
   border-color: rgba(34, 197, 94, 0.35) !important;
 }
 
 [data-theme='dark'] [style*="background:#fffbeb"],
 [data-theme='dark'] [style*="background: #fffbeb"],
+[data-theme='dark'] [style*="background:#fffdf5"],
+[data-theme='dark'] [style*="background: #fffdf5"],
+[data-theme='dark'] [style*="background:#fef3c7"],
+[data-theme='dark'] [style*="background: #fef3c7"],
 [data-theme='dark'] [style*="background:#fff7ed"],
 [data-theme='dark'] [style*="background: #fff7ed"] {
   background: rgba(245, 158, 11, 0.15) !important;
@@ -1313,6 +1341,8 @@
 
 [data-theme='dark'] [style*="background:#fef2f2"],
 [data-theme='dark'] [style*="background: #fef2f2"],
+[data-theme='dark'] [style*="background:#fee2e2"],
+[data-theme='dark'] [style*="background: #fee2e2"],
 [data-theme='dark'] [style*="background:#fdeaea"],
 [data-theme='dark'] [style*="background: #fdeaea"] {
   background: rgba(239, 68, 68, 0.15) !important;
@@ -1321,6 +1351,10 @@
 
 [data-theme='dark'] [style*="background:#eff6ff"],
 [data-theme='dark'] [style*="background: #eff6ff"],
+[data-theme='dark'] [style*="background:#dbeafe"],
+[data-theme='dark'] [style*="background: #dbeafe"],
+[data-theme='dark'] [style*="background:#e0f2fe"],
+[data-theme='dark'] [style*="background: #e0f2fe"],
 [data-theme='dark'] [style*="background:#e3ebf4"],
 [data-theme='dark'] [style*="background: #e3ebf4"],
 [data-theme='dark'] [style*="background:#f2f6fb"],

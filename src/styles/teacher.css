@@ -58,34 +58,34 @@
 }
 .teacher-dashboard-metrics,
 .supervisor-dashboard-metrics {
-  display: grid !important;
-  grid-template-columns: repeat(4, 1fr) !important;
-  gap: 20px !important;
-  align-items: stretch !important;
-  margin-bottom: 24px !important;
-  grid-column: span 12 !important;
-  width: 100% !important;
-  box-sizing: border-box !important;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+  align-items: stretch;
+  margin-bottom: 24px;
+  grid-column: span 12;
+  width: 100%;
+  box-sizing: border-box;
 }
 .admin-highlight-grid {
-  display: grid !important;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)) !important;
-  gap: 20px !important;
-  align-items: stretch !important;
-  margin-bottom: 24px !important;
-  grid-column: span 12 !important;
-  width: 100% !important;
-  box-sizing: border-box !important;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+  align-items: stretch;
+  margin-bottom: 24px;
+  grid-column: span 12;
+  width: 100%;
+  box-sizing: border-box;
 }
 .admin-highlight-grid > :only-child {
-  grid-column: 1 / -1 !important;
+  grid-column: 1 / -1;
 }
 .teacher-dashboard-metrics > *,
 .supervisor-dashboard-metrics > *,
 .admin-highlight-grid > * {
-  grid-column: auto !important;
-  width: 100% !important;
-  box-sizing: border-box !important;
+  grid-column: auto;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 @media (max-width: 1024px) {
@@ -293,6 +293,15 @@
 .teacher-list.teacher-activity-list li.teacher-activity-item:hover {
   background: #ffffff;
   border-color: #cbd5e1;
+}
+[data-theme='dark'] .teacher-list.teacher-activity-list li.teacher-activity-item {
+  background: #152033;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+[data-theme='dark'] .teacher-list.teacher-activity-list li.teacher-activity-item:hover {
+  background: #253347;
+  border-color: #475569;
 }
 .teacher-activity-icon {
   width: 36px;

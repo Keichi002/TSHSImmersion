@@ -1653,7 +1653,7 @@ td .btn,
   position: fixed;
   right: var(--space-5);
   bottom: var(--space-5);
-  z-index: var(--z-toast);
+  z-index: 100010;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -1730,6 +1730,15 @@ td .btn,
 }
 .notification-pref-item:hover {
   background: #fafbfc;
+}
+[data-theme='dark'] .notification-pref-item:hover {
+  background: #152033;
+}
+[data-theme='dark'] .notification-type,
+[data-theme='dark'] .announcement-type {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.35);
 }
 .notification-pref-icon {
   width: 40px;
