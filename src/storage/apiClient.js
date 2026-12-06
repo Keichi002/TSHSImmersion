@@ -109,7 +109,22 @@ if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
         }
       }
 
-      return origFetch(nextInput, nextInit);
+      return origFetch(nextInput, nextInit).then((res) => {
+        if (res && res.status === 403 && rewrittenApi) {
+          try {
+            res.clone().json().then((errData) => {
+              if (
+                errData &&
+                (errData.code === 'ACCOUNT_DEACTIVATED' || errData.forceLogout === true) &&
+                typeof window.__capstoneForceLogoutOnDeactivation === 'function'
+              ) {
+                window.__capstoneForceLogoutOnDeactivation(errData.error || errData.message);
+              }
+            }).catch(() => {});
+          } catch (e) {}
+        }
+        return res;
+      });
     };
   }
 }

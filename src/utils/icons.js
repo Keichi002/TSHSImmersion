@@ -83,6 +83,7 @@ const NAV_ICON_MAP = {
   'Guidelines': 'circle-question',
   'User Management': 'users-gear',
   'User Accounts': 'users-gear',
+  'Supervisor ID Verification': 'id-card',
   'Academic Setup': 'school',
   'Host Company Change Requests': 'arrows-rotate',
   'Partner Industry Management': 'building',

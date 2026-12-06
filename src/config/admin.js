@@ -3,6 +3,7 @@ export default {
   nav: [
     'Dashboard',
     'User Accounts',
+    'Supervisor ID Verification',
     'Academic Setup',
     'Partner Industries & MOA',
     'Reports & Analytics',
@@ -67,6 +68,13 @@ export default {
         rows: []
       },
       filters: ['Search users', 'Filter by role', 'Filter by status']
+    },
+    'Supervisor ID Verification': {
+      hero: {
+        title: 'Supervisor ID Verification',
+        subtitle: 'Inspect submitted government-issued IDs and masked BIR TINs from industry supervisors.',
+        badge: 'RA 10173 Accreditation Review'
+      }
     },
     'Academic Setup': {
       hero: {

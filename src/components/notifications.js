@@ -148,7 +148,21 @@ export async function fetchLiveNotifications() {
       signal: controller.signal
     });
     clearTimeout(timeoutId);
-    if (!res.ok) return;
+    if (!res.ok) {
+      if (res.status === 403) {
+        try {
+          const errJson = await res.json();
+          if (
+            errJson &&
+            (errJson.code === 'ACCOUNT_DEACTIVATED' || errJson.forceLogout === true) &&
+            typeof window.__capstoneForceLogoutOnDeactivation === 'function'
+          ) {
+            window.__capstoneForceLogoutOnDeactivation(errJson.error || errJson.message);
+          }
+        } catch (e) {}
+      }
+      return;
+    }
     const json = await res.json();
     if (json && json.success) {
       window.__liveNotifications = Array.isArray(json.data) ? json.data : [];
@@ -199,7 +213,11 @@ function getStoredNotifications() {
     let icon = 'bell';
     let category = 'general';
 
-    if (type.includes('announcement') || title.includes('announcement')) {
+    if (type.includes('supervisor_id') || title.includes('supervisor id')) {
+      tone = title.includes('returned') ? 'danger' : (title.includes('verified') ? 'success' : 'info');
+      icon = 'id-card';
+      category = 'supervisor_verification';
+    } else if (type.includes('announcement') || title.includes('announcement')) {
       tone = title.includes('urgent') ? 'danger' : (title.includes('important') || title.includes('reminder')) ? 'warning' : 'info';
       icon = 'bullhorn';
       category = 'announcements';
@@ -574,7 +592,9 @@ window.handleNotificationItemClick = function(category, notifId = null) {
       navigateToSection('Dashboard');
     }
   } else if (role === 'supervisor') {
-    if (category === 'moa') {
+    if (category === 'supervisor_verification') {
+      navigateToSection('Profile');
+    } else if (category === 'moa') {
       navigateToSection('MOA');
     } else if (category === 'documents') {
       navigateToSection('Assigned Student');
@@ -586,6 +606,16 @@ window.handleNotificationItemClick = function(category, notifId = null) {
       navigateToSection('Evaluation & Feedback');
     } else {
       navigateToSection('Dashboard Overview');
+    }
+  } else if (role === 'admin') {
+    if (category === 'supervisor_verification') {
+      navigateToSection('Supervisor ID Verification');
+    } else if (category === 'moa') {
+      navigateToSection('Partner Industries & MOA');
+    } else if (category === 'evaluations') {
+      navigateToSection('Performance Evaluation');
+    } else {
+      navigateToSection('Dashboard');
     }
   } else if (role === 'student') {
     if (category === 'documents') {

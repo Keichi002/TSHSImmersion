@@ -1,7 +1,7 @@
 import { openModal, closeModal } from '../../utils/security.js?v=20261205_v2';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../utils/icons.js';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261205_v15';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261206_v5';
 import { getAllUsers } from '../../storage/userStorage.js?v=20261205_v11';
 import { getAllPartners } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getAllTracks } from '../../storage/trackStorage.js';
@@ -13,6 +13,7 @@ import { getAllEvaluations } from '../../storage/evaluationStorage.js';
 import { getAllAnnouncements } from '../../storage/announcementStorage.js?v=20260921_v2';
 import { getSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
+import { renderAdminSupervisorVerificationShell } from './adminSupervisorVerification.js?v=20261206_v5';
 
 
 export function renderAdminWorkspace(currentUser, section) {
@@ -386,6 +387,9 @@ export function renderAdminWorkspace(currentUser, section) {
         </button>
         <button class="admin-btn admin-btn-secondary" type="button" data-admin-action="send-all-accounts" data-modal-title="Send All User Accounts" style="background:#0f766e; color:#ffffff; border:none; font-weight:700;">
           <i class="fa-solid fa-paper-plane"></i> Send All User Accounts
+        </button>
+        <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminNavigateToSection('Supervisor ID Verification')" style="display:inline-flex; align-items:center; gap:6px; font-weight:600;">
+          <i class="fa-solid fa-id-card"></i> Review Supervisor IDs
         </button>
       </div>
 
@@ -771,6 +775,8 @@ export function renderAdminWorkspace(currentUser, section) {
   switch (section) {
     case 'User Accounts':
       return renderUserAccounts();
+    case 'Supervisor ID Verification':
+      return renderAdminSupervisorVerificationShell();
     case 'Academic Setup':
       return renderAcademicSetup();
     case 'Host Company Change Requests':

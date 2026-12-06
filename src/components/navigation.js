@@ -1,5 +1,5 @@
 import { sanitizeHTML, showToast } from '../utils/security.js?v=20260922_v1';
-import { faIcon, navIcon } from '../utils/icons.js?v=20261112_v1';
+import { faIcon, navIcon } from '../utils/icons.js?v=20261206_v5';
 
 let navContext = window.__capstoneNavContext || {
   getUser: () => window.currentUser || null,

@@ -14,6 +14,7 @@ import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../utils/icons.js';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261123_v2';
 import { purgeLocalStudentCaches } from '../../utils/studentBulkCleanup.js';
+import { BRIDGE_EVENTS, emitBridgeEvent } from '../../storage/connectivityBridge.js';
 
 function escapeHtml(value) {
   const AMP = '&' + 'amp;';
@@ -2241,6 +2242,10 @@ if (typeof window !== 'undefined') {
       });
       const json = await res.json();
       if (json && json.success) {
+        if (String(targetStatus).toLowerCase() !== 'active') {
+          const usernames = checked.map(cb => cb.dataset.username).filter(Boolean);
+          emitBridgeEvent(BRIDGE_EVENTS.USER_DEACTIVATED, { userIds, usernames, status: targetStatus });
+        }
         showToast(json.data?.message || `Successfully updated ${userIds.length} account(s) to ${targetStatus}.`, 'success');
         refreshAdminWorkspace();
       } else {
@@ -2451,6 +2456,14 @@ if (typeof window !== 'undefined') {
     try {
       const currentUser = window.currentUser || {};
       await updateUser(userId || username, { status: targetStatus }, currentUser);
+      if (String(targetStatus).toLowerCase() !== 'active') {
+        emitBridgeEvent(BRIDGE_EVENTS.USER_DEACTIVATED, {
+          userIds: userId ? [userId] : [],
+          usernames: username ? [username] : [],
+          username,
+          status: targetStatus
+        });
+      }
       showToast(`User "${username}" is now ${targetStatus}.`, 'success');
       refreshAdminWorkspace();
     } catch (err) {

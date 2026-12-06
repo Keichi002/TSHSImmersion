@@ -2,8 +2,8 @@ import studentConfig from './config/student.js?v=20261128_v2';
 import teacherConfig from './config/teacher.js?v=20261127_v2';
 import monitorConfig from './config/monitor.js?v=20261127_v2';
 import supervisorConfig from './config/supervisor.js?v=20261127_v2';
-import adminConfig from './config/admin.js?v=20261118_v9';
-import './storage/connectivityBridge.js?v=20261025_v1';
+import adminConfig from './config/admin.js?v=20261206_v5';
+import { BRIDGE_EVENTS, onBridgeEvent } from './storage/connectivityBridge.js?v=20261025_v1';
 
 
 import { sanitizeHTML, checkRateLimit, recordAttempt, setSession, getSession, clearSession, validateInput, openModal, closeModal, showToast } from './utils/security.js?v=20261205_v2';
@@ -38,7 +38,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261206_v2';
+} from './handlers/adminHandler.js?v=20261206_v5';
 import './handlers/admin/adminExports.js?v=20261128_v4';
 
 import {
@@ -51,7 +51,7 @@ import {
   buildSidebarBrand,
   renderNav,
   syncSectionFromHash
-} from './components/navigation.js?v=20261128_v4';
+} from './components/navigation.js?v=20261206_v5';
 
 import {
   initializeNotifications,
@@ -62,7 +62,7 @@ import {
   toggleNotificationDropdown,
   markAllNotificationsRead,
   setNotificationUser
-} from './components/notifications.js?v=20261129_v1';
+} from './components/notifications.js?v=20261206_v5';
 
 import {
   initProfileMenu,
@@ -554,7 +554,7 @@ async function showApp() {
         if (currentUser && !isLoggedOut) {
           fetchLiveNotifications().catch(() => {});
         }
-      }, 10000);
+      }, 5000);
     }
 
     if (currentUser?.role === 'admin') {
@@ -711,6 +711,35 @@ function performLogout() {
   showToast('You have been safely logged out.');
 }
 
+function forceLogoutOnDeactivation(reasonMessage) {
+  if (typeof window !== 'undefined' && window.__deactivationLogoutInProgress) return;
+  if (typeof window !== 'undefined') {
+    window.__deactivationLogoutInProgress = true;
+  }
+  const msg = String(reasonMessage || '').trim() || 'Your account has been deactivated by an administrator. You have been logged out.';
+  try {
+    sessionStorage.setItem('capstone_deactivated_notice', msg);
+  } catch (e) {}
+  try {
+    if (currentUser && !isLoggedOut) {
+      performLogout();
+    } else {
+      clearSession('user');
+    }
+  } catch (e) {}
+  try {
+    showToast(msg, 'error');
+  } catch (e) {}
+  setTimeout(() => {
+    try {
+      window.location.reload();
+    } catch (e) {}
+  }, 200);
+}
+if (typeof window !== 'undefined') {
+  window.__capstoneForceLogoutOnDeactivation = forceLogoutOnDeactivation;
+}
+
 function renderDashboard() {
   if (!currentUser) return;
   if (sectionTitle) sectionTitle.textContent = currentSection === 'Dashboard' ? 'Dashboard' : currentSection;
@@ -855,6 +884,34 @@ function initApp() {
           }
         }
       }).catch(() => renderDashboard());
+    }
+  });
+
+  try {
+    const deactivatedNotice = sessionStorage.getItem('capstone_deactivated_notice');
+    if (deactivatedNotice) {
+      sessionStorage.removeItem('capstone_deactivated_notice');
+      const lm = document.getElementById('loginMessage') || loginMessage;
+      if (lm) {
+        lm.textContent = deactivatedNotice;
+        lm.className = 'login-message error';
+        lm.style.color = '#dc2626';
+      }
+      showToast(deactivatedNotice, 'error');
+    }
+  } catch (e) {}
+
+  onBridgeEvent(BRIDGE_EVENTS.USER_DEACTIVATED, (envelope) => {
+    const detail = envelope?.payload || envelope || {};
+    const activeUser = currentUser || window.currentUser || getSession('user');
+    if (!activeUser || isLoggedOut) return;
+    const activeUname = String(activeUser.username || '').trim().toLowerCase();
+    const activeId = String(activeUser.dbId || activeUser.id || '');
+    const matchUsername = detail.username && String(detail.username).trim().toLowerCase() === activeUname;
+    const matchList = Array.isArray(detail.usernames) && detail.usernames.some(u => String(u || '').trim().toLowerCase() === activeUname);
+    const matchId = activeId && Array.isArray(detail.userIds) && detail.userIds.some(uid => String(uid) === activeId);
+    if (matchUsername || matchList || matchId) {
+      forceLogoutOnDeactivation('Your account has been deactivated by an administrator. You have been logged out.');
     }
   });
 
