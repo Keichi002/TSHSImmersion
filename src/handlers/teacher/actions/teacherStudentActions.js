@@ -2009,6 +2009,7 @@ window.openTeacherAssignCompanyModal = async function(studentName) {
 
     // Build teacher monitor options from list of all teacher monitors
     const monitorsList = Array.isArray(monitorsRes) ? monitorsRes : (monitorsRes?.data || []);
+    window.__teacherAssignMonitorsList = monitorsList;
     const otherMonitors = monitorsList.filter(m => {
       const u = (m.username || '').toLowerCase();
       return u !== currentTeacherUser.toLowerCase();
@@ -2322,6 +2323,50 @@ window.updateTeacherAssignPreview = async function() {
     }
 
     details.style.display = 'block';
+  }
+
+  // Enforce 1 monitor per company in Deploy Student selector if the company already has a designated monitor
+  const monSelect = document.getElementById('teacherAssignMonitorSelect');
+  const monNotice = document.getElementById('teacherAssignMonitorNotice');
+  if (monSelect) {
+    const normTargetComp = companyVal.replace(/\s+/g, ' ').trim().toLowerCase();
+    const allMonitors = Array.isArray(window.__teacherAssignMonitorsList) ? window.__teacherAssignMonitorsList : [];
+    const designatedMonitor = allMonitors.find(m => {
+      const st = String(m.status || 'active').trim().toLowerCase();
+      if (['inactive', 'deleted', 'suspended'].includes(st)) return false;
+      const list = Array.isArray(m.companyAssignments) && m.companyAssignments.length > 0
+        ? m.companyAssignments
+        : (m.companyAssignment ? [m.companyAssignment] : []);
+      return list.some(c => String(c || '').replace(/\s+/g, ' ').trim().toLowerCase() === normTargetComp);
+    });
+
+    if (designatedMonitor) {
+      const dId = String(designatedMonitor.id || '');
+      const dUname = String(designatedMonitor.username || '').trim().toLowerCase();
+      const dName = designatedMonitor.fullName || designatedMonitor.full_name || designatedMonitor.username || 'Monitor';
+      let matchedOpt = null;
+      Array.from(monSelect.options).forEach(optEl => {
+        if (!optEl.value) return;
+        const optId = String(optEl.getAttribute('data-id') || optEl.value || '');
+        const optUser = String(optEl.getAttribute('data-username') || '').trim().toLowerCase();
+        const isMatch = (dId && optId === dId) || (dUname && optUser === dUname);
+        optEl.disabled = !isMatch;
+        if (isMatch && !matchedOpt) matchedOpt = optEl;
+      });
+      if (matchedOpt) {
+        monSelect.value = matchedOpt.value;
+      }
+      if (monNotice) {
+        monNotice.innerHTML = `<span style="color:#0f766e;"><i class="fa-solid fa-lock"></i> Assigned Company Monitor: <strong>${sanitizeHTML(dName)}</strong> (@${sanitizeHTML(designatedMonitor.username || '')}) &bull; 1 monitor per company.</span>`;
+      }
+    } else {
+      Array.from(monSelect.options).forEach(optEl => {
+        if (optEl.value !== '') optEl.disabled = false;
+      });
+      if (monNotice) {
+        monNotice.innerHTML = `<i class="fa-solid fa-circle-info"></i> Assign yourself as teacher monitor or select an assigned faculty monitor.`;
+      }
+    }
   }
 
   // Fetch supervisors specifically for this selected company ONLY

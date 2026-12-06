@@ -23,6 +23,16 @@ import {
   notifyStudentDeployed
 } from '../../../storage/connectivityBridge.js';
 
+function normalizeCompanyKey(raw = '') {
+  return String(raw || '')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
 function parseCompanyAssignmentsList(raw) {
   let items = [];
   if (Array.isArray(raw)) {
@@ -50,8 +60,8 @@ function parseCompanyAssignmentsList(raw) {
   items.forEach((item) => {
     const clean = String(item || '').trim();
     if (!clean) return;
-    const low = clean.toLowerCase();
-    if (['unassigned', 'not assigned', 'none', 'null', 'n/a'].includes(low)) return;
+    const low = normalizeCompanyKey(clean);
+    if (!low || ['unassigned', 'not assigned', 'none', 'null', 'n/a'].includes(low)) return;
     if (seen.has(low)) return;
     seen.add(low);
     out.push(clean);
@@ -69,7 +79,12 @@ function buildOccupiedMonitorCompanyMap(usersList = [], { excludeId = null, excl
     if (statusLower === 'deleted' || statusLower === 'inactive' || statusLower === 'suspended') return;
     const roleLower = String(u.role || '').trim().toLowerCase();
     const subRoleLower = String(u.subRole || u.sub_role || '').trim().toLowerCase();
-    if (!['teacher', 'adviser', 'monitor'].includes(roleLower) && subRoleLower !== 'monitor') return;
+    const isMonitorCapable =
+      roleLower.includes('teacher') ||
+      roleLower.includes('adviser') ||
+      roleLower.includes('monitor') ||
+      subRoleLower === 'monitor';
+    if (!isMonitorCapable) return;
 
     const uId = u.id != null ? String(u.id).trim() : '';
     const uNameLower = String(u.username || '').trim().toLowerCase();
@@ -81,7 +96,7 @@ function buildOccupiedMonitorCompanyMap(usersList = [], { excludeId = null, excl
       : (u.companyAssignment || u.company_assignment || u.company || '');
     const companies = parseCompanyAssignmentsList(rawCompanies);
     companies.forEach((comp) => {
-      const key = String(comp || '').trim().toLowerCase();
+      const key = normalizeCompanyKey(comp);
       if (!key || map.has(key)) return;
       map.set(key, {
         fullName: u.fullName || u.full_name || u.displayName || u.username || 'Monitor',
@@ -93,27 +108,84 @@ function buildOccupiedMonitorCompanyMap(usersList = [], { excludeId = null, excl
   return map;
 }
 
-function buildCompanyChecklistMarkup({ prefix, partners = [], selectedList = [], isRequired = false, occupiedOwners = new Map() }) {
-  const selectedNorm = new Set(selectedList.map(c => String(c || '').trim().toLowerCase()).filter(Boolean));
+function buildCompanyChecklistOptionsHtml({ prefix, partners = [], selectedList = [], occupiedOwners = new Map() }) {
+  const selectedNorm = new Set(selectedList.map(c => normalizeCompanyKey(c)).filter(Boolean));
   const seenNorm = new Set();
   const companyNames = [];
   (partners || []).forEach((p) => {
     const name = String(p.companyName || p.name || '').trim();
     if (!name) return;
-    const low = name.toLowerCase();
-    if (seenNorm.has(low)) return;
+    const low = normalizeCompanyKey(name);
+    if (!low || seenNorm.has(low)) return;
     seenNorm.add(low);
     companyNames.push(name);
   });
   selectedList.forEach((name) => {
     const clean = String(name || '').trim();
     if (!clean) return;
-    const low = clean.toLowerCase();
-    if (seenNorm.has(low)) return;
+    const low = normalizeCompanyKey(clean);
+    if (!low || seenNorm.has(low)) return;
     seenNorm.add(low);
     companyNames.push(clean);
   });
 
+  if (companyNames.length === 0) {
+    return `<div style="padding:14px; text-align:center; color:#64748b; font-size:13.5px;">No partner companies found yet. Add partner companies in Industry Partners first.</div>`;
+  }
+
+  return companyNames.map((compName) => {
+    const compKey = normalizeCompanyKey(compName);
+    const isChecked = selectedNorm.has(compKey);
+    const owner = !isChecked && occupiedOwners instanceof Map ? occupiedOwners.get(compKey) : null;
+    if (owner) {
+      return `
+        <label class="mon-comp-item mon-comp-item-locked" data-company-label="${escapeHtml(compKey)}" title="Already assigned to ${escapeHtml(owner.fullName)} (@${escapeHtml(owner.username)})" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border:1px solid #cbd5e1; background:#f1f5f9; color:#64748b; border-radius:8px; cursor:not-allowed; font-size:14px; font-weight:600; opacity:0.78;">
+          <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1;">
+            <input type="checkbox" class="${prefix}-company-checkbox" value="${escapeHtml(compName)}" disabled style="position:absolute; opacity:0; width:1px; height:1px; pointer-events:none;" />
+            <i class="fa-solid fa-lock ${prefix}-comp-building-icon" style="font-size:13px; color:#94a3b8; flex-shrink:0;"></i>
+            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(compName)}</span>
+          </div>
+          <span style="font-size:11.5px; font-weight:600; padding:2px 8px; border-radius:999px; background:#e2e8f0; color:#475569; white-space:nowrap; flex-shrink:0;">
+            Assigned: @${escapeHtml(owner.username || owner.fullName)}
+          </span>
+        </label>
+      `;
+    }
+    return `
+      <label class="mon-comp-item" data-company-label="${escapeHtml(compKey)}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border:1px solid ${isChecked ? '#0f766e' : '#e2e8f0'}; background:${isChecked ? 'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)' : '#f8fafc'}; color:${isChecked ? '#ffffff' : '#1e293b'}; border-radius:8px; cursor:pointer; font-size:14px; font-weight:600; transition:all 0.15s ease; box-shadow:${isChecked ? '0 2px 8px rgba(13,148,136,0.28)' : 'none'};">
+        <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1;">
+          <input type="checkbox" class="${prefix}-company-checkbox" value="${escapeHtml(compName)}" ${isChecked ? 'checked' : ''} style="position:absolute; opacity:0; width:1px; height:1px; pointer-events:none;" />
+          <i class="fa-solid fa-building ${prefix}-comp-building-icon" style="font-size:13.5px; color:${isChecked ? '#ccfbf1' : '#64748b'}; flex-shrink:0;"></i>
+          <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(compName)}">${escapeHtml(compName)}</span>
+        </div>
+        <span class="${prefix}-comp-check-badge" style="display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:999px; background:${isChecked ? 'rgba(255,255,255,0.22)' : '#e2e8f0'}; color:${isChecked ? '#ffffff' : '#94a3b8'}; font-size:12px; flex-shrink:0;">
+          <i class="fa-solid ${isChecked ? 'fa-check' : 'fa-plus'}"></i>
+        </span>
+      </label>
+    `;
+  }).join('');
+}
+
+function refreshCompanyChecklistWidget({ prefix, partners = [], occupiedOwners = new Map() }) {
+  const listContainer = document.getElementById(`${prefix}CompanyListContainer`);
+  if (!listContainer) return;
+  const currentSelected = Array.from(listContainer.querySelectorAll(`.${prefix}-company-checkbox:checked`))
+    .map(cb => String(cb.value || '').trim())
+    .filter(Boolean);
+  const filteredSelected = currentSelected.filter((name) => {
+    const owner = occupiedOwners instanceof Map ? occupiedOwners.get(normalizeCompanyKey(name)) : null;
+    return !owner;
+  });
+  listContainer.innerHTML = buildCompanyChecklistOptionsHtml({
+    prefix,
+    partners,
+    selectedList: filteredSelected,
+    occupiedOwners
+  });
+  syncCompanyDropdownVisuals(prefix);
+}
+
+function buildCompanyChecklistMarkup({ prefix, partners = [], selectedList = [], isRequired = false, occupiedOwners = new Map() }) {
   const placeholderText = isRequired
     ? '-- Required: Select Partner Company / Companies --'
     : '-- Optional: Select Partner Company / Companies --';
@@ -130,40 +202,12 @@ function buildCompanyChecklistMarkup({ prefix, partners = [], selectedList = [],
     )).join('');
   };
 
-  const optionsHtml = companyNames.length > 0
-    ? companyNames.map((compName) => {
-        const compKey = compName.toLowerCase();
-        const isChecked = selectedNorm.has(compKey);
-        const owner = !isChecked && occupiedOwners instanceof Map ? occupiedOwners.get(compKey) : null;
-        const isLocked = Boolean(owner);
-        if (isLocked) {
-          return `
-            <label class="mon-comp-item mon-comp-item-locked" data-company-label="${escapeHtml(compKey)}" title="Already assigned to ${escapeHtml(owner.fullName)} (@${escapeHtml(owner.username)})" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border:1px solid #cbd5e1; background:#f1f5f9; color:#64748b; border-radius:8px; cursor:not-allowed; font-size:14px; font-weight:600; opacity:0.78;">
-              <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1;">
-                <input type="checkbox" class="${prefix}-company-checkbox" value="${escapeHtml(compName)}" disabled style="position:absolute; opacity:0; width:1px; height:1px; pointer-events:none;" />
-                <i class="fa-solid fa-lock ${prefix}-comp-building-icon" style="font-size:13px; color:#94a3b8; flex-shrink:0;"></i>
-                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(compName)}</span>
-              </div>
-              <span style="font-size:11.5px; font-weight:600; padding:2px 8px; border-radius:999px; background:#e2e8f0; color:#475569; white-space:nowrap; flex-shrink:0;">
-                Assigned: @${escapeHtml(owner.username || owner.fullName)}
-              </span>
-            </label>
-          `;
-        }
-        return `
-          <label class="mon-comp-item" data-company-label="${escapeHtml(compKey)}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border:1px solid ${isChecked ? '#0f766e' : '#e2e8f0'}; background:${isChecked ? 'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)' : '#f8fafc'}; color:${isChecked ? '#ffffff' : '#1e293b'}; border-radius:8px; cursor:pointer; font-size:14px; font-weight:600; transition:all 0.15s ease; box-shadow:${isChecked ? '0 2px 8px rgba(13,148,136,0.28)' : 'none'};">
-            <div style="display:flex; align-items:center; gap:9px; min-width:0; flex:1;">
-              <input type="checkbox" class="${prefix}-company-checkbox" value="${escapeHtml(compName)}" ${isChecked ? 'checked' : ''} style="position:absolute; opacity:0; width:1px; height:1px; pointer-events:none;" />
-              <i class="fa-solid fa-building ${prefix}-comp-building-icon" style="font-size:13.5px; color:${isChecked ? '#ccfbf1' : '#64748b'}; flex-shrink:0;"></i>
-              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(compName)}">${escapeHtml(compName)}</span>
-            </div>
-            <span class="${prefix}-comp-check-badge" style="display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:999px; background:${isChecked ? 'rgba(255,255,255,0.22)' : '#e2e8f0'}; color:${isChecked ? '#ffffff' : '#94a3b8'}; font-size:12px; flex-shrink:0;">
-              <i class="fa-solid ${isChecked ? 'fa-check' : 'fa-plus'}"></i>
-            </span>
-          </label>
-        `;
-      }).join('')
-    : `<div style="padding:14px; text-align:center; color:#64748b; font-size:13.5px;">No partner companies found yet. Add partner companies in Industry Partners first.</div>`;
+  const optionsHtml = buildCompanyChecklistOptionsHtml({
+    prefix,
+    partners,
+    selectedList,
+    occupiedOwners
+  });
 
   const reqBadgeHtml = isRequired
     ? `<span class="required-star">*</span> <span style="font-weight:500; color:#64748b; font-size:13px;">(Required &bull; 1 Monitor per Company)</span>`
@@ -1051,6 +1095,14 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
             initialSection: sSel.value || String(initialValues.sectionAssignment || initialValues.section || '').trim()
           });
         }
+        refreshCompanyChecklistWidget({
+          prefix: 'addMon',
+          partners,
+          occupiedOwners: buildOccupiedMonitorCompanyMap(allUsers, {
+            excludeId: mode === 'edit' ? initialValues.id : null,
+            excludeUsername: mode === 'edit' ? initialValues.username : ''
+          })
+        });
       }).catch(() => {});
     }
 
@@ -1160,7 +1212,7 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
         const chosenComps = getCreateMonitorCompanies();
         const latestOwners = buildOccupiedMonitorCompanyMap(allUsers);
         for (const comp of chosenComps) {
-          const owner = latestOwners.get(String(comp || '').trim().toLowerCase());
+          const owner = latestOwners.get(normalizeCompanyKey(comp));
           if (owner) {
             errors.push({
               field: 'addMonCompanyDropdownTrigger',
@@ -1220,7 +1272,10 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
         }
       }
 
-      if (errors.length) return showFormErrors(form, errors);
+      if (errors.length) {
+        showToast(errors[0].message, 'error');
+        return showFormErrors(form, errors);
+      }
 
       const submitBtn = form.querySelector('.user-btn-submit');
       if (submitBtn) {
@@ -1316,11 +1371,15 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
           submitBtn.disabled = false;
           submitBtn.innerHTML = `<i class="fa-solid fa-user-plus"></i> <span>Create Account</span>`;
         }
-        const serverField = err.field || (
+        const rawField = err.field || (
           /full\s*name/i.test(err.message) ? 'firstName' :
           /email/i.test(err.message) ? 'email' :
-          /username/i.test(err.message) ? 'userLoginUsername' : null
+          /username/i.test(err.message) ? 'userLoginUsername' :
+          /only 1 monitor|already has an assigned monitor/i.test(err.message) ? 'addMonCompanyDropdownTrigger' : null
         );
+        const serverField = (rawField === 'companyAssignment' && ['teacher', 'adviser', 'monitor'].includes(roleLower))
+          ? 'addMonCompanyDropdownTrigger'
+          : rawField;
         if (serverField) {
           showFormErrors(form, [{ field: serverField, message: err.message }]);
         }
@@ -1726,6 +1785,14 @@ const openEditUserModal = async (initialValues = {}) => {
             initialSection: sSel.value || String(currentSection || userRecord?.sectionAssignment || userRecord?.section || '').trim()
           });
         }
+        refreshCompanyChecklistWidget({
+          prefix: 'editMon',
+          partners,
+          occupiedOwners: buildOccupiedMonitorCompanyMap(allUsers, {
+            excludeId: editingUserId,
+            excludeUsername: editingUsername
+          })
+        });
       }).catch(() => {});
     }
 
@@ -1829,14 +1896,14 @@ const openEditUserModal = async (initialValues = {}) => {
         }
       } catch (e) {}
 
-      if (['teacher', 'adviser', 'monitor'].includes(roleLower) && String(values.status || 'active').toLowerCase() === 'active') {
+      if (!isDeactivatingAccount && ['teacher', 'adviser', 'monitor'].includes(roleLower)) {
         const chosenEditComps = getEditMonitorCompanies();
         const latestEditOwners = buildOccupiedMonitorCompanyMap(allUsers, {
           excludeId: editingUserId,
           excludeUsername: editingUsername
         });
         for (const comp of chosenEditComps) {
-          const owner = latestEditOwners.get(String(comp || '').trim().toLowerCase());
+          const owner = latestEditOwners.get(normalizeCompanyKey(comp));
           if (owner) {
             errors.push({
               field: 'editMonCompanyDropdownTrigger',
@@ -1912,7 +1979,10 @@ const openEditUserModal = async (initialValues = {}) => {
         if (pwErr) errors.push({ field: 'password', message: pwErr });
       }
 
-      if (errors.length) return showFormErrors(form, errors);
+      if (errors.length) {
+        showToast(errors[0].message, 'error');
+        return showFormErrors(form, errors);
+      }
 
       if (isDeactivatingAccount && !confirm(`Are you sure you want to deactivate account "@${targetUsername || username}"? They will be logged out immediately if currently signed in.`)) {
         return;
@@ -2020,11 +2090,15 @@ const openEditUserModal = async (initialValues = {}) => {
           submitBtn.disabled = false;
           submitBtn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> <span>Send and Save Changes</span>`;
         }
-        const serverField = err.field || (
+        const rawField = err.field || (
           /full\s*name/i.test(err.message) ? 'firstName' :
           /email/i.test(err.message) ? 'email' :
-          /username/i.test(err.message) ? 'username' : null
+          /username/i.test(err.message) ? 'username' :
+          /only 1 monitor|already has an assigned monitor/i.test(err.message) ? 'editMonCompanyDropdownTrigger' : null
         );
+        const serverField = (rawField === 'companyAssignment' && ['teacher', 'adviser', 'monitor'].includes(roleLower))
+          ? 'editMonCompanyDropdownTrigger'
+          : rawField;
         if (serverField) {
           showFormErrors(form, [{ field: serverField, message: err.message }]);
         }
