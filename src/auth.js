@@ -83,10 +83,18 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
       const loginUrl = typeof getApiEndpoint === 'function' ? getApiEndpoint('api/login.php') : 'api/login.php';
       var res = await fetch(loginUrl, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: username, password: password })
       });
-      var apiData = await res.json();
+      var rawText = await res.text();
+      var apiData = null;
+      try {
+        apiData = rawText ? JSON.parse(rawText) : null;
+      } catch (parseErr) {
+        console.error('[Auth] Non-JSON response from login endpoint:', res.status, rawText.slice(0, 200));
+        throw new Error('HTTP_' + res.status);
+      }
       if (apiData && apiData.success && apiData.data) {
         var record = apiData.data;
         var rRole = String(record.role || 'student').toLowerCase().trim();
@@ -130,7 +138,12 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
         loginError = apiData.error;
       }
     } catch (apiErr) {
-      loginError = 'Unable to connect to authentication service. Please check your database connection.';
+      console.error('[Auth] Login request error:', apiErr);
+      if (apiErr && typeof apiErr.message === 'string' && apiErr.message.startsWith('HTTP_')) {
+        loginError = 'Authentication service returned an unexpected server response (' + apiErr.message.replace('HTTP_', 'HTTP ') + '). Please check PHP/database logs.';
+      } else {
+        loginError = 'Unable to connect to authentication service. Please check your internet or database connection.';
+      }
     }
 
     if (!user) {
@@ -211,9 +224,26 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
 
   function bindForm() {
     var form = document.getElementById('loginForm');
-    if (!form || form.getAttribute('data-auth-bound') === '1') return;
-    form.setAttribute('data-auth-bound', '1');
-    form.addEventListener('submit', handleLogin);
+    if (form && form.getAttribute('data-auth-bound') !== '1') {
+      form.setAttribute('data-auth-bound', '1');
+      form.addEventListener('submit', handleLogin);
+    }
+
+    var togglePassBtn = document.getElementById('toggleLoginPassword');
+    var passwordInput = document.getElementById('password') || document.getElementById('pin');
+    if (togglePassBtn && passwordInput && togglePassBtn.getAttribute('data-bound') !== '1') {
+      togglePassBtn.setAttribute('data-bound', '1');
+      togglePassBtn.addEventListener('click', function () {
+        var isHidden = passwordInput.type === 'password';
+        passwordInput.type = isHidden ? 'text' : 'password';
+        togglePassBtn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+        togglePassBtn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+        togglePassBtn.setAttribute('title', isHidden ? 'Hide password' : 'Show password');
+        togglePassBtn.innerHTML = isHidden
+          ? '<i class="fa-solid fa-eye-slash" aria-hidden="true"></i>'
+          : '<i class="fa-solid fa-eye" aria-hidden="true"></i>';
+      });
+    }
   }
 
   window.__capstoneLogin = handleLogin;

@@ -168,6 +168,53 @@
   font-size: 15px;
 }
 
+.login-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.login-password-wrap .form-input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.login-password-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.login-password-toggle:hover,
+.login-password-toggle:focus-visible {
+  color: #1e3a5f;
+  background: rgba(30, 58, 95, 0.08);
+  outline: none;
+}
+
+[data-theme='dark'] .login-password-toggle {
+  color: #94a3b8;
+}
+
+[data-theme='dark'] .login-password-toggle:hover,
+[data-theme='dark'] .login-password-toggle:focus-visible {
+  color: #f8fafc;
+  background: rgba(148, 163, 184, 0.16);
+}
+
 .login-footer {
   margin-top: 28px;
   padding: 0 20px;
