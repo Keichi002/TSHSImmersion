@@ -5,10 +5,9 @@
  * Capabilities:
  * - Student selector with real-time search & advisory filter
  * - 4 Summary cards (Portfolio Completed, Hours Completed, Activities Submitted, Evaluation Grade)
- * - Tab 1: DepEd Activities (1-24) review & validation
- * - Tab 2: Custom Teacher Activities creation, editing & submission audit
- * - Tab 3: Attendance Records & Appendix A DTR audit
- * - Tab 4: Graduation Clearance checklist & clearance granting action
+ * - Tab 1: Custom Teacher Activities review & submission audit
+ * - Tab 2: Attendance Records & Appendix A DTR audit
+ * - Tab 3: Graduation Clearance checklist & clearance granting action
  * - Session state preservation (selected student & tab)
  * - PDF portfolio export via jsPDF
  */
@@ -28,59 +27,6 @@ import {
 import { BRIDGE_EVENTS, emitBridgeEvent } from '../../storage/connectivityBridge.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 
-
-// Canonical DepEd Senior High School Work Immersion Activities (1-24)
-export const DEPED_PORTFOLIO_ACTIVITIES = [
-  { num: 1,  title: 'The Worker', phase: 'Pre-Immersion' },
-  { num: 2,  title: 'Barangay Clearance Process', phase: 'Pre-Immersion' },
-  { num: 3,  title: 'Police Clearance Process', phase: 'Pre-Immersion' },
-  { num: 4,  title: "Mayor's Clearance Process", phase: 'Pre-Immersion' },
-  { num: 5,  title: 'Mock Job Interview', phase: 'Pre-Immersion' },
-  { num: 6,  title: 'Written Narrative of Industry Profile', phase: 'Immersion Proper' },
-  { num: 7,  title: 'Industry Policy', phase: 'Immersion Proper' },
-  { num: 8,  title: 'Industry Organizational Structure', phase: 'Immersion Proper' },
-  { num: 9,  title: 'Conflict Resolution', phase: 'Immersion Proper' },
-  { num: 10, title: 'Confidentiality in the Workplace', phase: 'Immersion Proper' },
-  { num: 11, title: 'Day 1 Journal', phase: 'Immersion Proper' },
-  { num: 12, title: 'Day 2 Journal', phase: 'Immersion Proper' },
-  { num: 13, title: 'Day 3 Journal', phase: 'Immersion Proper' },
-  { num: 14, title: 'Day 4 Journal', phase: 'Immersion Proper' },
-  { num: 15, title: 'Day 5 Journal', phase: 'Immersion Proper' },
-  { num: 16, title: 'Day 6 Journal', phase: 'Immersion Proper' },
-  { num: 17, title: 'Day 7 Journal', phase: 'Immersion Proper' },
-  { num: 18, title: 'Day 8 Journal', phase: 'Immersion Proper' },
-  { num: 19, title: 'Day 9 Journal', phase: 'Immersion Proper' },
-  { num: 20, title: 'Day 10 Journal', phase: 'Immersion Proper' },
-  { num: 21, title: "Parents' Consent Form", phase: 'Post-Immersion' },
-  { num: 22, title: 'Collage of Work Immersion Experience', phase: 'Post-Immersion' },
-  { num: 23, title: 'Collage of Senior High School Experience', phase: 'Post-Immersion' },
-  { num: 24, title: 'The Best Me', phase: 'Post-Immersion' }
-];
-
-// Helper to access student activity state cached in localStorage for offline/client parity
-export function getStudentActivityState(studentName, actNumber) {
-  const key = `portfolio_act_${encodeURIComponent(studentName)}_${actNumber}`;
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {}
-  
-  return {
-    status: 'not_started',
-    remarks: '',
-    content: '',
-    submittedAt: null,
-    reviewedAt: null,
-    reviewedBy: null
-  };
-}
-
-export function saveStudentActivityState(studentName, actNumber, state) {
-  const key = `portfolio_act_${encodeURIComponent(studentName)}_${actNumber}`;
-  try {
-    localStorage.setItem(key, JSON.stringify(state));
-  } catch (e) {}
-}
 
 export function getCustomTeacherActivities() {
   const key = 'teacher_custom_activities_list';
@@ -242,10 +188,10 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
   } catch (e) {}
 
   // 2. Session-based active tab restoration
-  let activeTab = 'deped';
+  let activeTab = 'teacher';
   try {
     const savedTab = sessionStorage.getItem('teacher_portfolio_active_tab');
-    if (savedTab && ['deped', 'teacher', 'attendance', 'clearance'].includes(savedTab)) {
+    if (savedTab && ['teacher', 'attendance', 'clearance'].includes(savedTab)) {
       activeTab = savedTab;
     }
   } catch (e) {}
@@ -256,7 +202,7 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
         <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px; flex-wrap:wrap; gap:12px;">
           <div>
             <h2 style="font-size:20px; font-weight:700; color:#0f172a; margin:0 0 4px 0;">Digital Portfolio Progress & Clearance</h2>
-            <p style="font-size:14.5px; color:#64748b; margin:0;">Monitor student portfolio readiness, review Activities 1-24, audit Appendix A DTR, and grant graduation clearance.</p>
+            <p style="font-size:14.5px; color:#64748b; margin:0;">Monitor student portfolio readiness, review assigned activities, audit Appendix A DTR, and grant graduation clearance.</p>
           </div>
         </div>
         <section class="teacher-card" style="padding:40px 24px; text-align:center;">
@@ -283,23 +229,7 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
   const company = prof.company || prof.companyAssignment || 'Not assigned';
   const avatarSrc = prof.photo || avatarDataUri(activeStudent, 44);
 
-  // 3. DepEd Activities 1-24 calculation
-  let approvedDepedCount = 0;
-  let submittedDepedCount = 0;
-  let pendingDepedCount = 0;
-  const activitiesList = DEPED_PORTFOLIO_ACTIVITIES.map(act => {
-    const st = getStudentActivityState(activeStudent, act.num);
-    if (st.status === 'approved') approvedDepedCount++;
-    if (st.status === 'submitted' || st.status === 'reviewed') {
-      submittedDepedCount++;
-      pendingDepedCount++;
-    }
-    return { ...act, ...st };
-  });
-
-  const portfolioPercent = Math.min(100, Math.round((approvedDepedCount / 24) * 100));
-
-  // 4. Hours Rendered calculation
+  // 3. Hours Rendered calculation
   const attendance = getAttendanceRecords().filter(r => 
     r.studentName === activeStudent || r.username === activeStudent.toLowerCase().replace(/\s+/g, '.')
   );
@@ -310,7 +240,7 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
   const targetHours = 80;
   const remainingHours = Math.max(0, targetHours - hoursRendered);
 
-  // 5. Immersion Evaluation Grade calculation
+  // 4. Immersion Evaluation Grade calculation
   const evaluations = getStudentEvaluations();
   const evalData = evaluations[activeStudent];
   let gradeDisplay = 'Pending';
@@ -319,20 +249,37 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
     if (score) gradeDisplay = String(score);
   }
 
-  // 6. Custom Teacher Activities assigned to THIS student
+  // 5. Assigned Teacher Activities metrics for THIS student
   const assignedActivities = getAssignedTeacherActivitiesForStudent(activeStudent);
+  let submittedActivitiesCount = 0;
+  let approvedActivitiesCount = 0;
+  let pendingReviewCount = 0;
+  assignedActivities.forEach(a => {
+    const sub = getStudentCustomActivitySubmission(activeStudent, a.id);
+    if (sub.status === 'approved') {
+      approvedActivitiesCount++;
+      submittedActivitiesCount++;
+    } else if (sub.status === 'submitted' || sub.status === 'reviewed') {
+      submittedActivitiesCount++;
+      pendingReviewCount++;
+    }
+  });
+  const totalAssignedActivities = assignedActivities.length;
+  const portfolioPercent = totalAssignedActivities > 0
+    ? Math.min(100, Math.round((approvedActivitiesCount / totalAssignedActivities) * 100))
+    : (hoursRendered >= 80 ? 100 : Math.min(100, Math.round((hoursRendered / targetHours) * 100)));
+
   const reqCustomActivities = assignedActivities.filter(a => a.requiredForClearance);
   const approvedCustomActivities = reqCustomActivities.filter(a => {
     const sub = getStudentCustomActivitySubmission(activeStudent, a.id);
     return sub.status === 'approved';
   });
 
-  // 7. Clearance Status Checklist Verification
-  const reqDepedMet = (approvedDepedCount === 24);
+  // 6. Clearance Status Checklist Verification
   const reqCustomMet = (reqCustomActivities.length === 0 || approvedCustomActivities.length >= reqCustomActivities.length);
   const reqHoursMet = (hoursRendered >= 80);
   const reqGradeMet = (gradeDisplay !== 'Pending' && parseFloat(gradeDisplay) >= 75.0);
-  const allClearanceMet = reqDepedMet && reqCustomMet && reqHoursMet && reqGradeMet;
+  const allClearanceMet = reqCustomMet && reqHoursMet && reqGradeMet;
 
   let isCleared = false;
   try {
@@ -348,7 +295,7 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
       <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px; flex-wrap:wrap; gap:12px;">
         <div>
           <h2 style="font-size:20px; font-weight:700; color:#0f172a; margin:0 0 4px 0;">Digital Portfolio Progress & Clearance</h2>
-          <p style="font-size:14.5px; color:#64748b; margin:0;">Monitor student portfolio readiness, review Activities 1-24, audit Appendix A DTR, and grant graduation clearance.</p>
+          <p style="font-size:14.5px; color:#64748b; margin:0;">Monitor student portfolio readiness, review assigned activities, audit Appendix A DTR, and grant graduation clearance.</p>
         </div>
         <div>
           <span class="role-badge" style="background:#182f4c; color:#ffffff; font-weight:700; font-size:13.5px; padding:6px 14px; border-radius:9999px; letter-spacing:0.4px;">
@@ -420,7 +367,7 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
           </div>
           <div class="teacher-metric-body">
             <h4>${portfolioPercent}%</h4>
-            <p class="teacher-metric-detail">${approvedDepedCount} of 24 activities approved</p>
+            <p class="teacher-metric-detail">${totalAssignedActivities > 0 ? `${approvedActivitiesCount} of ${totalAssignedActivities} activities approved` : 'Based on 80h immersion progress'}</p>
           </div>
         </article>
 
@@ -443,8 +390,8 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
             <div class="teacher-metric-icon">${faIcon('file-signature')}</div>
           </div>
           <div class="teacher-metric-body">
-            <h4>${approvedDepedCount + submittedDepedCount} / 24</h4>
-            <p class="teacher-metric-detail">${pendingDepedCount} activities pending review</p>
+            <h4>${submittedActivitiesCount} / ${totalAssignedActivities}</h4>
+            <p class="teacher-metric-detail">${pendingReviewCount} activities pending review</p>
           </div>
         </article>
 
@@ -464,9 +411,6 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
 
       <!-- Tab Navigation Pills -->
       <div class="portfolio-tab-nav" style="display:flex; align-items:center; gap:10px; margin-bottom:20px; flex-wrap:wrap;">
-        <button type="button" class="portfolio-tab-btn" id="pTabBtn-deped" onclick="window.switchTeacherPortfolioTab('deped')" style="padding:8px 16px; font-weight:600; font-size:15px; border:none; cursor:pointer; border-radius:6px; display:inline-flex; align-items:center; gap:8px; background:${activeTab === 'deped' ? '#182f4c' : 'transparent'}; color:${activeTab === 'deped' ? '#ffffff' : '#1e293b'};">
-          ${faIcon('list-check')} DepEd Activities
-        </button>
         <button type="button" class="portfolio-tab-btn" id="pTabBtn-teacher" onclick="window.switchTeacherPortfolioTab('teacher')" style="padding:8px 16px; font-weight:600; font-size:15px; border:none; cursor:pointer; border-radius:6px; display:inline-flex; align-items:center; gap:8px; background:${activeTab === 'teacher' ? '#182f4c' : 'transparent'}; color:${activeTab === 'teacher' ? '#ffffff' : '#1e293b'};">
           ${faIcon('pen-to-square')} Teacher Activities
         </button>
@@ -478,66 +422,7 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
         </button>
       </div>
 
-      <!-- TAB 1: DepEd Activities (1-24) -->
-      <div id="pTabPane-deped" style="display:${activeTab === 'deped' ? 'block' : 'none'};">
-        <section class="teacher-card" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:24px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
-            <div>
-              <h4 style="margin:0 0 4px 0; font-size:17px; font-weight:700; color:#0f172a;">Portfolio Activities Review & Approval</h4>
-              <p style="margin:0; font-size:14px; color:#64748b;">Inspect student submissions for all 24 DepEd prescribed activities, approve outputs, or provide feedback.</p>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span style="background:#e0f2fe; color:#0369a1; font-weight:700; font-size:13px; padding:5px 14px; border-radius:9999px; letter-spacing:0.5px; text-transform:uppercase;">
-                ${approvedDepedCount} OF 24 APPROVED
-              </span>
-              ${approvedDepedCount < 24 ? `
-                <button type="button" onclick="window.bulkApproveAllDepEdActivities('${sanitizeHTML(activeStudent)}')" class="btn btn-small" style="background:#10b981; color:#fff; border:none; padding:5px 12px; font-size:13.5px; font-weight:700; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
-                  ${faIcon('check-double')} Approve All 24
-                </button>
-              ` : ''}
-            </div>
-          </div>
-
-          <div class="teacher-table-wrap" style="overflow-x:auto;">
-            <table class="teacher-table" style="width:100%; border-collapse:collapse; border:1px solid #e2e8f0;">
-              <thead>
-                <tr style="background:#ffffff; border-bottom:1px solid #e2e8f0;">
-                  <th style="width:80px; text-align:left; padding:12px 16px; font-size:13px; font-weight:700; color:#475569; letter-spacing:0.5px; text-transform:uppercase; border-right:1px solid #e2e8f0;">ACT #</th>
-                  <th style="text-align:left; padding:12px 16px; font-size:13px; font-weight:700; color:#475569; letter-spacing:0.5px; text-transform:uppercase; border-right:1px solid #e2e8f0;">ACTIVITY TITLE</th>
-                  <th style="width:140px; text-align:left; padding:12px 16px; font-size:13px; font-weight:700; color:#475569; letter-spacing:0.5px; text-transform:uppercase; border-right:1px solid #e2e8f0;">STATUS</th>
-                  <th style="text-align:left; padding:12px 16px; font-size:13px; font-weight:700; color:#475569; letter-spacing:0.5px; text-transform:uppercase; border-right:1px solid #e2e8f0;">TEACHER FEEDBACK / REMARKS</th>
-                  <th style="width:150px; text-align:left; padding:12px 16px; font-size:13px; font-weight:700; color:#475569; letter-spacing:0.5px; text-transform:uppercase;">ACTION</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${activitiesList.map(act => {
-                  const rawStatus = (act.status || 'draft').toUpperCase();
-                  return `
-                    <tr style="border-bottom:1px solid #e2e8f0;">
-                      <td style="padding:12px 16px; font-weight:700; color:#1e293b; border-right:1px solid #e2e8f0; font-size:14.5px;">#${act.num}</td>
-                      <td style="padding:12px 16px; font-weight:600; color:#1e293b; border-right:1px solid #e2e8f0; font-size:14.5px;">Activity ${act.num}</td>
-                      <td style="padding:12px 16px; font-weight:700; font-size:13.5px; color:#334155; border-right:1px solid #e2e8f0; letter-spacing:0.3px;">${rawStatus}</td>
-                      <td style="padding:12px 16px; color:#475569; border-right:1px solid #e2e8f0; font-size:14.5px;">${sanitizeHTML(act.remarks || '—')}</td>
-                      <td style="padding:10px 16px; white-space:nowrap;">
-                        <button type="button" onclick="window.reviewDepEdActivity(${act.num}, '${sanitizeHTML(activeStudent)}')" style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:5px; padding:4px 8px; color:#1e293b; font-size:13.5px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:4px; margin-right:6px;">
-                          ${faIcon('magnifying-glass')} Review
-                        </button>
-                        ${rawStatus !== 'APPROVED' ? `
-                          <button type="button" onclick="window.quickApproveDepEdActivity(${act.num}, '${sanitizeHTML(activeStudent)}')" style="background:#10b981; border:1px solid #059669; border-radius:5px; padding:4px 8px; color:#ffffff; font-size:13.5px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
-                            ${faIcon('check')} Approve
-                          </button>
-                        ` : ''}
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
-
-      <!-- TAB 2: Teacher Activities (Assigned to THIS Student) -->
+      <!-- TAB 1: Teacher Activities (Assigned to THIS Student) -->
       <div id="pTabPane-teacher" style="display:${activeTab === 'teacher' ? 'block' : 'none'};">
         <section class="teacher-card" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:24px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
@@ -742,9 +627,9 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
             </div>
 
             <!-- Pillar 3 -->
-            <div style="background:${approvedDepedCount >= 24 ? '#f0fdf4' : '#fffbeb'}; border:1px solid ${approvedDepedCount >= 24 ? '#bbf7d0' : '#fde68a'}; border-radius:8px; padding:18px 20px;">
-              <h5 style="margin:0 0 8px 0; font-size:15.5px; font-weight:700; color:${approvedDepedCount >= 24 ? '#15803d' : '#1e293b'};">3. Portfolio Activities</h5>
-              <p style="margin:0; font-size:13.5px; color:#64748b; line-height:1.45;">Prescribed: ${approvedDepedCount} / 24 approved</p>
+            <div style="background:${reqCustomMet ? '#f0fdf4' : '#fffbeb'}; border:1px solid ${reqCustomMet ? '#bbf7d0' : '#fde68a'}; border-radius:8px; padding:18px 20px;">
+              <h5 style="margin:0 0 8px 0; font-size:15.5px; font-weight:700; color:${reqCustomMet ? '#15803d' : '#1e293b'};">3. Assigned Portfolio Activities</h5>
+              <p style="margin:0; font-size:13.5px; color:#64748b; line-height:1.45;">Required clearance tasks: ${approvedCustomActivities.length} / ${reqCustomActivities.length} approved</p>
             </div>
 
             <!-- Pillar 4 -->
@@ -783,7 +668,7 @@ window.switchTeacherPortfolioTab = function(tabKey) {
     sessionStorage.setItem('teacher_portfolio_active_tab', tabKey);
   } catch (e) {}
 
-  const tabs = ['deped', 'teacher', 'attendance', 'clearance'];
+  const tabs = ['teacher', 'attendance', 'clearance'];
   tabs.forEach(t => {
     const pane = document.getElementById(`pTabPane-${t}`);
     const btn = document.getElementById(`pTabBtn-${t}`);
@@ -794,151 +679,6 @@ window.switchTeacherPortfolioTab = function(tabKey) {
       btn.style.borderRadius = '6px';
     }
   });
-};
-
-window.reviewDepEdActivity = function(activityNumber, studentName) {
-  const activityMeta = DEPED_PORTFOLIO_ACTIVITIES.find(a => a.num === activityNumber) || { num: activityNumber, title: `Activity ${activityNumber}` };
-  const state = getStudentActivityState(studentName, activityNumber);
-
-  openModal(`Review Activity #${activityNumber}: ${sanitizeHTML(activityMeta.title)}`, `
-    <form id="portfolioActReviewForm" class="teacher-form space-y-4" style="padding:6px; max-width:650px;">
-      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; font-size:14.5px; display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-        <div><span style="color:#64748b;">Student Intern:</span><br><strong>${sanitizeHTML(studentName)}</strong></div>
-        <div><span style="color:#64748b;">Current Status:</span><br><span class="teacher-badge ${state.status === 'approved' ? 'success' : 'info'}">${sanitizeHTML(state.status)}</span></div>
-      </div>
-
-      <div>
-        <label style="font-weight:700; font-size:14.5px; margin-bottom:4px; display:block;">Student Submission Content</label>
-        <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:12px; font-size:14.5px; color:#334155; line-height:1.6; max-height:160px; overflow-y:auto;">
-          ${sanitizeHTML(state.content)}
-        </div>
-      </div>
-
-      <div>
-        <label style="font-weight:700; font-size:14.5px; margin-bottom:4px; display:block;">Teacher Remarks & Feedback</label>
-        <textarea id="portfolioActRemarks" rows="3" class="form-input" placeholder="Type constructive feedback, competency verification notes, or revision guidance..." style="width:100%; border-radius:6px; font-size:14.5px; padding:8px 10px;">${sanitizeHTML(state.remarks || '')}</textarea>
-      </div>
-
-      <!-- Notice when not submitted -->
-      ${!state.content || state.status === 'not_started' || state.status === 'draft' ? `
-        <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 14px; display:flex; align-items:center; gap:10px;">
-          <i class="fa-solid fa-hourglass-half" style="color:#d97706; font-size:18px; flex-shrink:0;"></i>
-          <div style="font-size:14px; color:#92400e; line-height:1.4;">
-            <strong>Awaiting Student Submission:</strong> The learner has not submitted documentation for this activity yet. It cannot be approved or returned for revision until submitted. You may still save guidance remarks.
-          </div>
-        </div>
-      ` : ''}
-
-      <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #e2e8f0; padding-top:14px; margin-top:16px;">
-        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-        <div style="display:flex; gap:8px;">
-          ${state.content && state.status !== 'not_started' && state.status !== 'draft' ? `
-            <button type="button" class="btn btn-secondary" onclick="window.saveDepEdActivityReview(${activityNumber}, '${sanitizeHTML(studentName)}', 'return')" style="color:#dc2626; border-color:#fca5a5; font-weight:600;">
-              ${faIcon('rotate-left')} Return for Revision
-            </button>
-            <button type="button" class="btn btn-primary" onclick="window.saveDepEdActivityReview(${activityNumber}, '${sanitizeHTML(studentName)}', 'approve')" style="font-weight:700;">
-              ${faIcon('check')} Approve Activity
-            </button>
-          ` : `
-            <button type="button" class="btn btn-primary" onclick="window.saveDepEdActivityReview(${activityNumber}, '${sanitizeHTML(studentName)}', 'save_remarks')" style="font-weight:700;">
-              ${faIcon('comment-dots')} Save Guidance Remarks
-            </button>
-          `}
-        </div>
-      </div>
-    </form>
-  `);
-};
-
-window.saveDepEdActivityReview = async function(activityNumber, studentName, action) {
-  const remarks = document.getElementById('portfolioActRemarks')?.value?.trim() || '';
-  const state = getStudentActivityState(studentName, activityNumber);
-  const hasContent = Boolean(state.content && state.status !== 'not_started' && state.status !== 'draft');
-
-  if ((action === 'approve' || action === 'return') && !hasContent) {
-    showToast('Cannot approve or return an activity before the student submits documentation.', 'warning');
-    return;
-  }
-
-  const newStatus = action === 'return' ? 'returned' : action === 'approve' ? 'approved' : (state.status || 'draft');
-  
-  // 1. Update client-side cache
-  state.status = newStatus;
-  state.remarks = remarks || (newStatus === 'approved' ? 'Approved by Work Immersion Coordinator.' : newStatus === 'returned' ? 'Revision requested.' : remarks);
-  state.reviewedAt = new Date().toISOString();
-  saveStudentActivityState(studentName, activityNumber, state);
-
-  // 2. Call backend API endpoint
-  try {
-    fetch('api/portfolio-activities.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        activityNumber,
-        studentName,
-        action,
-        teacherRemarks: remarks
-      })
-    }).catch(() => {});
-  } catch (e) {}
-
-  closeModal();
-  showToast(action === 'approve' ? `Activity #${activityNumber} approved!` : action === 'return' ? `Activity #${activityNumber} returned for revision.` : `Remarks saved for Activity #${activityNumber}.`, action === 'approve' ? 'success' : action === 'return' ? 'warning' : 'info');
-  if (window.renderWorkspace) window.renderWorkspace();
-};
-
-window.quickApproveDepEdActivity = async function(activityNumber, studentName) {
-  const state = getStudentActivityState(studentName, activityNumber);
-  const hasContent = Boolean(state.content && state.status !== 'not_started' && state.status !== 'draft');
-  if (!hasContent) {
-    showToast(`Cannot approve Activity #${activityNumber}: Student has not submitted yet.`, 'warning');
-    return;
-  }
-
-  state.status = 'approved';
-  state.remarks = 'Approved by Work Immersion Coordinator.';
-  state.reviewedAt = new Date().toISOString();
-  saveStudentActivityState(studentName, activityNumber, state);
-  try {
-    fetch('api/portfolio-activities.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        activityNumber,
-        studentName,
-        action: 'approve',
-        teacherRemarks: state.remarks
-      })
-    }).catch(() => {});
-  } catch (e) {}
-  showToast(`Activity #${activityNumber} approved!`, 'success');
-  if (window.renderWorkspace) window.renderWorkspace();
-};
-
-window.bulkApproveAllDepEdActivities = async function(studentName) {
-  DEPED_PORTFOLIO_ACTIVITIES.forEach(a => {
-    const state = getStudentActivityState(studentName, a.num);
-    state.status = 'approved';
-    state.remarks = 'Approved by Work Immersion Coordinator.';
-    state.reviewedAt = new Date().toISOString();
-    saveStudentActivityState(studentName, a.num, state);
-  });
-  try {
-    for (let i = 1; i <= 24; i++) {
-      fetch('api/portfolio-activities.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          activityNumber: i,
-          studentName,
-          action: 'approve',
-          teacherRemarks: 'Approved by Work Immersion Coordinator.'
-        })
-      }).catch(() => {});
-    }
-  } catch (e) {}
-  showToast(`All 24 DepEd activities for ${studentName} approved!`, 'success');
-  if (window.renderWorkspace) window.renderWorkspace();
 };
 
 window.filterCustActStudents = function() {
@@ -2085,16 +1825,14 @@ window.handleTeacherGraduationClearance = function() {
   }
   
   // Calculate prerequisites
-  let approvedCount = 0;
-  DEPED_PORTFOLIO_ACTIVITIES.forEach(a => {
-    if (getStudentActivityState(activeStudent, a.num).status === 'approved') approvedCount++;
-  });
+  const reqActs = getAssignedTeacherActivitiesForStudent(activeStudent).filter(a => a.requiredForClearance);
+  const approvedCount = reqActs.filter(a => getStudentCustomActivitySubmission(activeStudent, a.id).status === 'approved').length;
 
   const attendance = getAttendanceRecords().filter(r => r.studentName === activeStudent);
   let hours = attendance.reduce((s, a) => s + Number(a.hoursRendered || a.hours || 0), 0);
 
   const missing = [];
-  if (approvedCount < 24) missing.push(`All 24 DepEd Activities Approved (${approvedCount}/24 complete)`);
+  if (reqActs.length > 0 && approvedCount < reqActs.length) missing.push(`Required Portfolio Activities Approved (${approvedCount}/${reqActs.length} complete)`);
   if (hours < 80) missing.push(`80 Immersion Hours Completed (${hours}/80 hrs rendered)`);
 
   if (missing.length > 0) {
@@ -2137,7 +1875,7 @@ window.handleTeacherGraduationClearance = function() {
           body: JSON.stringify({
             studentName: activeStudent,
             action: 'grant_clearance',
-            teacherRemarks: 'All 24 DepEd activities, 80 immersion hours, and 10-domain grading successfully certified.'
+            teacherRemarks: 'All required portfolio activities, 80 immersion hours, and 10-domain grading successfully certified.'
           })
         }).catch(() => {});
       } catch (e) {}
