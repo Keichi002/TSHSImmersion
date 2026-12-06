@@ -11,14 +11,14 @@ import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluatio
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20260921_v2';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
-import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole } from './adminTables.js?v=20261206_v5';
+import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole } from './adminTables.js?v=20261206_v9';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261123_v2';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack,
   openAcademicStudentsModal, printAcademicAdvisoryList
 } from './adminModals.js?v=20261205_v15';
-import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261206_v6';
+import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261206_v9';
 import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261205_v15';
 import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261128_v4';
 import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261128_v5';

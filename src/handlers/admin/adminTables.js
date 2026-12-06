@@ -2213,7 +2213,7 @@ if (typeof window !== 'undefined') {
     }
   };
 
-  window.adminBulkUpdateUserStatus = async function(tableId, targetStatus) {
+  window.adminBulkUpdateUserStatus = function(tableId, targetStatus) {
     const tbody = document.getElementById(tableId);
     if (!tbody) return;
     const checked = Array.from(tbody.querySelectorAll('.admin-user-checkbox:checked'));
@@ -2222,38 +2222,62 @@ if (typeof window !== 'undefined') {
       return;
     }
     const userIds = checked.map(cb => cb.dataset.userId).filter(Boolean);
-    const actionLabel = targetStatus === 'active' ? 'Activate' : 'Deactivate';
-    if (!confirm(`Are you sure you want to ${actionLabel.toLowerCase()} ${userIds.length} selected user account(s)?`)) {
-      return;
-    }
-
-    try {
-      const currentUser = window.currentUser || {};
-      const res = await fetch('api/users.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'bulk_status',
-          status: targetStatus,
-          user_ids: userIds,
-          actorUsername: currentUser.username || 'admin',
-          actorRole: currentUser.role || 'admin'
-        })
-      });
-      const json = await res.json();
-      if (json && json.success) {
-        if (String(targetStatus).toLowerCase() !== 'active') {
-          const usernames = checked.map(cb => cb.dataset.username).filter(Boolean);
-          emitBridgeEvent(BRIDGE_EVENTS.USER_DEACTIVATED, { userIds, usernames, status: targetStatus });
+    const isActivating = String(targetStatus).toLowerCase() === 'active';
+    const actionLabel = isActivating ? 'Activate' : 'Deactivate';
+    const confirmHtml = `
+      <div style="display:flex; flex-direction:column; gap:14px; padding:4px 0;">
+        <p style="margin:0; font-size:14.5px; line-height:1.55;">
+          Are you sure you want to <strong>${actionLabel.toLowerCase()}</strong> <strong>${userIds.length}</strong> selected user account(s)?
+        </p>
+        ${!isActivating ? `<p style="margin:0; font-size:13.5px; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 12px;"><i class="fa-solid fa-triangle-exclamation"></i> Any currently signed-in users from this selection will be logged out immediately.</p>` : ''}
+        <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:8px; border-top:1px solid #e2e8f0;">
+          <button type="button" id="adminBulkStatusCancelBtn" class="admin-btn admin-btn-secondary" style="height:38px; padding:0 16px; font-size:14px;">Cancel</button>
+          <button type="button" id="adminBulkStatusConfirmBtn" class="admin-btn ${isActivating ? 'admin-btn-primary' : 'admin-btn-danger'}" style="height:38px; padding:0 18px; font-size:14px; ${isActivating ? '' : 'background:#dc2626; border-color:#dc2626; color:#ffffff;'}">
+            <i class="fa-solid ${isActivating ? 'fa-user-check' : 'fa-user-slash'}"></i> ${actionLabel} (${userIds.length})
+          </button>
+        </div>
+      </div>
+    `;
+    openModal(`Confirm ${actionLabel} Accounts`, confirmHtml, () => {
+      document.getElementById('adminBulkStatusCancelBtn')?.addEventListener('click', closeModal);
+      const confirmBtn = document.getElementById('adminBulkStatusConfirmBtn');
+      confirmBtn?.addEventListener('click', async () => {
+        confirmBtn.disabled = true;
+        confirmBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${actionLabel}...`;
+        try {
+          const currentUser = window.currentUser || {};
+          const res = await fetch(getApiEndpoint('api/users.php'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'bulk_status',
+              status: targetStatus,
+              user_ids: userIds,
+              actorUsername: currentUser.username || 'admin',
+              actorRole: currentUser.role || 'admin'
+            })
+          });
+          const json = await res.json();
+          if (json && json.success) {
+            if (!isActivating) {
+              const usernames = checked.map(cb => cb.dataset.username).filter(Boolean);
+              emitBridgeEvent(BRIDGE_EVENTS.USER_DEACTIVATED, { userIds, usernames, status: targetStatus });
+            }
+            closeModal();
+            showToast(json.data?.message || `Successfully updated ${userIds.length} account(s) to ${targetStatus}.`, 'success');
+            refreshAdminWorkspace();
+          } else {
+            confirmBtn.disabled = false;
+            confirmBtn.innerHTML = `<i class="fa-solid ${isActivating ? 'fa-user-check' : 'fa-user-slash'}"></i> ${actionLabel} (${userIds.length})`;
+            showToast(json?.error || 'Failed to update accounts status.', 'error');
+          }
+        } catch (err) {
+          confirmBtn.disabled = false;
+          confirmBtn.innerHTML = `<i class="fa-solid ${isActivating ? 'fa-user-check' : 'fa-user-slash'}"></i> ${actionLabel} (${userIds.length})`;
+          showToast('Bulk update failed: ' + err.message, 'error');
         }
-        showToast(json.data?.message || `Successfully updated ${userIds.length} account(s) to ${targetStatus}.`, 'success');
-        refreshAdminWorkspace();
-      } else {
-        showToast(json?.error || 'Failed to update accounts status.', 'error');
-      }
-    } catch (err) {
-      showToast('Bulk update failed: ' + err.message, 'error');
-    }
+      });
+    });
   };
 
   window.adminBulkExportUsers = function(tableId) {
@@ -2450,25 +2474,50 @@ if (typeof window !== 'undefined') {
     return window.adminBulkDeleteSelected(tableId);
   };
 
-  window.adminToggleUserStatusRow = async function(userId, username, targetStatus) {
-    const actionLabel = targetStatus === 'active' ? 'Activate' : 'Deactivate';
-    if (!confirm(`Are you sure you want to ${actionLabel.toLowerCase()} account "${username}"?`)) return;
-    try {
-      const currentUser = window.currentUser || {};
-      await updateUser(userId || username, { status: targetStatus }, currentUser);
-      if (String(targetStatus).toLowerCase() !== 'active') {
-        emitBridgeEvent(BRIDGE_EVENTS.USER_DEACTIVATED, {
-          userIds: userId ? [userId] : [],
-          usernames: username ? [username] : [],
-          username,
-          status: targetStatus
-        });
-      }
-      showToast(`User "${username}" is now ${targetStatus}.`, 'success');
-      refreshAdminWorkspace();
-    } catch (err) {
-      showToast('Failed to update status: ' + err.message, 'error');
-    }
+  window.adminToggleUserStatusRow = function(userId, username, targetStatus) {
+    const isActivating = String(targetStatus).toLowerCase() === 'active';
+    const actionLabel = isActivating ? 'Activate' : 'Deactivate';
+    const confirmHtml = `
+      <div style="display:flex; flex-direction:column; gap:14px; padding:4px 0;">
+        <p style="margin:0; font-size:14.5px; line-height:1.55;">
+          Are you sure you want to <strong>${actionLabel.toLowerCase()}</strong> account <strong>@${escapeHtml(username)}</strong>?
+        </p>
+        ${!isActivating ? `<p style="margin:0; font-size:13.5px; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 12px;"><i class="fa-solid fa-triangle-exclamation"></i> This user will be immediately logged out if currently signed in and will not be able to log in until reactivated.</p>` : ''}
+        <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:8px; border-top:1px solid #e2e8f0;">
+          <button type="button" id="adminToggleStatusCancelBtn" class="admin-btn admin-btn-secondary" style="height:38px; padding:0 16px; font-size:14px;">Cancel</button>
+          <button type="button" id="adminToggleStatusConfirmBtn" class="admin-btn ${isActivating ? 'admin-btn-primary' : 'admin-btn-danger'}" style="height:38px; padding:0 18px; font-size:14px; ${isActivating ? '' : 'background:#dc2626; border-color:#dc2626; color:#ffffff;'}">
+            <i class="fa-solid ${isActivating ? 'fa-user-check' : 'fa-user-slash'}"></i> Confirm ${actionLabel}
+          </button>
+        </div>
+      </div>
+    `;
+    openModal(`Confirm Account ${actionLabel}`, confirmHtml, () => {
+      document.getElementById('adminToggleStatusCancelBtn')?.addEventListener('click', closeModal);
+      const confirmBtn = document.getElementById('adminToggleStatusConfirmBtn');
+      confirmBtn?.addEventListener('click', async () => {
+        confirmBtn.disabled = true;
+        confirmBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${actionLabel}...`;
+        try {
+          const currentUser = window.currentUser || {};
+          await updateUser(userId || username, { status: targetStatus }, currentUser);
+          if (!isActivating) {
+            emitBridgeEvent(BRIDGE_EVENTS.USER_DEACTIVATED, {
+              userIds: userId ? [userId] : [],
+              usernames: username ? [username] : [],
+              username,
+              status: targetStatus
+            });
+          }
+          closeModal();
+          showToast(`User "${username}" is now ${targetStatus}.`, 'success');
+          refreshAdminWorkspace();
+        } catch (err) {
+          confirmBtn.disabled = false;
+          confirmBtn.innerHTML = `<i class="fa-solid ${isActivating ? 'fa-user-check' : 'fa-user-slash'}"></i> Confirm ${actionLabel}`;
+          showToast('Failed to update status: ' + err.message, 'error');
+        }
+      });
+    });
   };
 
   window.adminResetUserPasswordPrompt = async function(userId, username, fullName) {

@@ -1679,51 +1679,59 @@ const openEditUserModal = async (initialValues = {}) => {
       const cleanEditSuffix = (editSuffix === 'None' ? '' : editSuffix);
       const computedFullName = [editFirst, editMiddle, editLast, cleanEditSuffix].filter(Boolean).join(' ');
 
-      const errors = [];
-      if (!editFirst) {
-        errors.push({ field: 'firstName', message: 'First name is required.' });
-      } else if (/\d/.test(editFirst)) {
-        errors.push({ field: 'firstName', message: 'First name cannot contain numbers.' });
-      }
-      if (!editLast) {
-        errors.push({ field: 'lastName', message: 'Last name is required.' });
-      } else if (/\d/.test(editLast)) {
-        errors.push({ field: 'lastName', message: 'Last name cannot contain numbers.' });
-      }
-      if (editMiddle && /\d/.test(editMiddle)) {
-        errors.push({ field: 'middleName', message: 'Middle name cannot contain numbers.' });
-      }
-      if (!values.username?.toString().trim()) errors.push({ field: 'username', message: 'Username is required.' });
-      const emailVal = String(values.email || '').trim().toLowerCase();
-      if (!emailVal) {
-        errors.push({ field: 'email', message: 'Email is required.' });
-      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
-        errors.push({ field: 'email', message: 'Please enter a valid email address (e.g. user@deped.gov.ph or user@gmail.com).' });
-      }
+      const nextStatusLower = String(values.status || status || 'active').trim().toLowerCase();
+      const isDeactivatingAccount = ['inactive', 'disabled', 'suspended'].includes(nextStatusLower);
 
-      const roleLower = role.toLowerCase() === 'admin' ? 'admin' : String(values.role || role || '').toLowerCase();
-      if (['teacher', 'adviser'].includes(roleLower) && values.sectionAssignment) {
-        const secLower = String(values.sectionAssignment).trim().toLowerCase();
-        if (occupiedSections.has(secLower)) {
-          errors.push({ field: 'sectionAssignment', message: `Section "${values.sectionAssignment}" is already occupied by another teacher. Only one teacher is allowed per section.` });
+      const errors = [];
+      if (!isDeactivatingAccount) {
+        if (!editFirst) {
+          errors.push({ field: 'firstName', message: 'First name is required.' });
+        } else if (/\d/.test(editFirst)) {
+          errors.push({ field: 'firstName', message: 'First name cannot contain numbers.' });
+        }
+        if (!editLast) {
+          errors.push({ field: 'lastName', message: 'Last name is required.' });
+        } else if (/\d/.test(editLast)) {
+          errors.push({ field: 'lastName', message: 'Last name cannot contain numbers.' });
+        }
+        if (editMiddle && /\d/.test(editMiddle)) {
+          errors.push({ field: 'middleName', message: 'Middle name cannot contain numbers.' });
+        }
+        if (!values.username?.toString().trim()) errors.push({ field: 'username', message: 'Username is required.' });
+        const emailVal = String(values.email || '').trim().toLowerCase();
+        if (!emailVal) {
+          errors.push({ field: 'email', message: 'Email is required.' });
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+          errors.push({ field: 'email', message: 'Please enter a valid email address (e.g. user@deped.gov.ph or user@gmail.com).' });
         }
       }
-      if (roleLower === 'teacher') {
-        if (!values.track?.toString().trim()) errors.push({ field: 'track', message: 'Track / Strand is required for teacher accounts.' });
-        if (!values.sectionAssignment?.toString().trim()) errors.push({ field: 'sectionAssignment', message: 'Assigned Section is required.' });
-      }
-      if (roleLower === 'monitor' && getEditMonitorCompanies().length === 0) {
-        errors.push({ field: 'editMonCompanyDropdownTrigger', message: 'At least one Partner Host Company is required for Teacher Monitor accounts.' });
-      }
-      if (roleLower === 'supervisor' && !values.companyAssignment?.toString().trim()) {
-        errors.push({ field: 'companyAssignment', message: 'Assigned Partner Company is required for Supervisors.' });
-      }
+      const emailVal = String(values.email || '').trim().toLowerCase();
 
-      // DepEd Compliance Guard: Expired MOA blocks student deployments
-      if (roleLower === 'student' && values.companyAssignment?.toString().trim()) {
-        const chosenPartner = (partners || []).find(p => (p.companyName || p.name) === values.companyAssignment);
-        if (chosenPartner && String(chosenPartner.moaStatus || chosenPartner.moa_status || '').toLowerCase() === 'expired') {
-          errors.push({ field: 'companyAssignment', message: `Cannot deploy students to "${values.companyAssignment}": The MOA for this partner company has expired. Renew MOA first.` });
+      const roleLower = role.toLowerCase() === 'admin' ? 'admin' : String(values.role || role || '').toLowerCase();
+      if (!isDeactivatingAccount) {
+        if (['teacher', 'adviser'].includes(roleLower) && values.sectionAssignment) {
+          const secLower = String(values.sectionAssignment).trim().toLowerCase();
+          if (occupiedSections.has(secLower)) {
+            errors.push({ field: 'sectionAssignment', message: `Section "${values.sectionAssignment}" is already occupied by another teacher. Only one teacher is allowed per section.` });
+          }
+        }
+        if (roleLower === 'teacher') {
+          if (!values.track?.toString().trim()) errors.push({ field: 'track', message: 'Track / Strand is required for teacher accounts.' });
+          if (!values.sectionAssignment?.toString().trim()) errors.push({ field: 'sectionAssignment', message: 'Assigned Section is required.' });
+        }
+        if (roleLower === 'monitor' && getEditMonitorCompanies().length === 0) {
+          errors.push({ field: 'editMonCompanyDropdownTrigger', message: 'At least one Partner Host Company is required for Teacher Monitor accounts.' });
+        }
+        if (roleLower === 'supervisor' && !values.companyAssignment?.toString().trim()) {
+          errors.push({ field: 'companyAssignment', message: 'Assigned Partner Company is required for Supervisors.' });
+        }
+
+        // DepEd Compliance Guard: Expired MOA blocks student deployments
+        if (roleLower === 'student' && values.companyAssignment?.toString().trim()) {
+          const chosenPartner = (partners || []).find(p => (p.companyName || p.name) === values.companyAssignment);
+          if (chosenPartner && String(chosenPartner.moaStatus || chosenPartner.moa_status || '').toLowerCase() === 'expired') {
+            errors.push({ field: 'companyAssignment', message: `Cannot deploy students to "${values.companyAssignment}": The MOA for this partner company has expired. Renew MOA first.` });
+          }
         }
       }
 
@@ -1762,7 +1770,7 @@ const openEditUserModal = async (initialValues = {}) => {
       };
 
       // 1. Strict Duplicate Check: Full Name (case-insensitive, excluding self)
-      if (computedFullName) {
+      if (!isDeactivatingAccount && computedFullName) {
         const normFullName = computedFullName.toLowerCase().replace(/\s+/g, ' ');
         const dupName = (allUsers || []).find(u => {
           if (isSelf(u)) return false;
@@ -1780,7 +1788,7 @@ const openEditUserModal = async (initialValues = {}) => {
       }
 
       // 2. Strict Duplicate Check: Email Address (case-insensitive, excluding self)
-      if (emailVal) {
+      if (!isDeactivatingAccount && emailVal) {
         const dupEmail = (allUsers || []).find(u => {
           if (isSelf(u)) return false;
           const s = String(u.status || '').toLowerCase();
@@ -1797,7 +1805,7 @@ const openEditUserModal = async (initialValues = {}) => {
       }
 
       // 3. Strict Duplicate Check: Login Username (case-insensitive, excluding self)
-      if (targetUsername) {
+      if (!isDeactivatingAccount && targetUsername) {
         const dupUsername = (allUsers || []).find(u => {
           if (isSelf(u)) return false;
           const s = String(u.status || '').toLowerCase();
@@ -1819,6 +1827,10 @@ const openEditUserModal = async (initialValues = {}) => {
       }
 
       if (errors.length) return showFormErrors(form, errors);
+
+      if (isDeactivatingAccount && !confirm(`Are you sure you want to deactivate account "@${targetUsername || username}"? They will be logged out immediately if currently signed in.`)) {
+        return;
+      }
 
       const submitBtn = form.querySelector('.user-btn-submit');
       if (submitBtn) {
