@@ -36,7 +36,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261206_v20';
+} from '../teacherData.js?v=20261112_v1';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -47,11 +47,11 @@ import {
 import {
   collectCheckedStudents,
   openTeacherBulkDeleteStudentsModal,
-} from './teacherStudentBulkDelete.js?v=20261206_v20';
+} from './teacherStudentBulkDelete.js';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261206_v20';
-import { showBulkDeployStudentsModal } from './teacherStudentBulkDeploy.js?v=20261206_v20';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261202_v1';
+import { showBulkDeployStudentsModal } from './teacherStudentBulkDeploy.js?v=20261205_v3';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {
@@ -351,25 +351,24 @@ window.showTeacherCreateStudent = function() {
           suffix,
           fullName,
           lrn,
-          track: json?.data?.track || track,
-          section: json?.data?.section || section,
+          track,
+          section,
           schoolYear: '2026-2027',
           company,
           contact: email,
           email,
-          teacherId: json?.data?.teacherId || teacherId,
-          teacherUsername: json?.data?.teacherUsername || teacherUser,
-          teacherName: json?.data?.teacherName || teacherName
+          teacherId,
+          teacherUsername: teacherUser,
+          teacherName
         },
         hours: 0,
         documents: [],
         portalAccount: null
       };
 
-      const teacherUserLower = String(teacherUser || '').toLowerCase();
-      if (teacherUserLower) {
+      if (teacherUser) {
         try {
-          localStorage.setItem(`capstone_teacher_synced_students_${teacherUserLower}`, JSON.stringify(studentProfiles));
+          localStorage.setItem(`capstone_teacher_synced_students_${teacherUser}`, JSON.stringify(studentProfiles));
         } catch (e) {}
       }
 
@@ -1379,7 +1378,7 @@ window.createStudentAccount = async function(studentName) {
           }
 
           try {
-            const tUser = String(currentTeacher.username || 'teacher1').toLowerCase();
+            const tUser = currentTeacher.username || 'teacher1';
             localStorage.setItem(`capstone_teacher_synced_students_${tUser}`, JSON.stringify(studentProfiles));
           } catch (e) {}
 
@@ -1659,8 +1658,7 @@ window.confirmDeleteStudentAccount = function(studentName) {
           } catch (e) {}
 
           try {
-            const teacherCacheKey = `capstone_teacher_synced_students_${String(teacherUser || '').toLowerCase()}`;
-            const rawCache = localStorage.getItem(teacherCacheKey);
+            const rawCache = localStorage.getItem(`capstone_teacher_synced_students_${teacherUser}`);
             if (rawCache) {
               const cached = JSON.parse(rawCache);
               for (const k of Object.keys(cached)) {
@@ -1668,9 +1666,9 @@ window.confirmDeleteStudentAccount = function(studentName) {
                   delete cached[k];
                 }
               }
-              localStorage.setItem(teacherCacheKey, JSON.stringify(cached));
+              localStorage.setItem(`capstone_teacher_synced_students_${teacherUser}`, JSON.stringify(cached));
             } else {
-              localStorage.setItem(teacherCacheKey, JSON.stringify(studentProfiles));
+              localStorage.setItem(`capstone_teacher_synced_students_${teacherUser}`, JSON.stringify(studentProfiles));
             }
           } catch (e) {}
 

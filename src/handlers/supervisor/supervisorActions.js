@@ -9,12 +9,15 @@ import {
   batchApprovePendingDtr,
   getJournals,
   saveJournalRemarks,
+  getMilestones,
+  approveMilestone,
   getAppraisals,
   saveAppraisalDraft,
   sealAppraisal,
-  getRecentActivity
-} from '../../storage/supervisorStorage.js?v=20261206_v19';
-import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261206_v19';
+  getRecentActivity,
+  getSupervisorKpis
+} from '../../storage/supervisorStorage.js?v=20261206_v10';
+import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261205_v9';
 import {
   renderSectionShell,
   renderKpiCard,
@@ -23,10 +26,11 @@ import {
   getStudentById,
   getAppraisalForStudent,
   getDtrForStudent,
-  getJournalsForStudent
-} from './supervisorSections.js?v=20261206_v19';
-import { supervisorState } from './supervisorState.js?v=20261206_v19';
-import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261206_v19';
+  getJournalsForStudent,
+  getMilestonesForStudent
+} from './supervisorSections.js?v=20261206_v7';
+import { supervisorState } from './supervisorState.js?v=20261205_v7';
+import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261206_v7';
 import { getMoaSubmissions, receiveMoaSubmission } from '../../storage/moaStorage.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import {
@@ -99,10 +103,11 @@ export async function syncSupervisorDataFromDatabase(currentUser, force = false)
 
 async function loadSupervisorState() {
   const ctxUser = window.__supervisorCtx || window.currentUser || null;
-  const [students, dtrRecords, journals, appraisals, activity, moaData] = await Promise.all([
+  const [students, dtrRecords, journals, milestones, appraisals, activity, moaData] = await Promise.all([
     getAssignedStudents(),
     getAllDtrRecords(),
     getJournals(),
+    getMilestones(),
     getAppraisals(),
     getRecentActivity(),
     getMoaSubmissions(ctxUser).catch(() => ({ submissions: [] }))
@@ -110,6 +115,7 @@ async function loadSupervisorState() {
   supervisorState.students = Array.isArray(students) ? students : [];
   supervisorState.dtrRecords = Array.isArray(dtrRecords) ? dtrRecords : [];
   supervisorState.journals = Array.isArray(journals) ? journals : [];
+  supervisorState.milestones = Array.isArray(milestones) ? milestones : [];
   supervisorState.appraisals = Array.isArray(appraisals) ? appraisals : [];
   supervisorState.moaSubmissions = Array.isArray(moaData?.submissions) ? moaData.submissions : [];
   supervisorState.activity = Array.isArray(activity) ? activity : [];
@@ -139,6 +145,7 @@ function openStudentDossier(studentId) {
   }
   const dtrRecords = getDtrForStudent(studentId);
   const journals = getJournalsForStudent(studentId);
+  const milestones = getMilestonesForStudent(studentId);
   const appraisal = getAppraisalForStudent(studentId);
   const approvedHours = dtrRecords.filter((r) => r.verificationStatus === 'Approved').reduce((sum, r) => sum + Number(r.hours || 0), 0);
 
@@ -187,6 +194,15 @@ function openStudentDossier(studentId) {
       </div>
 
       <div class="supervisor-dossier-section">
+        <h5>${faIcon('file-lines', 'solid')} Milestone Reports</h5>
+        <div class="supervisor-detail-list">
+          <div><span>Total Reports</span><strong>${milestones.length}</strong></div>
+          <div><span>Approved</span><strong>${milestones.filter((m) => m.status === 'Approved').length}</strong></div>
+          <div><span>Pending Review</span><strong>${milestones.filter((m) => m.status === 'Pending Review').length}</strong></div>
+        </div>
+      </div>
+
+      <div class="supervisor-dossier-section">
         <h5>${faIcon('clipboard-user', 'solid')} Evaluation Status</h5>
         <div class="supervisor-detail-list">
           <div><span>Status</span><strong>${appraisal ? (appraisal.status === 'sealed' ? 'Sealed' : 'Pending') : 'Not Started'}</strong></div>
@@ -230,6 +246,11 @@ window.supervisorNavigate = function (section) {
   } else {
     refreshSupervisorWorkspace(section);
   }
+};
+
+window.supervisorSetJournalTab = async function (tab) {
+  supervisorState.journalTab = tab;
+  await refreshSupervisorWorkspace('Accomplishment Report');
 };
 
 window.supervisorOpenDossier = function (studentId) {
@@ -407,6 +428,21 @@ window.supervisorViewSealedModal = function (studentId) {
   `);
 };
 
+window.supervisorToggleNotifPref = async function (checkbox, label) {
+  const ctx = window.__supervisorCtx;
+  if (!ctx) return;
+  const sectionData = ctx.config?.sections?.Settings || {};
+  const preferences = Array.isArray(sectionData.preferences) ? sectionData.preferences : [];
+  const pref = preferences.find(p => p.label === label);
+  if (pref) {
+    pref.enabled = checkbox.checked;
+  } else {
+    preferences.push({ label, enabled: checkbox.checked });
+  }
+  localStorage.setItem(`supervisor_notif_prefs_${ctx.username}`, JSON.stringify(preferences));
+  showToast(`${label} notifications ${checkbox.checked ? 'enabled' : 'disabled'}.`, 'info');
+};
+
 window.supervisorApproveDtr = async function (recordId) {
   try {
     const record = await approveDtrRecord(recordId);
@@ -516,6 +552,34 @@ window.supervisorSaveJournalRemarks = async function (journalId) {
   } catch (error) {
     showToast(error.message || 'Unable to save remarks.', 'error');
   }
+};
+
+window.supervisorApproveMilestone = async function (milestoneId) {
+  try {
+    await approveMilestone(milestoneId);
+    showToast('Milestone report approved.', 'success');
+    await refreshSupervisorWorkspace('Accomplishment Report');
+  } catch (error) {
+    showToast(error.message || 'Unable to approve milestone.', 'error');
+  }
+};
+
+window.supervisorViewPhoto = function (photoName, studentName) {
+  openModal(`Workplace Photo — ${studentName}`, `
+    <div class="supervisor-photo-modal">
+      <p class="supervisor-muted">Workplace photo attachment from the student's daily journal.</p>
+      <div class="supervisor-photo-placeholder">
+        ${faIcon('image', 'solid')}
+        <p><strong>${sanitizeHTML(photoName)}</strong></p>
+        <p class="supervisor-muted">This is a frontend/demo attachment. In production, this would display the actual workplace photo uploaded by the student.</p>
+      </div>
+      <div class="supervisor-action-row">
+
+
+        <button class="btn btn-secondary" type="button" onclick="closeModal()">${faIcon('xmark', 'solid')} Close</button>
+      </div>
+    </div>
+  `);
 };
 
 window.supervisorUpdateAppraisalScore = function (changedInput) {

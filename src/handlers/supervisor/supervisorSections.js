@@ -3,9 +3,9 @@ import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { getAnnouncementsForRole } from '../../storage/announcementStorage.js?v=20261128_v7';
-import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261206_v19';
-import { supervisorState } from './supervisorState.js?v=20261206_v19';
-import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261206_v19';
+import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261206_v10';
+import { supervisorState } from './supervisorState.js?v=20261205_v7';
+import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm } from './supervisorAppraisals.js?v=20261205_v9';
 import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261206_v15';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
 
@@ -94,13 +94,15 @@ function getJournalsForStudent(studentId) {
   });
 }
 
+function getMilestonesForStudent(studentId) {
+  return supervisorState.milestones.filter((m) => String(m.studentId) === String(studentId));
+}
+
 function renderDashboardOverview(currentUser) {
   if (!currentUser || currentUser.role !== 'supervisor') return '';
-  const kpis = getSupervisorKpis(supervisorState.students, supervisorState.dtrRecords, supervisorState.journals, supervisorState.appraisals);
+  const kpis = getSupervisorKpis(supervisorState.students, supervisorState.dtrRecords, supervisorState.journals, supervisorState.milestones, supervisorState.appraisals);
   const welcome = currentUser.config?.sections?.['Dashboard Overview']?.welcome || currentUser.config?.sections?.['Dashboard']?.welcome || {};
   const currentCompany = currentUser.companyAssignment || currentUser.company || welcome.company || '';
-  const companyLocation = currentUser.companyAddress || welcome.companyAddress || currentUser.config?.sections?.Profile?.company?.address || '';
-  const companySector = currentUser.industrySector || currentUser.industry || welcome.industry || currentUser.config?.sections?.Profile?.company?.industry || '';
   const isSupervisorVerified = Boolean(
     currentUser.idVerified || 
     currentUser.verified || 
@@ -209,7 +211,7 @@ function renderDashboardOverview(currentUser) {
               ${sanitizeHTML(currentCompany)} — Immersion Supervision
             </h3>
             <p style="margin: 0; font-size: 15px; color: #cbd5e1; line-height: 1.5;">
-              Supervisor: <strong style="color: #ffffff;">${sanitizeHTML(currentUser.displayName || welcome.name || 'Industry Supervisor')}</strong>${companyLocation ? ` &bull; Location: <span style="color: #94a3b8;">${sanitizeHTML(companyLocation)}</span>` : ''}${companySector ? ` &bull; Sector: <span style="color: #94a3b8;">${sanitizeHTML(companySector)}</span>` : ''}
+              Supervisor: <strong style="color: #ffffff;">${sanitizeHTML(currentUser.displayName || welcome.name || 'Mr. Supervisor')}</strong> &bull; Location: <span style="color: #94a3b8;">${sanitizeHTML(welcome.companyAddress || 'Cagayan de Oro City')}</span> &bull; Sector: <span style="color: #94a3b8;">${sanitizeHTML(welcome.industry || 'Information Technology')}</span>
             </p>
           </div>
           <div style="display: flex; gap: 12px; align-items: center; background: rgba(255, 255, 255, 0.08); padding: 12px 18px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12); flex-shrink: 0;">
@@ -619,6 +621,7 @@ function renderDtrVerification(currentUser) {
 
 function renderJournalsAccomplishments(currentUser) {
   if (!currentUser || currentUser.role !== 'supervisor') return '';
+  const tab = supervisorState.journalTab || 'daily';
 
   const dailyTab = `
     <section class="supervisor-card">
@@ -640,6 +643,13 @@ function renderJournalsAccomplishments(currentUser) {
               <p style="margin: 0;"><strong style="color: #0f172a;">${faIcon('list-check', 'solid')} Tasks Completed:</strong> ${sanitizeHTML(journal.tasksCompleted || '—')}</p>
               <p style="margin: 0;"><strong style="color: #0f172a;">${faIcon('wrench', 'solid')} Skills Applied:</strong> ${sanitizeHTML(journal.skillsApplied || '—')}</p>
               <p style="margin: 0;"><strong style="color: #0f172a;">${faIcon('lightbulb', 'solid')} Reflective Learning:</strong> ${sanitizeHTML(journal.reflectiveLearning || '—')}</p>
+              ${journal.photoAttachment ? `
+                <div class="supervisor-photo-attachment" style="margin-top: 6px;">
+                  <button class="btn btn-secondary btn-small" type="button" onclick="window.supervisorViewPhoto('${sanitizeHTML(journal.photoAttachment)}', '${sanitizeHTML(journal.studentName)}')">
+                    ${faIcon('image', 'solid')} View Workplace Photo
+                  </button>
+                </div>
+              ` : ''}
             </div>
             <div class="supervisor-journal-remarks" style="margin-top: 14px; padding-top: 12px; border-top: 1px solid #f1f5f9;">
               <label style="font-size: 13.5px; font-weight: 600; color: #475569; display: block; margin-bottom: 6px;">
@@ -666,7 +676,69 @@ function renderJournalsAccomplishments(currentUser) {
     </section>
   `;
 
-  return renderSectionShell('Accomplishment Report', currentUser.config.sections?.['Accomplishment Report']?.intro || currentUser.config.sections?.['Journals & Accomplishments']?.intro || '', dailyTab);
+  const milestoneTab = `
+    <section class="supervisor-card">
+      <div class="supervisor-card-header">
+        <h4>${faIcon('file-lines', 'solid')} Milestone Accomplishment Reports</h4>
+        <span class="supervisor-badge supervisor-badge-primary">${supervisorState.milestones.length} Reports</span>
+      </div>
+      <div class="supervisor-table-wrap">
+        <table class="supervisor-table">
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Reporting Period</th>
+              <th>Deliverables Accomplished</th>
+              <th>Approval Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${supervisorState.milestones.length ? supervisorState.milestones.map((milestone) => `
+              <tr>
+                <td><strong>${sanitizeHTML(milestone.studentName)}</strong></td>
+                <td>${sanitizeHTML(milestone.reportingPeriod)}</td>
+                <td>${sanitizeHTML(milestone.deliverables || '—')}</td>
+                <td>${renderStatusBadge(milestone.status)}</td>
+                <td>
+                  ${milestone.status === 'Pending Review' ? `
+                    <button class="btn btn-primary btn-small" type="button" onclick="window.supervisorApproveMilestone('${sanitizeHTML(milestone.id)}')">${faIcon('circle-check', 'solid')} Approve</button>
+                  ` : `<span class="supervisor-muted">${faIcon('circle-check', 'solid')} Approved</span>`}
+                </td>
+              </tr>
+            `).join('') : `
+              <tr>
+                <td colspan="5" class="supervisor-empty-cell" style="padding: 36px 20px; text-align: center;">
+                  <div style="max-width: 460px; margin: 0 auto;">
+                    <div style="width: 48px; height: 48px; border-radius: 50%; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto; font-size: 20px;">
+                      ${faIcon('file-lines', 'solid')}
+                    </div>
+                    <h4 style="margin: 0 0 6px 0; font-size: 16px; font-weight: 700; color: #1e293b;">No milestone reports submitted by your interns yet.</h4>
+                    <p style="margin: 0; font-size: 14.5px; color: #64748b; line-height: 1.5;">
+                      Milestone deliverable summaries submitted across work immersion periods will appear here.
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            `}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  `;
+
+  const content = `
+    <div class="supervisor-module-nav" role="tablist" aria-label="Accomplishment Report navigation" style="display: flex; gap: 8px; margin-bottom: 16px;">
+      <button class="supervisor-module-nav-pill ${tab === 'daily' ? 'active' : ''}" type="button" onclick="window.supervisorSetJournalTab('daily')">
+        ${faIcon('book-open', 'solid')} Daily Learning Journals
+      </button>
+      <button class="supervisor-module-nav-pill ${tab === 'milestones' ? 'active' : ''}" type="button" onclick="window.supervisorSetJournalTab('milestones')">
+        ${faIcon('file-lines', 'solid')} Milestone Accomplishments
+      </button>
+    </div>
+    ${tab === 'daily' ? dailyTab : milestoneTab}
+  `;
+  return renderSectionShell('Accomplishment Report', currentUser.config.sections?.['Accomplishment Report']?.intro || currentUser.config.sections?.['Journals & Accomplishments']?.intro || '', content);
 }
 
 function renderSupervisorProfile(currentUser) {
@@ -680,6 +752,7 @@ function renderSupervisorProfile(currentUser) {
 
 function renderSupervisorSettings(currentUser) {
   const sectionData = currentUser.config.sections?.Settings || {};
+  const preferences = Array.isArray(sectionData.preferences) ? sectionData.preferences : [];
 
   const content = `
     <div style="display: flex; flex-direction: column; gap: 20px; width: 100%;">
@@ -687,7 +760,7 @@ function renderSupervisorSettings(currentUser) {
       ${renderThemeSettingsCard({ cardClass: 'supervisor-card' })}
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px;">
-        <!-- Change Password -->
+        <!-- Card 1: Change Password -->
         <article class="supervisor-card" style="padding: 22px;">
           <div class="supervisor-card-header" style="margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9;">
             <h4 style="margin: 0; font-size: 16px; font-weight: 600; color: #1e293b; display: flex; align-items: center; gap: 8px;">
@@ -712,6 +785,24 @@ function renderSupervisorSettings(currentUser) {
               <button class="btn btn-primary" type="submit" style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 20px; font-size: 14.5px;">${faIcon('key', 'solid')} Update Password</button>
             </div>
           </form>
+        </article>
+
+        <!-- Card 2: Notification Preferences -->
+        <article class="supervisor-card" style="padding: 22px;">
+          <div class="supervisor-card-header" style="margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9;">
+            <h4 style="margin: 0; font-size: 16px; font-weight: 600; color: #1e293b; display: flex; align-items: center; gap: 8px;">
+              ${faIcon('bell', 'solid')} Notification Preferences
+            </h4>
+          </div>
+          <p style="margin: 0 0 16px 0; font-size: 14px; color: #64748b; line-height: 1.4;">Configure how and when you receive system notifications.</p>
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            ${preferences.map((pref, i) => `
+              <label style="display: flex; align-items: center; justify-content: space-between; font-size: 14.5px; color: #334155; cursor: pointer; padding: 8px 12px; background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0;">
+                <span>${sanitizeHTML(pref.label || '')}</span>
+                <input type="checkbox" id="supPref_${i}" ${pref.enabled ? 'checked' : ''} style="width: 18px; height: 18px; cursor: pointer; accent-color: #2563eb;" />
+              </label>
+            `).join('')}
+          </div>
         </article>
       </div>
     </div>
@@ -850,6 +941,7 @@ export {
   getStudentById,
   getAppraisalForStudent,
   getDtrForStudent,
-  getJournalsForStudent
+  getJournalsForStudent,
+  getMilestonesForStudent
 };
 

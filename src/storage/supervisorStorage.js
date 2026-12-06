@@ -4,6 +4,7 @@ import { load, save, seedIfEmpty } from './localStore.js';
 const ASSIGNED_STUDENTS_KEY = 'sup_assigned_students';
 const DTR_KEY = 'sup_dtr_records';
 const JOURNALS_KEY = 'sup_journals';
+const MILESTONES_KEY = 'sup_milestones';
 const APPRAISALS_KEY = 'sup_appraisals';
 const SUBMISSIONS_KEY = 'sup_shift_submissions';
 const ACTIVITY_KEY = 'sup_recent_activity';
@@ -13,6 +14,8 @@ const SEED_ASSIGNED_STUDENTS = [];
 const SEED_DTR_RECORDS = [];
 
 const SEED_JOURNALS = [];
+
+const SEED_MILESTONES = [];
 
 const SEED_APPRAISALS = [];
 
@@ -520,6 +523,19 @@ export async function saveJournalRemarks(journalId, remarks) {
   return target;
 }
 
+export async function getMilestones() {
+  return getCollection(MILESTONES_KEY, SEED_MILESTONES);
+}
+
+export async function approveMilestone(milestoneId) {
+  const milestones = getCollection(MILESTONES_KEY, SEED_MILESTONES);
+  const target = milestones.find((m) => String(m.id) === String(milestoneId));
+  if (!target) throw new Error('Milestone not found.');
+  target.status = 'Approved';
+  persist(MILESTONES_KEY, milestones);
+  return target;
+}
+
 export async function getAppraisals() {
   try {
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
@@ -663,10 +679,11 @@ export async function sealAppraisal(studentId) {
   return target;
 }
 
-export function getSupervisorKpis(students, dtrRecords, journals, appraisals) {
+export function getSupervisorKpis(students, dtrRecords, journals, milestones, appraisals) {
   const safeStudents = Array.isArray(students) ? students : [];
   const safeDtr = Array.isArray(dtrRecords) ? dtrRecords : [];
   const safeJournals = Array.isArray(journals) ? journals : [];
+  const safeMilestones = Array.isArray(milestones) ? milestones : [];
   const safeAppraisals = Array.isArray(appraisals) ? appraisals : [];
 
   const assignedInterns = safeStudents.length;
@@ -694,7 +711,8 @@ export function getSupervisorKpis(students, dtrRecords, journals, appraisals) {
 
   const pendingDtr = safeDtr.filter((r) => String(r.verificationStatus || '').toLowerCase() === 'pending').length;
   const pendingJournals = safeJournals.filter((j) => String(j.status || '').toLowerCase() === 'pending').length;
-  const pendingActivities = pendingJournals;
+  const pendingMilestones = safeMilestones.filter((m) => String(m.status || '').toLowerCase().includes('pending')).length;
+  const pendingActivities = pendingJournals + pendingMilestones;
 
   const totalHours = safeStudents.reduce((sum, s) => sum + Number(s.renderedHours || 0), 0);
   const totalRequired = safeStudents.reduce((sum, s) => sum + Number(s.requiredHours || 80), 0);
@@ -708,6 +726,7 @@ export function getSupervisorKpis(students, dtrRecords, journals, appraisals) {
     pendingAppraisals,
     pendingActivities,
     completionRate,
-    submittedJournals: safeJournals.filter((j) => String(j.status || '').toLowerCase() === 'reviewed').length
+    submittedJournals: safeJournals.filter((j) => String(j.status || '').toLowerCase() === 'reviewed').length,
+    submittedMilestones: safeMilestones.filter((m) => String(m.status || '').toLowerCase() === 'approved').length
   };
 }

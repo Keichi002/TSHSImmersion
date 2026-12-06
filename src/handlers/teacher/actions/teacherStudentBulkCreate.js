@@ -5,7 +5,7 @@ import {
   isDummyStudent,
   getTeacherAdvisoryStudentNames,
   syncTeacherDataFromDatabase
-} from '../teacherData.js?v=20261206_v20';
+} from '../teacherData.js?v=20261112_v1';
 
 /**
  * Normalize an entered student Gmail/email address so bare usernames or partial

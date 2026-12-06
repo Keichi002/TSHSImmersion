@@ -37,7 +37,7 @@ export {
 
 export {
   renderAdminWorkspace
-} from './admin/adminWorkspace.js?v=20261206_v19';
+} from './admin/adminWorkspace.js?v=20261206_v16';
 
 export {
   bindAdminWorkspaceActions,
@@ -46,4 +46,4 @@ export {
   setAdminContext,
   loadAdminKpis,
   ensureDatabaseReady
-} from './admin/adminActions.js?v=20261206_v19';
+} from './admin/adminActions.js?v=20261206_v17';

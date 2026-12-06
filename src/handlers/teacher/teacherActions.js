@@ -1,14 +1,14 @@
 import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20261205_v5';
 import { showToast } from '../../utils/security.js?v=20261205_v2';
-import { syncTeacherDataFromDatabase } from './teacherData.js?v=20261206_v20';
+import { syncTeacherDataFromDatabase } from './teacherData.js?v=20261206_v10';
 
-import './actions/teacherAttendanceActions.js?v=20261206_v20';
-import './actions/teacherStudentActions.js?v=20261206_v20';
-import './actions/teacherDocumentActions.js?v=20261206_v20';
-import './actions/teacherJournalActions.js?v=20261206_v20';
-import './actions/teacherEvaluationActions.js?v=20261206_v20';
-import './actions/teacherTransferReportActions.js?v=20261206_v20';
-import './actions/teacherProfileAnnouncementActions.js?v=20261206_v20';
+import './actions/teacherAttendanceActions.js?v=20260925_v6';
+import './actions/teacherStudentActions.js?v=20261206_v15';
+import './actions/teacherDocumentActions.js?v=20261206_v15';
+import './actions/teacherJournalActions.js?v=20260925_v6';
+import './actions/teacherEvaluationActions.js?v=20260925_v6';
+import './actions/teacherTransferReportActions.js?v=20260925_v6';
+import './actions/teacherProfileAnnouncementActions.js?v=20261206_v2';
 
 export function handleTeacherAction(action, currentUser, currentSection) {
   const actionMap = {

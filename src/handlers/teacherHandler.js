@@ -22,19 +22,19 @@ export {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from './teacher/teacherData.js?v=20261206_v20';
+} from './teacher/teacherData.js?v=20261206_v10';
 
 export {
   renderTeacherWorkspace,
   calcStudentDocsCompliance
-} from './teacher/teacherWorkspace.js?v=20261206_v20';
+} from './teacher/teacherWorkspace.js?v=20261206_v15';
 
 export {
   renderTeacherPortfolioSection,
   renderTeacherActivityBankSection
-} from './teacher/teacherPortfolio.js?v=20261206_v20';
+} from './teacher/teacherPortfolio.js?v=20261128_v6';
 
 export {
   handleTeacherAction,
   handleTeacherTableClick
-} from './teacher/teacherActions.js?v=20261206_v20';
+} from './teacher/teacherActions.js?v=20261206_v15';

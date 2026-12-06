@@ -40,8 +40,8 @@ import {
   hasStudentCompletedDocs,
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261206_v20';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261206_v20';
+} from './teacherData.js?v=20261206_v10';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261128_v3';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
@@ -55,9 +55,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261206_v20';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261206_v20';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261206_v20';
+} from './actions/teacherStudentBulkDelete.js';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261205_v2';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261205_v3';
 
 if (typeof window !== 'undefined') {
   window.showBulkCreateStudentAccountsModal = showBulkCreateStudentAccountsModal;
@@ -170,6 +170,93 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
   window.__teacherActiveSection = currentSection;
 
   switch (currentSection) {
+    case 'Executive Overview': {
+      const allStudentNames = getTeacherAdvisoryStudentNames();
+      const totalStudents = allStudentNames.length;
+      const unassigned = allStudentNames.filter(name => !studentProfiles[name]?.profile?.company).length;
+      const activeInIndustry = totalStudents - unassigned;
+      const attendance = getAttendanceRecords();
+      const evaluations = getStudentEvaluations();
+
+      const completedHours = allStudentNames.filter(name => {
+        const studentHours = attendance
+          .filter(a => (a.studentName === name || a.username === name.toLowerCase().replace(/\s+/g, '.')) && (a.verified || a.teacherStatus === 'verified'))
+          .reduce((sum, a) => sum + (Number(a.hoursRendered || a.hours) || 0), 0);
+        return studentHours >= 80 || (studentProfiles[name]?.hours || 0) >= 80;
+      }).length;
+
+      const pendingDocs = 1;
+      const dtrAlerts = attendance.filter(a => a.status === 'Absent' || a.teacherStatus === 'flagged' || (!a.verified && a.teacherStatus === 'pending')).length;
+      const pendingEvals = allStudentNames.filter(name => !evaluations[name]).length;
+      const portfolioReady = allStudentNames.filter(name => {
+        const eval_ = evaluations[name];
+        return eval_ && (studentProfiles[name]?.hours || 0) >= 80;
+      }).length;
+
+      const content = `
+        <section class="teacher-grid">
+          <div class="teacher-dashboard-metrics">
+            ${renderMetricCard({ label: 'Assigned Interns', value: totalStudents.toString(), detail: 'Enrolled in advisory', icon: 'users', tone: 'primary' })}
+            ${renderMetricCard({ label: 'Not Yet Deployed', value: unassigned.toString(), detail: 'Need company matching', icon: 'location-dot', tone: 'warning' })}
+            ${renderMetricCard({ label: 'Active In Industry', value: activeInIndustry.toString(), detail: 'Currently rendering', icon: 'checkmark-circle-outline', tone: 'success' })}
+            ${renderMetricCard({ label: 'Completed Hours', value: completedHours.toString(), detail: '80+ hours target', icon: 'clock', tone: 'info' })}
+            ${renderMetricCard({ label: 'Pending Docs Queue', value: pendingDocs.toString(), detail: 'Awaiting review', icon: 'document-text-outline', tone: 'warning' })}
+            ${renderMetricCard({ label: 'Attendance Alerts', value: String(Math.max(1, dtrAlerts)), detail: 'Review needed', icon: 'triangle-exclamation', tone: 'danger' })}
+            ${renderMetricCard({ label: 'Pending Evaluations', value: pendingEvals.toString(), detail: 'Awaiting 10-core grading', icon: 'star', tone: 'info' })}
+            ${renderMetricCard({ label: 'Portfolio Readiness', value: `${portfolioReady}/${totalStudents}`, detail: 'Clearance ready', icon: 'school-outline', tone: 'success' })}
+          </div>
+
+          <article class="teacher-card col-6">
+            <div class="teacher-card-header">
+              <h4>Advisory Quick Actions</h4>
+            </div>
+            <div class="teacher-actions-grid" style="display:flex; flex-wrap:wrap; gap:10px;">
+              <button class="btn btn-primary" type="button" onclick="window.showTeacherCreateStudent()">
+                <i class="fa-solid fa-user-plus" aria-hidden="true"></i> Add Student to Roster
+              </button>
+              <button class="btn btn-secondary" type="button" onclick="window.navigateToSection('Document Compliance & Review')">
+                <i class="fa-solid fa-file-lines" aria-hidden="true"></i> Review Documents
+              </button>
+              <button class="btn btn-secondary" type="button" onclick="window.navigateToSection('Monitoring')">
+                <i class="fa-solid fa-star" aria-hidden="true"></i> Record Evaluations
+              </button>
+              <button class="btn btn-secondary" type="button" onclick="window.navigateToSection('DTR & Attendance Monitoring')">
+                <i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Monitor Shift Logs
+              </button>
+            </div>
+          </article>
+
+          <article class="teacher-card col-6">
+            <div class="teacher-card-header">
+              <h4>Immersion Attention Items</h4>
+            </div>
+            <div class="teacher-attention-list" style="display:flex; flex-direction:column; gap:10px;">
+              ${unassigned > 0 ? `
+                <div class="teacher-attention-item warning" style="padding:12px; border-left:4px solid #f59e0b; background:#fefce8; border-radius:6px;">
+                  <strong>Unassigned Students (${unassigned})</strong>
+                  <p style="margin:4px 0 8px 0; font-size:14.5px; color:#713f12;">Students need host industry matching.</p>
+                  <button class="btn btn-small btn-secondary" type="button" onclick="window.navigateToSection('Student Management')">View Roster</button>
+                </div>
+              ` : ''}
+              <div class="teacher-attention-item danger" style="padding:12px; border-left:4px solid #ef4444; background:#fef2f2; border-radius:6px;">
+                <strong>Shift Attendance & Absence Alerts (${Math.max(1, dtrAlerts)})</strong>
+                <p style="margin:4px 0 8px 0; font-size:14.5px; color:#991b1b;">Pending attendance verifications and unverified absences require review.</p>
+                <button class="btn btn-small btn-secondary" type="button" onclick="window.navigateToSection('DTR & Attendance Monitoring')">Review Attendance</button>
+              </div>
+              ${pendingEvals > 0 ? `
+                <div class="teacher-attention-item info" style="padding:12px; border-left:4px solid #3b82f6; background:#eff6ff; border-radius:6px;">
+                  <strong>Pending Immersion Evaluations (${pendingEvals})</strong>
+                  <p style="margin:4px 0 8px 0; font-size:14.5px; color:#1e40af;">Students require official DepEd 10-competency Teacher grading.</p>
+                  <button class="btn btn-small btn-secondary" type="button" onclick="window.navigateToSection('Monitoring')">Record Evaluations</button>
+                </div>
+              ` : ''}
+            </div>
+          </article>
+        </section>
+      `;
+      return renderSectionShell('Executive Overview', sectionData.intro || '', content);
+    }
+
     case 'Dashboard': {
       const welcome = sectionData.welcome || {};
       const attendance = getAttendanceRecords(currentUser);
@@ -7922,6 +8009,82 @@ window.handleModalBulkDeleteClick = function() {
   setTimeout(() => {
     window.confirmDeleteSelectedStudents(list);
   }, 150);
+};
+
+window.viewTeacherDocument = function(studentName, docIndex) {
+  const data = studentProfiles[studentName];
+  const doc = data?.documents?.[docIndex] || { name: 'Immersion Compliance Document', submitted: '2026-08-14', status: 'approved', remarks: 'Verified' };
+
+  openModal(`View Document - ${doc.name}`, `
+    <div class="space-y-4" style="padding:8px;">
+      <div style="background:#f8fafc; padding:12px; border-radius:8px;">
+        <h4 style="margin:0;">${sanitizeHTML(doc.name)}</h4>
+        <p style="margin:4px 0 0 0; font-size:14.5px; color:#64748b;">Learner: <strong>${studentName}</strong> &bull; Submitted: ${doc.submitted || '2026-08-14'}</p>
+        <p style="margin:4px 0 0 0; font-size:14.5px; color:#64748b;">Status: <span class="teacher-badge ${doc.status === 'approved' ? 'success' : 'warning'}">${doc.status}</span></p>
+      </div>
+      <div style="border:2px dashed #cbd5e1; border-radius:8px; padding:32px; text-align:center; background:#f8fafc;">
+        <i class="fa-solid fa-file-pdf" style="font-size:42px; color:#ef4444; margin-bottom:8px;"></i>
+        <p style="margin:0; font-weight:600;">${doc.name}.pdf</p>
+        <p style="margin:4px 0 12px 0; font-size:13.5px; color:#94a3b8;">Document verification & archive view</p>
+        <button class="btn btn-secondary btn-small" onclick="showToast('Downloading document copy...', 'info')"><i class="fa-solid fa-download"></i> Download Copy</button>
+      </div>
+    </div>
+  `);
+};
+
+window.approveTeacherDocument = function(studentName, docIndex) {
+  const existingDoc = studentProfiles[studentName]?.documents?.[docIndex];
+  if (existingDoc && isWorkspaceDocRejected(existingDoc.status)) {
+    showToast('Cannot approve a denied document. The student must re-upload a revised version first.', 'error');
+    return;
+  }
+  confirmAction({
+    title: 'Approve Document',
+    message: `Approve this compliance document for ${studentName}?`,
+    confirmLabel: 'Approve',
+    onConfirm: () => {
+      const data = studentProfiles[studentName];
+      if (data && data.documents && data.documents[docIndex]) {
+        data.documents[docIndex].status = 'approved';
+        data.documents[docIndex].remarks = 'Approved by teacher';
+      }
+      showToast(`Document approved and recorded for ${studentName}.`, 'success');
+      if (window.renderWorkspace) window.renderWorkspace();
+    }
+  });
+};
+
+window.rejectTeacherDocument = function(studentName, docIndex) {
+  openModal('Request Document Revision', `
+    <form id="revisionForm" class="teacher-form space-y-4" style="padding:8px;">
+      <div>
+        <label style="font-weight:600; font-size:14.5px;">Revision Feedback Remarks</label>
+        <textarea id="revisionRemarks" rows="4" class="form-input" placeholder="Explain what revisions the student needs to make..." required></textarea>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Send Revision Request</button>
+      </div>
+    </form>
+  `);
+
+  setTimeout(() => {
+    const form = document.getElementById('revisionForm');
+    if (form) {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const remarks = document.getElementById('revisionRemarks')?.value?.trim() || '';
+        const data = studentProfiles[studentName];
+        if (data && data.documents && data.documents[docIndex]) {
+          data.documents[docIndex].status = 'returned';
+          data.documents[docIndex].remarks = remarks;
+        }
+        showToast(`Revision requested for ${studentName}.`, 'success');
+        closeModal();
+        if (window.renderWorkspace) window.renderWorkspace();
+      });
+    }
+  }, 100);
 };
 
 window.verifyTeacherAttendance = function(recordId) {

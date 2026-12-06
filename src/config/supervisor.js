@@ -59,7 +59,7 @@ export default {
       intro: "Audit, verify, and approve student DTR shift logs."
     },
     "Accomplishment Report": {
-      intro: "Review daily learning journals submitted by your assigned student interns."
+      intro: "Review daily learning journals and milestone accomplishment reports."
     },
     "Evaluation & Feedback": {
       intro: "Conduct official DepEd 60% Work Immersion performance evaluations and seal evaluations for assigned student interns.",
@@ -89,7 +89,13 @@ export default {
       ]
     },
     Settings: {
-      intro: "Update your theme appearance and account password."
+      intro: "Update your password, account preferences, and notification settings.",
+      preferences: [
+        { label: "Attendance alerts", enabled: true },
+        { label: "Journal submission alerts", enabled: true },
+        { label: "Milestone report alerts", enabled: true },
+        { label: "System notifications", enabled: false }
+      ]
     }
   }
 };
