@@ -1,6 +1,6 @@
 import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal, generateComplexPassword, validateComplexPassword } from '../../utils/security.js?v=20261205_v2';
-import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../storage/userStorage.js?v=20261206_v12';
+import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus, invalidateUsersCache } from '../../storage/userStorage.js?v=20261206_v12';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, isPartnerMoaExpired } from '../../storage/partnerStorage.js?v=20261206_v16';
 import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../storage/auditStorage.js';
@@ -76,6 +76,51 @@ function updateAdminSection(currentUserArg, sectionName, updater) {
   updater(sectionData);
   persistAdminSectionData(currentUserArg, sectionName, sectionData);
   return true;
+}
+
+function applyUserStatusToSection(currentUserArg, { userIds = [], usernames = [], status = 'active' } = {}) {
+  const idSet = new Set((userIds || []).map(v => String(v ?? '').trim()).filter(Boolean));
+  const unameSet = new Set((usernames || []).map(v => String(v ?? '').trim().toLowerCase()).filter(Boolean));
+  const statusLower = String(status || 'active').trim().toLowerCase();
+  const statusLabel = statusLower.charAt(0).toUpperCase() + statusLower.slice(1);
+
+  updateAdminSection(currentUserArg, 'User Accounts', (sectionData) => {
+    const rows = Array.isArray(sectionData?.table?.rows) ? sectionData.table.rows : [];
+    sectionData.table.rows = rows.map((row) => {
+      const rId = String(row?._id ?? row?._user?.id ?? '').trim();
+      const rUname = String(row?._user?.username ?? row?.[3] ?? '').trim().toLowerCase();
+      const isMatch = (rId && idSet.has(rId)) || (rUname && unameSet.has(rUname));
+      if (!isMatch) return row;
+      const updatedRow = [...row];
+      updatedRow[4] = statusLabel;
+      updatedRow._id = row._id ?? row._user?.id ?? '';
+      updatedRow._user = row._user ? { ...row._user, status: statusLower } : { id: updatedRow._id, username: rUname, status: statusLower };
+      return updatedRow;
+    });
+  });
+
+  try {
+    invalidateUsersCache();
+    if (typeof localStorage !== 'undefined') {
+      const rawUsers = localStorage.getItem('capstone_users');
+      if (rawUsers) {
+        const usersArr = JSON.parse(rawUsers);
+        if (Array.isArray(usersArr)) {
+          let changed = false;
+          const nextArr = usersArr.map((u) => {
+            const uId = String(u?.id ?? '').trim();
+            const uName = String(u?.username ?? '').trim().toLowerCase();
+            if ((uId && idSet.has(uId)) || (uName && unameSet.has(uName))) {
+              changed = true;
+              return { ...u, status: statusLower };
+            }
+            return u;
+          });
+          if (changed) localStorage.setItem('capstone_users', JSON.stringify(nextArr));
+        }
+      }
+    }
+  } catch (e) {}
 }
 
 function refreshAdminWorkspace() {
@@ -2259,8 +2304,9 @@ if (typeof window !== 'undefined') {
           });
           const json = await res.json();
           if (json && json.success) {
+            const usernames = checked.map(cb => cb.dataset.username).filter(Boolean);
+            applyUserStatusToSection(currentUser, { userIds, usernames, status: targetStatus });
             if (!isActivating) {
-              const usernames = checked.map(cb => cb.dataset.username).filter(Boolean);
               emitBridgeEvent(BRIDGE_EVENTS.USER_DEACTIVATED, { userIds, usernames, status: targetStatus });
             }
             closeModal();
@@ -2500,6 +2546,11 @@ if (typeof window !== 'undefined') {
         try {
           const currentUser = window.currentUser || {};
           await updateUser(userId || username, { status: targetStatus }, currentUser);
+          applyUserStatusToSection(currentUser, {
+            userIds: userId ? [userId] : [],
+            usernames: username ? [username] : [],
+            status: targetStatus
+          });
           if (!isActivating) {
             emitBridgeEvent(BRIDGE_EVENTS.USER_DEACTIVATED, {
               userIds: userId ? [userId] : [],

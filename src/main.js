@@ -38,7 +38,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261206_v12';
+} from './handlers/adminHandler.js?v=20261206_v13';
 import './handlers/admin/adminExports.js?v=20261128_v4';
 
 import {
@@ -868,7 +868,7 @@ function initApp() {
   window.addEventListener('hashchange', syncSectionFromHash);
   window.addEventListener('admin:refresh-workspace', () => {
     if (currentUser?.role === 'admin') {
-      ensureDatabaseReady().then(() => {
+      const applyAdminFiltersAndRender = () => {
         renderDashboard();
         if (typeof window.adminRefreshAcademicStrandFilter === 'function') {
           window.adminRefreshAcademicStrandFilter();
@@ -883,7 +883,13 @@ function initApp() {
             }
           }
         }
-      }).catch(() => renderDashboard());
+      };
+      // Re-render immediately so optimistic status/row updates reflect at 0ms,
+      // then force-sync fresh server records bypassing the 20s navigation TTL.
+      applyAdminFiltersAndRender();
+      ensureDatabaseReady(true).then(() => {
+        applyAdminFiltersAndRender();
+      }).catch(() => applyAdminFiltersAndRender());
     }
   });
 

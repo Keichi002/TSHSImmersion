@@ -12,7 +12,7 @@ import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnn
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
 import { renderThemeSettingsCard } from '../../../utils/theme.js';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261206_v11';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261206_v13';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack
@@ -2048,12 +2048,20 @@ const openEditUserModal = async (initialValues = {}) => {
 
         updateAdminSection(currentUser, 'User Accounts', (sectionData) => {
           const rows = Array.isArray(sectionData?.table?.rows) ? sectionData.table.rows : [];
+          const resolvedRoleCode = String(savedRecord?.role || roleLower || 'student').toLowerCase();
+          const resolvedSubRole = String(savedRecord?.sub_role || savedRecord?.subRole || '').toLowerCase();
+          const formattedRoleLabel = (resolvedRoleCode === 'monitor' || resolvedSubRole === 'monitor')
+            ? 'Teacher Monitor'
+            : (resolvedRoleCode === 'teacher' || resolvedRoleCode === 'adviser')
+            ? 'Teacher Adviser'
+            : (resolvedRoleCode.charAt(0).toUpperCase() + resolvedRoleCode.slice(1));
+          const resolvedStatusCode = String(savedRecord?.status || values.status || 'active').trim().toLowerCase();
           const nextRow = [
             savedRecord?.fullName || computedFullName,
-            savedRecord?.role ? (savedRecord.role.charAt(0).toUpperCase() + savedRecord.role.slice(1)) : (values.role || 'Student'),
+            formattedRoleLabel,
             savedRecord?.email || values.email || '',
             targetUsername,
-            savedRecord?.status ? (savedRecord.status.charAt(0).toUpperCase() + savedRecord.status.slice(1)) : (values.status || 'Active'),
+            resolvedStatusCode.charAt(0).toUpperCase() + resolvedStatusCode.slice(1),
             'Manage'
           ];
           nextRow._user = savedRecord || {
@@ -2066,13 +2074,26 @@ const openEditUserModal = async (initialValues = {}) => {
             role: roleLower,
             email: values.email,
             username: targetUsername,
-            status: values.status || 'active',
+            status: resolvedStatusCode,
             companyAssignment: resolvedCompanyAssignment,
             companyAssignments: isMoaMonitorRole ? selectedMonitorCompanies : [],
             sectionAssignment: isTeacherAdviser ? (values.sectionAssignment || '') : ''
           };
           nextRow._id = initialValues.id || savedRecord?.id || '';
-          sectionData.table.rows = rows.map((row) => (String(row[0]) === String(initialValues.fullName || '') || String(row[0]).toLowerCase() === String(computedFullName || '').toLowerCase() ? nextRow : row));
+          const targetIdStr = String(initialValues.id ?? savedRecord?.id ?? '').trim();
+          const origUname = String(initialValues.username || targetUsername || '').trim().toLowerCase();
+          const origFullName = String(initialValues.fullName || '').trim().toLowerCase();
+          sectionData.table.rows = rows.map((row) => {
+            const rId = String(row?._id ?? row?._user?.id ?? '').trim();
+            const rUname = String(row?._user?.username ?? row?.[3] ?? '').trim().toLowerCase();
+            const rName = String(row?.[0] || '').trim().toLowerCase();
+            const isMatch =
+              (targetIdStr && rId && rId === targetIdStr) ||
+              (origUname && rUname && rUname === origUname) ||
+              (origFullName && rName === origFullName) ||
+              (computedFullName && rName === computedFullName.toLowerCase());
+            return isMatch ? nextRow : row;
+          });
         });
 
         logAction('Edited user account', currentUser, 'user', savedRecord?.id || null, `User: ${computedFullName} (${targetUsername})`).catch(() => {});
