@@ -58,15 +58,15 @@ function resolveDocUrl(rawUrl) {
 function renderSvStatusBadge(status) {
   const st = String(status || 'draft').toLowerCase();
   if (st === 'submitted') {
-    return '<span class="admin-status admin-status-pending" style="background:#dbeafe; color:#1d4ed8; border:1px solid #bfdbfe;"><i class="fa-solid fa-clock"></i> For Review</span>';
+    return '<span class="asv-status-badge asv-status-submitted"><i class="fa-solid fa-clock"></i> For Review</span>';
   }
   if (st === 'verified') {
-    return '<span class="admin-status admin-status-active" style="background:#dcfce7; color:#15803d; border:1px solid #bbf7d0;"><i class="fa-solid fa-circle-check"></i> Verified</span>';
+    return '<span class="asv-status-badge asv-status-verified"><i class="fa-solid fa-circle-check"></i> Verified</span>';
   }
   if (st === 'returned') {
-    return '<span class="admin-status admin-status-inactive" style="background:#fee2e2; color:#b91c1c; border:1px solid #fecaca;"><i class="fa-solid fa-rotate-left"></i> Returned</span>';
+    return '<span class="asv-status-badge asv-status-returned"><i class="fa-solid fa-rotate-left"></i> Returned</span>';
   }
-  return '<span class="admin-status" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;"><i class="fa-solid fa-pen"></i> Draft</span>';
+  return '<span class="asv-status-badge asv-status-draft"><i class="fa-solid fa-pen"></i> Draft</span>';
 }
 
 function formatDateTimeLabel(val) {
@@ -124,9 +124,9 @@ function renderSvAdminListContent() {
     tableContainer.innerHTML = `
       <div class="admin-empty-state" style="padding:32px 20px; text-align:center;">
         <i class="fa-solid fa-triangle-exclamation" style="font-size:28px; color:#dc2626; margin-bottom:10px;"></i>
-        <div style="font-weight:700; color:#b91c1c; margin-bottom:4px;">Unable to load supervisor ID verification</div>
-        <div style="font-size:13.5px; color:#64748b; margin-bottom:14px;">${sanitizeHTML(svAdminErrorMsg)}</div>
-        <button type="button" class="admin-btn admin-btn-secondary" onclick="window.adminLoadSupervisorVerifications()">
+        <div class="asv-primary-text" style="color:#b91c1c; margin-bottom:4px;">Unable to load supervisor ID verification</div>
+        <div class="asv-sub-text" style="margin-bottom:16px;">${sanitizeHTML(svAdminErrorMsg)}</div>
+        <button type="button" class="asv-btn asv-btn-secondary" onclick="window.adminLoadSupervisorVerifications()">
           <i class="fa-solid fa-arrows-rotate"></i> Try Again
         </button>
       </div>
@@ -155,8 +155,8 @@ function renderSvAdminListContent() {
   }
 
   tableContainer.innerHTML = `
-    <div style="overflow-x:auto;">
-      <table class="admin-table" style="width:100%; border-collapse:collapse;">
+    <div class="asv-table-scroll">
+      <table class="asv-table">
         <thead>
           <tr>
             <th>Supervisor</th>
@@ -172,28 +172,28 @@ function renderSvAdminListContent() {
           ${filtered.map(r => `
             <tr>
               <td>
-                <div style="font-weight:700;">${sanitizeHTML(r.full_name || r.username)}</div>
-                <div style="font-size:12.5px; color:#64748b;">@${sanitizeHTML(r.username || '')}${r.email ? ` &bull; ${sanitizeHTML(r.email)}` : ''}</div>
+                <div class="asv-primary-text">${sanitizeHTML(r.full_name || r.username)}</div>
+                <div class="asv-sub-text">@${sanitizeHTML(r.username || '')}${r.email ? ` &bull; ${sanitizeHTML(r.email)}` : ''}</div>
               </td>
               <td>${sanitizeHTML(r.company || 'Partner Enterprise')}</td>
               <td>
-                <div style="font-weight:600;">${sanitizeHTML(r.id_type || 'Not Specified')}</div>
-                <div style="font-size:12.5px; color:#64748b;">ID: ${sanitizeHTML(r.id_number_masked || '—')} &bull; TIN: ${sanitizeHTML(r.tin_masked || '—')}</div>
+                <div class="asv-primary-text" style="font-size:14px; font-weight:600;">${sanitizeHTML(r.id_type || 'Not Specified')}</div>
+                <div class="asv-sub-text">ID: ${sanitizeHTML(r.id_number_masked || '—')} &bull; TIN: ${sanitizeHTML(r.tin_masked || '—')}</div>
               </td>
               <td>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  <span style="font-size:12px; padding:2px 8px; border-radius:999px; font-weight:600; ${r.has_front ? 'background:#dcfce7; color:#15803d;' : 'background:#fee2e2; color:#b91c1c;'}">
+                <div class="asv-doc-pills">
+                  <span class="asv-doc-pill ${r.has_front ? 'asv-doc-pill-ok' : 'asv-doc-pill-miss'}">
                     Front: ${r.has_front ? 'Yes' : 'No'}
                   </span>
-                  <span style="font-size:12px; padding:2px 8px; border-radius:999px; font-weight:600; ${r.has_back ? 'background:#dcfce7; color:#15803d;' : 'background:#fee2e2; color:#b91c1c;'}">
+                  <span class="asv-doc-pill ${r.has_back ? 'asv-doc-pill-ok' : 'asv-doc-pill-miss'}">
                     Back: ${r.has_back ? 'Yes' : 'No'}
                   </span>
                 </div>
               </td>
-              <td style="font-size:13px;">${formatDateTimeLabel(r.submitted_at)}</td>
+              <td class="asv-sub-text" style="font-size:13.5px;">${formatDateTimeLabel(r.submitted_at)}</td>
               <td>${renderSvStatusBadge(r.status)}</td>
               <td>
-                <button type="button" class="admin-btn admin-btn-primary" style="padding:6px 12px; font-size:13px;" onclick="window.adminOpenSupervisorVerificationModal(${Number(r.id)})">
+                <button type="button" class="asv-btn asv-btn-sm ${String(r.status).toLowerCase() === 'submitted' ? 'asv-btn-primary' : 'asv-btn-secondary'}" onclick="window.adminOpenSupervisorVerificationModal(${Number(r.id)})">
                   <i class="fa-solid fa-eye"></i> ${String(r.status).toLowerCase() === 'submitted' ? 'Review & Verify' : 'Inspect'}
                 </button>
               </td>
@@ -240,26 +240,26 @@ export async function loadAdminSupervisorVerifications() {
 function renderDocPreviewCard(label, url) {
   if (!url) {
     return `
-      <div style="border:1px dashed #cbd5e1; border-radius:10px; padding:18px; text-align:center; color:#64748b;">
-        <i class="fa-solid fa-image" style="font-size:24px; margin-bottom:6px;"></i>
-        <div style="font-weight:600;">${sanitizeHTML(label)}</div>
-        <div style="font-size:12.5px;">No document uploaded</div>
+      <div class="asv-doc-card" style="justify-content:center; align-items:center; text-align:center; padding:24px;">
+        <i class="fa-solid fa-image" style="font-size:26px; opacity:0.5;"></i>
+        <div class="asv-primary-text" style="font-size:14px;">${sanitizeHTML(label)}</div>
+        <div class="asv-sub-text">No document uploaded</div>
       </div>
     `;
   }
   const resolved = resolveDocUrl(url);
   const isPdf = resolved.toLowerCase().includes('.pdf');
   return `
-    <div style="border:1px solid #cbd5e1; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px;">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <strong style="font-size:13.5px;">${sanitizeHTML(label)}</strong>
-        <a href="${sanitizeHTML(resolved)}" target="_blank" rel="noopener noreferrer" class="admin-btn admin-btn-secondary" style="padding:4px 10px; font-size:12.5px; text-decoration:none;">
+    <div class="asv-doc-card">
+      <div class="asv-doc-card-head">
+        <strong style="font-size:14px;">${sanitizeHTML(label)}</strong>
+        <a href="${sanitizeHTML(resolved)}" target="_blank" rel="noopener noreferrer" class="asv-btn asv-btn-secondary asv-btn-sm">
           <i class="fa-solid fa-up-right-from-square"></i> Open Full
         </a>
       </div>
       ${isPdf
-        ? `<div style="padding:20px; text-align:center; background:#f8fafc; border-radius:8px; color:#dc2626;"><i class="fa-solid fa-file-pdf" style="font-size:32px;"></i><div style="margin-top:6px; font-size:13px; color:#334155;">PDF Document (click Open Full)</div></div>`
-        : `<img src="${sanitizeHTML(resolved)}" alt="${sanitizeHTML(label)}" style="width:100%; max-height:240px; object-fit:contain; border-radius:8px; background:#0f172a10;" />`
+        ? `<div style="padding:22px; text-align:center; border-radius:8px; color:#dc2626;"><i class="fa-solid fa-file-pdf" style="font-size:34px;"></i><div class="asv-sub-text" style="margin-top:8px;">PDF Document (click Open Full)</div></div>`
+        : `<img src="${sanitizeHTML(resolved)}" alt="${sanitizeHTML(label)}" class="asv-doc-card-img" />`
       }
     </div>
   `;
@@ -283,49 +283,49 @@ if (typeof window !== 'undefined') {
     }
     const statusLower = String(rec.status || '').toLowerCase();
     const bodyHtml = `
-      <div style="display:flex; flex-direction:column; gap:16px; max-height:76vh; overflow-y:auto; padding-right:4px;">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; padding:12px 14px; border-radius:10px; border:1px solid #cbd5e1;">
+      <div class="asv-modal-body">
+        <div class="asv-modal-hero">
           <div>
-            <div style="font-size:16px; font-weight:700;">${sanitizeHTML(rec.full_name || rec.username)}</div>
-            <div style="font-size:13px; color:#64748b;">@${sanitizeHTML(rec.username || '')} &bull; ${sanitizeHTML(rec.company || 'Partner Enterprise')}</div>
+            <div class="asv-modal-name">${sanitizeHTML(rec.full_name || rec.username)}</div>
+            <div class="asv-modal-meta">@${sanitizeHTML(rec.username || '')} &bull; ${sanitizeHTML(rec.company || 'Partner Enterprise')}</div>
           </div>
           ${renderSvStatusBadge(rec.status)}
         </div>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; font-size:13.5px;">
-          <div><span style="color:#64748b; display:block; font-size:12px;">Date of Birth</span><strong>${sanitizeHTML(rec.date_of_birth || '—')}</strong></div>
-          <div><span style="color:#64748b; display:block; font-size:12px;">Sex / Civil Status</span><strong>${sanitizeHTML([rec.sex, rec.civil_status].filter(Boolean).join(' • ') || '—')}</strong></div>
-          <div><span style="color:#64748b; display:block; font-size:12px;">Citizenship</span><strong>${sanitizeHTML(rec.citizenship || 'Filipino')}</strong></div>
-          <div><span style="color:#64748b; display:block; font-size:12px;">BIR TIN (Masked)</span><strong>${sanitizeHTML(rec.tin_masked || '—')}</strong></div>
-          <div><span style="color:#64748b; display:block; font-size:12px;">ID Type</span><strong>${sanitizeHTML(rec.id_type || '—')}</strong></div>
-          <div><span style="color:#64748b; display:block; font-size:12px;">ID Number (Masked)</span><strong>${sanitizeHTML(rec.id_number_masked || '—')}</strong></div>
-          <div><span style="color:#64748b; display:block; font-size:12px;">ID Expiry</span><strong>${rec.id_no_expiry ? 'No Expiry' : sanitizeHTML(rec.id_expiry_date || '—')}</strong></div>
-          <div><span style="color:#64748b; display:block; font-size:12px;">Issuing Authority</span><strong>${sanitizeHTML(rec.issuing_authority || '—')}</strong></div>
+        <div class="asv-info-grid">
+          <div class="asv-info-tile"><span class="asv-info-label">Date of Birth</span><strong class="asv-info-val">${sanitizeHTML(rec.date_of_birth || '—')}</strong></div>
+          <div class="asv-info-tile"><span class="asv-info-label">Sex / Civil Status</span><strong class="asv-info-val">${sanitizeHTML([rec.sex, rec.civil_status].filter(Boolean).join(' • ') || '—')}</strong></div>
+          <div class="asv-info-tile"><span class="asv-info-label">Citizenship</span><strong class="asv-info-val">${sanitizeHTML(rec.citizenship || 'Filipino')}</strong></div>
+          <div class="asv-info-tile"><span class="asv-info-label">BIR TIN (Masked)</span><strong class="asv-info-val">${sanitizeHTML(rec.tin_masked || '—')}</strong></div>
+          <div class="asv-info-tile"><span class="asv-info-label">ID Type</span><strong class="asv-info-val">${sanitizeHTML(rec.id_type || '—')}</strong></div>
+          <div class="asv-info-tile"><span class="asv-info-label">ID Number (Masked)</span><strong class="asv-info-val">${sanitizeHTML(rec.id_number_masked || '—')}</strong></div>
+          <div class="asv-info-tile"><span class="asv-info-label">ID Expiry</span><strong class="asv-info-val">${rec.id_no_expiry ? 'No Expiry' : sanitizeHTML(rec.id_expiry_date || '—')}</strong></div>
+          <div class="asv-info-tile"><span class="asv-info-label">Issuing Authority</span><strong class="asv-info-val">${sanitizeHTML(rec.issuing_authority || '—')}</strong></div>
         </div>
 
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+        <div class="asv-docs-grid">
           ${renderDocPreviewCard('Front of Government ID', rec.front_url)}
           ${renderDocPreviewCard('Back of Government ID', rec.back_url)}
         </div>
 
         <div>
-          <label for="adminSvReviewRemarks" style="display:block; font-size:13.5px; font-weight:600; margin-bottom:6px;">
-            Reviewer Remarks <span style="font-weight:400; color:#64748b;">(Required if returning for revision)</span>
+          <label for="adminSvReviewRemarks" class="asv-remarks-label">
+            Reviewer Remarks <span style="font-weight:400; opacity:0.75;">(Required if returning for revision)</span>
           </label>
-          <textarea id="adminSvReviewRemarks" rows="3" style="width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;" placeholder="Enter verification notes or reason for returning...">${sanitizeHTML(rec.reviewer_remarks || '')}</textarea>
+          <textarea id="adminSvReviewRemarks" rows="3" class="asv-textarea" placeholder="Enter verification notes or reason for returning...">${sanitizeHTML(rec.reviewer_remarks || '')}</textarea>
         </div>
 
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; border-top:1px solid #e2e8f0; padding-top:12px;">
-          <button type="button" class="admin-btn admin-btn-secondary" style="color:#dc2626;" onclick="window.adminPurgeSupervisorVerification(${Number(rec.id)})">
+        <div class="asv-modal-footer">
+          <button type="button" class="asv-btn asv-btn-danger-soft" onclick="window.adminPurgeSupervisorVerification(${Number(rec.id)})">
             <i class="fa-solid fa-trash-can"></i> Purge ID Files
           </button>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="admin-btn admin-btn-secondary" onclick="closeModal()">Close</button>
-            <button type="button" id="adminSvReturnBtn" class="admin-btn" style="background:#f59e0b; color:#ffffff; border:none;" onclick="window.adminSubmitSupervisorVerificationDecision(${Number(rec.id)}, 'return')">
+          <div class="asv-modal-actions-right">
+            <button type="button" class="asv-btn asv-btn-secondary" onclick="closeModal()">Close</button>
+            <button type="button" id="adminSvReturnBtn" class="asv-btn asv-btn-amber" onclick="window.adminSubmitSupervisorVerificationDecision(${Number(rec.id)}, 'return')">
               <i class="fa-solid fa-rotate-left"></i> Return for Revision
             </button>
             ${statusLower !== 'verified' ? `
-              <button type="button" id="adminSvVerifyBtn" class="admin-btn admin-btn-primary" style="background:#059669; border-color:#059669;" onclick="window.adminSubmitSupervisorVerificationDecision(${Number(rec.id)}, 'verify')">
+              <button type="button" id="adminSvVerifyBtn" class="asv-btn asv-btn-success" onclick="window.adminSubmitSupervisorVerificationDecision(${Number(rec.id)}, 'verify')">
                 <i class="fa-solid fa-circle-check"></i> Verify &amp; Accredit ID
               </button>
             ` : ''}
@@ -423,21 +423,21 @@ export function renderAdminSupervisorVerificationShell() {
 
       <div id="adminSvStatsGrid" class="admin-card-grid"></div>
 
-      <section class="admin-panel-card" style="padding:18px;">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px;">
-          <div style="display:flex; flex-wrap:wrap; gap:10px; flex:1; min-width:240px;">
+      <section class="admin-panel-card" style="padding:22px;">
+        <div class="asv-toolbar">
+          <div class="asv-filter-group">
             <input
               id="adminSvSearchInput"
               type="search"
+              class="asv-input asv-search-input"
               placeholder="Search supervisor name, username, company..."
               value="${sanitizeHTML(svAdminSearchQuery)}"
               oninput="window.adminOnSvFilterChange()"
-              style="flex:1; min-width:200px; padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;"
             />
             <select
               id="adminSvStatusFilter"
+              class="asv-input"
               onchange="window.adminOnSvFilterChange()"
-              style="padding:8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14px;"
             >
               <option value="" ${svAdminStatusFilter === '' ? 'selected' : ''}>All Statuses</option>
               <option value="submitted" ${svAdminStatusFilter === 'submitted' ? 'selected' : ''}>Submitted (For Review)</option>
@@ -446,7 +446,7 @@ export function renderAdminSupervisorVerificationShell() {
               <option value="draft" ${svAdminStatusFilter === 'draft' ? 'selected' : ''}>Draft</option>
             </select>
           </div>
-          <button type="button" class="admin-btn admin-btn-secondary" onclick="window.adminLoadSupervisorVerifications()">
+          <button type="button" class="asv-btn asv-btn-secondary" onclick="window.adminLoadSupervisorVerifications()">
             <i class="fa-solid fa-arrows-rotate"></i> Refresh
           </button>
         </div>
