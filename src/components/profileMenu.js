@@ -169,12 +169,6 @@ function renderProfileMenu() {
     avatarImgLg.onerror = function() { this.onerror = null; this.src = defaultAvatarLg; };
     avatarImgLg.style.objectFit = 'cover';
   }
-
-  const changePasswordBtn = document.querySelector('[data-profile-action="change-password"]');
-  if (changePasswordBtn) {
-    changePasswordBtn.classList.remove('hidden');
-    changePasswordBtn.style.display = '';
-  }
 }
 
 window.renderProfileMenu = renderProfileMenu;

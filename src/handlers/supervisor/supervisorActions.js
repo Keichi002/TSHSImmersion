@@ -28,9 +28,9 @@ import {
   getDtrForStudent,
   getJournalsForStudent,
   getMilestonesForStudent
-} from './supervisorSections.js?v=20261206_v2';
+} from './supervisorSections.js?v=20261206_v3';
 import { supervisorState } from './supervisorState.js?v=20261205_v7';
-import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261206_v2';
+import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261206_v3';
 import { getMoaSubmissions, receiveMoaSubmission } from '../../storage/moaStorage.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import {
@@ -47,6 +47,31 @@ import {
 let isSyncingSupervisorData = false;
 let lastSupervisorSyncTime = 0;
 
+function shouldSkipSupervisorAutoRender() {
+  const activeSection = String(window.__supervisorActiveSection || '').trim();
+  if (activeSection === 'Profile' || activeSection === 'Settings') {
+    return true;
+  }
+  if (window.__supervisorVerificationDirty || window.__upfEditMode) {
+    return true;
+  }
+  const modalBackdrop = document.getElementById('modalBackdrop');
+  if (modalBackdrop && !modalBackdrop.classList.contains('hidden')) {
+    return true;
+  }
+  const content = document.getElementById('workspaceContent');
+  const activeEl = document.activeElement;
+  if (
+    content &&
+    activeEl &&
+    content.contains(activeEl) &&
+    ['INPUT', 'TEXTAREA', 'SELECT'].includes(String(activeEl.tagName || '').toUpperCase())
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export async function syncSupervisorDataFromDatabase(currentUser, force = false) {
   const now = Date.now();
   if (!force && (isSyncingSupervisorData || (now - lastSupervisorSyncTime < 8000))) {
@@ -60,6 +85,9 @@ export async function syncSupervisorDataFromDatabase(currentUser, force = false)
     if (window.__supervisorCtx && window.__supervisorCtx.role === 'supervisor') {
       const content = document.getElementById('workspaceContent');
       if (content && window.__supervisorCtx?.role === 'supervisor') {
+        if (shouldSkipSupervisorAutoRender() && content.innerHTML.trim() !== '') {
+          return;
+        }
         content.innerHTML = renderSupervisorWorkspace(window.__supervisorCtx, window.__supervisorActiveSection || 'Dashboard Overview');
         if (typeof window.__supervisorBindActions === 'function') {
           window.__supervisorBindActions();

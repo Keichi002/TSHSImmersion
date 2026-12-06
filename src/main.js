@@ -29,7 +29,7 @@ import {
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261206_v2';
+} from './handlers/supervisorHandler.js?v=20261206_v3';
 
 import {
   handleAdminAction,
@@ -72,7 +72,7 @@ import {
   toggleProfileMenu,
   handleProfileAction,
   setProfileMenuUser
-} from './components/profileMenu.js?v=20261206_v2';
+} from './components/profileMenu.js?v=20261206_v3';
 
 import { logAction } from './storage/auditStorage.js?v=20260922_v1';
 import { getAllUsers } from './storage/userStorage.js?v=20261205_v11';
@@ -81,7 +81,7 @@ import { initThemeControls, restoreUserTheme, resetThemeToLight, syncThemeFromSe
 
 import { initConnectivityMonitor } from './storage/connectivityMonitor.js?v=20260922_v1';
 import { initSyncEngine } from './storage/syncEngine.js?v=20260922_v1';
-import { initInputRestrictions } from './utils/inputRestrictions.js?v=20261205_v2';
+import { initInputRestrictions } from './utils/inputRestrictions.js?v=20261206_v3';
 
 ensureSchemaVersion();
 initConnectivityMonitor();

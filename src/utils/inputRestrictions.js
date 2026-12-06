@@ -151,7 +151,7 @@ export function isNumericInput(el) {
 
   const id = (el.id || '').toLowerCase();
   const name = (el.name || '').toLowerCase();
-  if (id.includes('search') || id.includes('filter') || id.includes('username') || id.includes('password') || id.includes('email')) {
+  if (id === 'sv-tin' || id.includes('search') || id.includes('filter') || id.includes('username') || id.includes('password') || id.includes('email')) {
     return false;
   }
 

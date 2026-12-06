@@ -13,6 +13,64 @@ import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 const gWindow = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : {});
 gWindow.__supervisorVerificationState = gWindow.__supervisorVerificationState || null;
 gWindow.__supervisorVerificationDirty = false;
+gWindow.__supervisorVerificationUnsavedDraft = gWindow.__supervisorVerificationUnsavedDraft || {};
+
+function getSvDraftStorageKey(username) {
+  const uname = String(username || gWindow.__supervisorVerificationUsername || gWindow.currentUser?.username || 'supervisor').trim().toLowerCase();
+  return `sv_unsaved_draft_${uname || 'supervisor'}`;
+}
+
+function readSvUnsavedDraft(username) {
+  const key = getSvDraftStorageKey(username);
+  if (gWindow.__supervisorVerificationUnsavedDraft && gWindow.__supervisorVerificationUnsavedDraft[key]) {
+    return gWindow.__supervisorVerificationUnsavedDraft[key];
+  }
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (e) {}
+  return null;
+}
+
+function writeSvUnsavedDraft(username) {
+  if (typeof document === 'undefined' || !document.getElementById('sv-main-form')) return;
+  const key = getSvDraftStorageKey(username);
+  const snapshot = {
+    first_name: document.getElementById('sv-first-name')?.value ?? '',
+    middle_name: document.getElementById('sv-middle-name')?.value ?? '',
+    last_name: document.getElementById('sv-last-name')?.value ?? '',
+    suffix: document.getElementById('sv-suffix')?.value ?? 'None',
+    date_of_birth: document.getElementById('sv-dob')?.value ?? '',
+    sex: document.getElementById('sv-sex')?.value ?? '',
+    civil_status: document.getElementById('sv-civil-status')?.value ?? '',
+    citizenship: document.getElementById('sv-citizenship')?.value ?? '',
+    tin: document.getElementById('sv-tin')?.value ?? '',
+    id_type: document.getElementById('sv-id-type')?.value ?? '',
+    id_number: document.getElementById('sv-id-number')?.value ?? '',
+    id_expiry_date: document.getElementById('sv-id-expiry')?.value ?? '',
+    id_no_expiry: Boolean(document.getElementById('sv-no-expiry')?.checked),
+    issuing_authority: document.getElementById('sv-issuing-authority')?.value ?? '',
+    consent: Boolean(document.getElementById('sv-consent-check')?.checked)
+  };
+  gWindow.__supervisorVerificationUnsavedDraft = gWindow.__supervisorVerificationUnsavedDraft || {};
+  gWindow.__supervisorVerificationUnsavedDraft[key] = snapshot;
+  try {
+    sessionStorage.setItem(key, JSON.stringify(snapshot));
+  } catch (e) {}
+}
+
+function clearSvUnsavedDraft(username) {
+  const key = getSvDraftStorageKey(username);
+  if (gWindow.__supervisorVerificationUnsavedDraft) {
+    delete gWindow.__supervisorVerificationUnsavedDraft[key];
+  }
+  try {
+    sessionStorage.removeItem(key);
+  } catch (e) {}
+}
 
 // Auto-fill map for issuing authorities
 const SV_ISSUING_AUTHORITIES = {
@@ -32,7 +90,9 @@ const SV_ISSUING_AUTHORITIES = {
  */
 export function renderSupervisorIdVerificationSheet(currentUser) {
   try {
-    const username = sanitizeHTML(currentUser?.username || 'supervisor');
+    const rawUsername = String(currentUser?.username || 'supervisor').trim();
+    gWindow.__supervisorVerificationUsername = rawUsername;
+    const username = sanitizeHTML(rawUsername);
     const companyName = sanitizeHTML(currentUser?.companyAssignment || currentUser?.company || 'Partner Enterprise');
 
     // Trigger asynchronous data load once root is rendered
@@ -364,6 +424,10 @@ export function renderSupervisorIdVerificationSheet(currentUser) {
  */
 gWindow.supervisorVerificationLoadData = async function(currentUser) {
   if (typeof window === 'undefined' || !window.location?.origin?.startsWith('http')) return;
+  const activeUsername = String(currentUser?.username || gWindow.__supervisorVerificationUsername || gWindow.currentUser?.username || '').trim();
+  if (activeUsername) {
+    gWindow.__supervisorVerificationUsername = activeUsername;
+  }
   try {
     const res = await fetch('api/supervisor-verification.php?action=get_my_sheet', {
       headers: { 'Cache-Control': 'no-cache' }
@@ -375,36 +439,51 @@ gWindow.supervisorVerificationLoadData = async function(currentUser) {
     const d = json.data || {};
     window.__supervisorVerificationState = d;
 
-    // Populate Fields
-    const setVal = (id, val) => {
+    const unsavedDraft = !d.is_locked ? readSvUnsavedDraft(activeUsername) : null;
+    const activeElId = document.activeElement?.id || '';
+
+    // Populate Fields (skip actively focused input and overlay unsaved draft if present)
+    const setVal = (id, serverVal, draftKey) => {
       const el = document.getElementById(id);
-      if (el && val !== null && val !== undefined) el.value = val;
+      if (!el) return;
+      if (activeElId === id && el.value !== '') return;
+      if (unsavedDraft && draftKey && Object.prototype.hasOwnProperty.call(unsavedDraft, draftKey)) {
+        el.value = unsavedDraft[draftKey] ?? '';
+        return;
+      }
+      if (serverVal !== null && serverVal !== undefined) el.value = serverVal;
     };
 
-    setVal('sv-first-name', d.first_name);
-    setVal('sv-middle-name', d.middle_name);
-    setVal('sv-last-name', d.last_name);
-    setVal('sv-suffix', d.suffix || 'None');
-    setVal('sv-dob', d.date_of_birth);
-    setVal('sv-sex', d.sex);
-    setVal('sv-civil-status', d.civil_status);
-    setVal('sv-citizenship', d.citizenship || 'Filipino');
-    setVal('sv-tin', d.tin_plain || d.tin_masked || '');
-    setVal('sv-id-type', d.id_type);
-    setVal('sv-id-number', d.id_number_plain || d.id_number_masked || '');
-    setVal('sv-id-expiry', d.id_expiry_date);
-    setVal('sv-issuing-authority', d.issuing_authority);
+    setVal('sv-first-name', d.first_name, 'first_name');
+    setVal('sv-middle-name', d.middle_name, 'middle_name');
+    setVal('sv-last-name', d.last_name, 'last_name');
+    setVal('sv-suffix', d.suffix || 'None', 'suffix');
+    setVal('sv-dob', d.date_of_birth, 'date_of_birth');
+    setVal('sv-sex', d.sex, 'sex');
+    setVal('sv-civil-status', d.civil_status, 'civil_status');
+    setVal('sv-citizenship', d.citizenship || 'Filipino', 'citizenship');
+    setVal('sv-tin', d.tin_plain || d.tin_masked || '', 'tin');
+    setVal('sv-id-type', d.id_type, 'id_type');
+    setVal('sv-id-number', d.id_number_plain || d.id_number_masked || '', 'id_number');
+    setVal('sv-id-expiry', d.id_expiry_date, 'id_expiry_date');
+    setVal('sv-issuing-authority', d.issuing_authority, 'issuing_authority');
 
     const consentCheck = document.getElementById('sv-consent-check');
-    if (consentCheck) consentCheck.checked = Boolean(d.consent_at);
+    if (consentCheck) {
+      consentCheck.checked = unsavedDraft && Object.prototype.hasOwnProperty.call(unsavedDraft, 'consent')
+        ? Boolean(unsavedDraft.consent)
+        : Boolean(d.consent_at);
+    }
 
     const noExpiryCheck = document.getElementById('sv-no-expiry');
     if (noExpiryCheck) {
-      noExpiryCheck.checked = Boolean(d.id_no_expiry);
+      noExpiryCheck.checked = unsavedDraft && Object.prototype.hasOwnProperty.call(unsavedDraft, 'id_no_expiry')
+        ? Boolean(unsavedDraft.id_no_expiry)
+        : Boolean(d.id_no_expiry);
       gWindow.supervisorVerificationToggleNoExpiry(noExpiryCheck);
     }
 
-    if (d.date_of_birth) {
+    if (document.getElementById('sv-dob')?.value) {
       gWindow.supervisorVerificationCalculateAge();
     }
 
@@ -568,6 +647,7 @@ gWindow.supervisorVerificationCheckExpiry = function() {
  */
 gWindow.supervisorVerificationOnFieldChange = function() {
   window.__supervisorVerificationDirty = true;
+  writeSvUnsavedDraft(gWindow.__supervisorVerificationUsername);
   gWindow.supervisorVerificationEvaluateChecklist();
 };
 
@@ -850,6 +930,7 @@ gWindow.supervisorVerificationSaveDraft = async function() {
     if (!json.success) throw new Error(json.message || 'Draft save failed');
 
     window.__supervisorVerificationDirty = false;
+    clearSvUnsavedDraft(gWindow.__supervisorVerificationUsername);
     if (window.showToast) window.showToast('Verification draft saved successfully.', 'success');
 
   } catch (err) {
@@ -879,6 +960,7 @@ gWindow.supervisorVerificationSubmit = async function() {
     if (!json.success) throw new Error(json.message || 'Submission failed');
 
     window.__supervisorVerificationDirty = false;
+    clearSvUnsavedDraft(gWindow.__supervisorVerificationUsername);
     window.__supervisorVerificationState = window.__supervisorVerificationState || {};
     window.__supervisorVerificationState.is_locked = true;
     window.__supervisorVerificationState.status = 'submitted';
