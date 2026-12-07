@@ -1601,11 +1601,24 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const absenceRecords = attendanceRecords.filter(r => (r.status === 'Absent' || r.reason || r.makeUpLocation) && !isDummyStudent(r.username, r.studentName));
       const shiftLogs = attendanceRecords.filter(r => (r.status !== 'Absent' || r.timeIn) && !isDummyStudent(r.username, r.studentName));
 
-      const uniqueStudents = Array.from(new Set(
-        attendanceRecords
-          .map(r => r.studentName)
-          .filter(Boolean)
-      )).sort();
+      const uniqueStudentsMap = new Map();
+      advisoryStudentNames.forEach(n => {
+        const clean = String(n || '').trim();
+        if (clean && !isDummyStudent(null, clean)) {
+          uniqueStudentsMap.set(clean.toLowerCase(), clean);
+        }
+      });
+      attendanceRecords.forEach(r => {
+        const clean = String(r.studentName || '').trim();
+        const unameLower = String(r.username || '').toLowerCase().trim();
+        const alreadyByUname = unameLower && advisoryStudentNames.some(n =>
+          String(studentProfiles[n]?.portalAccount?.username || studentProfiles[n]?.profile?.portalUsername || '').toLowerCase().trim() === unameLower
+        );
+        if (clean && !alreadyByUname && !uniqueStudentsMap.has(clean.toLowerCase())) {
+          uniqueStudentsMap.set(clean.toLowerCase(), clean);
+        }
+      });
+      const uniqueStudents = Array.from(uniqueStudentsMap.values()).sort((a, b) => a.localeCompare(b));
 
       const todayStr = new Date().toISOString().split('T')[0];
 
@@ -1636,9 +1649,16 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       };
 
       const studentList = uniqueStudents.map(name => {
-        const studentShifts = shiftLogs.filter(r => (r.studentName || '').toLowerCase() === name.toLowerCase())
+        const nameLower = name.toLowerCase().trim();
+        const stuUsernameLower = String(studentProfiles[name]?.portalAccount?.username || studentProfiles[name]?.profile?.portalUsername || '').toLowerCase().trim();
+        const matchesStudentRec = (r) => {
+          const rName = String(r.studentName || '').toLowerCase().trim();
+          const rUser = String(r.username || '').toLowerCase().trim();
+          return rName === nameLower || (stuUsernameLower && rUser && rUser === stuUsernameLower);
+        };
+        const studentShifts = shiftLogs.filter(matchesStudentRec)
           .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-        const studentAbsences = absenceRecords.filter(r => (r.studentName || '').toLowerCase() === name.toLowerCase());
+        const studentAbsences = absenceRecords.filter(matchesStudentRec);
 
         const data = studentProfiles[name] || {};
         const profile = data.profile || {};
