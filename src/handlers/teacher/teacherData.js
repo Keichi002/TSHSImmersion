@@ -182,19 +182,29 @@ export function saveTransferRequest(request) {
 }
 
 export function getAttendanceRecords(currentUser) {
-  const teacherUser = currentUser?.username || window.__teacherActiveUser?.username || window.__capstoneCurrentUser?.username || 'teacher1';
-  const teacherId = currentUser?.id || window.__teacherActiveUser?.id || window.__capstoneCurrentUser?.id || 2;
+  let sessionUser = {};
+  try { sessionUser = JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (e) {}
+  const activeUser = currentUser || window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || sessionUser;
+  const teacherUser = activeUser?.username || 'teacher1';
+  const teacherId = activeUser?.id || activeUser?.userId || activeUser?.dbId || 2;
   const storageKey = ATTENDANCE_RECORDS_KEY + '_' + teacherUser;
 
   let records = [];
   try {
-    const raw = localStorage.getItem(storageKey) || localStorage.getItem(ATTENDANCE_RECORDS_KEY);
-    records = raw ? JSON.parse(raw) : [];
+    const scopedRaw = localStorage.getItem(storageKey);
+    const sharedRaw = localStorage.getItem(ATTENDANCE_RECORDS_KEY);
+    const parsedScoped = scopedRaw ? JSON.parse(scopedRaw) : null;
+    if (Array.isArray(parsedScoped) && parsedScoped.length > 0) {
+      records = parsedScoped;
+    } else {
+      const parsedShared = sharedRaw ? JSON.parse(sharedRaw) : null;
+      records = Array.isArray(parsedShared) ? parsedShared : [];
+    }
     if (!Array.isArray(records) || records.length === 0) {
-      records = [...SEED_ATTENDANCE_RECORDS];
+      records = teacherUser === 'teacher1' ? [...SEED_ATTENDANCE_RECORDS] : [];
     }
   } catch (err) {
-    records = [...SEED_ATTENDANCE_RECORDS];
+    records = teacherUser === 'teacher1' ? [...SEED_ATTENDANCE_RECORDS] : [];
   }
 
   // Purge any dummy records and filter by this teacher's assigned students
@@ -253,15 +263,23 @@ export function getAttendanceRecords(currentUser) {
   return records;
 }
 
-export function saveAttendanceRecord(record) {
-  const records = getAttendanceRecords();
+export function saveAttendanceRecord(record, currentUser) {
+  let sessionUser = {};
+  try { sessionUser = JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (e) {}
+  const activeUser = currentUser || window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || sessionUser;
+  const teacherUser = activeUser?.username || 'teacher1';
+  const storageKey = ATTENDANCE_RECORDS_KEY + '_' + teacherUser;
+
+  const records = getAttendanceRecords(activeUser);
   const existingIndex = records.findIndex(r => String(r.id) === String(record.id));
   if (existingIndex >= 0) {
     records[existingIndex] = { ...records[existingIndex], ...record };
   } else {
     records.push({ ...record, id: record.id || `att-${Date.now()}`, createdAt: new Date().toISOString() });
   }
-  localStorage.setItem(ATTENDANCE_RECORDS_KEY, JSON.stringify(records));
+  const serialized = JSON.stringify(records);
+  localStorage.setItem(ATTENDANCE_RECORDS_KEY, serialized);
+  localStorage.setItem(storageKey, serialized);
 
   if (record.username) {
     try {
@@ -673,8 +691,10 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
   const pDtr = fetch(getApiEndpoint(`api/dtr.php${teacherQuery}`)).then(r => r.json()).then(res => {
     const dtrRows = Array.isArray(res?.data) ? res.data : (Array.isArray(res?.data?.records) ? res.data.records : null);
     if (res?.success && Array.isArray(dtrRows)) {
+      const scopedStorageKey = teacherUser ? `${ATTENDANCE_RECORDS_KEY}_${teacherUser}` : '';
       const prevRaw = localStorage.getItem(ATTENDANCE_RECORDS_KEY) || '';
-      let records = getAttendanceRecords();
+      const prevScopedRaw = scopedStorageKey ? (localStorage.getItem(scopedStorageKey) || '') : '';
+      let records = getAttendanceRecords(resolvedTeacher);
       dtrRows.forEach(dbRec => {
         if (isDummyStudent(dbRec.username, dbRec.studentName || dbRec.student_name)) return;
         const idx = records.findIndex(r => String(r.id) === String(dbRec.id));
@@ -709,7 +729,10 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
       records = records.filter(r => !isDummyStudent(r.username, r.studentName));
       const nextRaw = JSON.stringify(records);
       localStorage.setItem(ATTENDANCE_RECORDS_KEY, nextRaw);
-      if (nextRaw !== prevRaw) {
+      if (scopedStorageKey) {
+        localStorage.setItem(scopedStorageKey, nextRaw);
+      }
+      if (nextRaw !== prevRaw || (scopedStorageKey && nextRaw !== prevScopedRaw)) {
         window.dispatchEvent(new CustomEvent('teacher-data-updated'));
       }
     }
