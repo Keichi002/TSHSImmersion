@@ -1584,9 +1584,19 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
 
       const advisoryStudentNames = getTeacherAdvisoryStudentsWithAccounts(currentUser);
       const advisoryNameSet = new Set(advisoryStudentNames.map(n => String(n).toLowerCase().trim()));
-      const isAdvisoryStudent = (name) => Boolean(name && !isDummyStudent(null, name) && advisoryNameSet.has(String(name).toLowerCase().trim()));
+      const advisoryUsernameSet = new Set();
+      advisoryStudentNames.forEach(n => {
+        const uName = studentProfiles[n]?.portalAccount?.username || studentProfiles[n]?.profile?.portalUsername || '';
+        if (uName) advisoryUsernameSet.add(String(uName).toLowerCase().trim());
+      });
+      const isAdvisoryStudent = (name, uname = '') => {
+        if (isDummyStudent(uname || null, name)) return false;
+        const nNorm = String(name || '').toLowerCase().trim();
+        const uNorm = String(uname || '').toLowerCase().trim();
+        return Boolean((nNorm && advisoryNameSet.has(nNorm)) || (uNorm && advisoryUsernameSet.has(uNorm)));
+      };
 
-      const attendanceRecords = getAttendanceRecords(currentUser).filter(r => isAdvisoryStudent(r.studentName));
+      const attendanceRecords = getAttendanceRecords(currentUser).filter(r => isAdvisoryStudent(r.studentName, r.username));
       const absenceRecords = attendanceRecords.filter(r => (r.status === 'Absent' || r.reason || r.makeUpLocation) && !isDummyStudent(r.username, r.studentName));
       const shiftLogs = attendanceRecords.filter(r => (r.status !== 'Absent' || r.timeIn) && !isDummyStudent(r.username, r.studentName));
 
