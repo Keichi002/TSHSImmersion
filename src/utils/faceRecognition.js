@@ -39,10 +39,6 @@ export async function loadFaceApiModels() {
   return modelsLoadingPromise;
 }
 
-if (typeof window !== 'undefined') {
-  setTimeout(() => { loadFaceApiModels().catch(() => {}); }, 500);
-}
-
 export function computeDescriptorDistance(d1, d2) {
   if (!Array.isArray(d1) || !Array.isArray(d2)) return 1.0;
   const len = Math.min(d1.length, d2.length);

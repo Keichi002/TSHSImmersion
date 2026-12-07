@@ -1,4 +1,4 @@
-import { ensureSchemaVersion } from './storage/localStore.js?v=20260921_v2';
+import { ensureSchemaVersion } from './storage/localStore.js?v=20261207_v1';
 import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
 
 (function () {

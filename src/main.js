@@ -76,7 +76,7 @@ import {
 
 import { logAction } from './storage/auditStorage.js?v=20260922_v1';
 import { getAllUsers } from './storage/userStorage.js?v=20261206_v12';
-import { ensureSchemaVersion } from './storage/localStore.js?v=20261107_v5';
+import { ensureSchemaVersion } from './storage/localStore.js?v=20261207_v1';
 import { initThemeControls, restoreUserTheme, resetThemeToLight, syncThemeFromServer } from './utils/theme.js?v=20261205_v9';
 
 import { initConnectivityMonitor } from './storage/connectivityMonitor.js?v=20260922_v1';
@@ -444,10 +444,10 @@ async function startAppFromAuth(userData, isFreshLogin = false) {
     await showApp();
   } catch (err) {
     console.error('[startAppFromAuth Error]', err);
-    const loadingSkeleton = document.getElementById('loadingSkeleton');
-    const actualContent = document.getElementById('actualContent');
-    if (loadingSkeleton) loadingSkeleton.classList.add('hidden');
-    if (actualContent) actualContent.classList.remove('hidden');
+    window.__capstoneDashboardRendered = false;
+    if (typeof window.__capstoneShowRecoveryBanner === 'function') {
+      window.__capstoneShowRecoveryBanner(err?.message || 'Workspace failed to initialize. Please reload.');
+    }
     throw err;
   }
 }
@@ -494,6 +494,8 @@ async function showApp() {
   if (lp) lp.classList.add('hidden');
   if (ap) ap.classList.remove('hidden');
   
+  window.__capstoneDashboardRendered = false;
+
   const loadingSkeleton = document.getElementById('loadingSkeleton');
   const actualContent = document.getElementById('actualContent');
 
@@ -504,7 +506,9 @@ async function showApp() {
   if (actualContent) actualContent.classList.add('hidden');
 
   const revealActualContent = () => {
-    if (isLoggedOut) return;
+    if (isLoggedOut || !window.__capstoneDashboardRendered) return;
+    const recoveryCard = document.getElementById('capstoneBootRecoveryCard');
+    if (recoveryCard) recoveryCard.remove();
     if (loadingSkeleton) {
       loadingSkeleton.style.transition = 'opacity 0.25s ease';
       loadingSkeleton.style.opacity = '0';
@@ -524,10 +528,6 @@ async function showApp() {
     window.__isFreshLogin = false;
   };
 
-  const delay = window.__isFreshLogin ? 1000 : 250;
-  if (showAppTimeout) clearTimeout(showAppTimeout);
-  showAppTimeout = setTimeout(revealActualContent, delay);
-
   try {
     if (roleBadge && currentUser?.config?.name) {
       roleBadge.textContent = currentUser.config.name;
@@ -546,6 +546,11 @@ async function showApp() {
       console.warn('Notifications init warning:', notifErr);
     }
     renderDashboard();
+
+    window.__capstoneDashboardRendered = true;
+    const delay = window.__isFreshLogin ? 600 : 120;
+    if (showAppTimeout) clearTimeout(showAppTimeout);
+    showAppTimeout = setTimeout(revealActualContent, delay);
 
     fetchLiveNotifications().catch(() => {});
 
@@ -601,6 +606,9 @@ async function showApp() {
     }
   } catch (err) {
     console.warn('showApp init warning:', err);
+    if (!window.__capstoneDashboardRendered && typeof window.__capstoneShowRecoveryBanner === 'function') {
+      window.__capstoneShowRecoveryBanner(err?.message || 'Workspace render encountered an error. Please reload.');
+    }
   }
 }
 
@@ -622,6 +630,9 @@ window.handleLogout = handleLogout;
 
 function performLogout() {
   isLoggedOut = true;
+  window.__capstoneDashboardRendered = false;
+  const recoveryCard = document.getElementById('capstoneBootRecoveryCard');
+  if (recoveryCard) recoveryCard.remove();
   if (showAppTimeout) {
     clearTimeout(showAppTimeout);
     showAppTimeout = null;
@@ -925,6 +936,15 @@ function initApp() {
   if (sessionUser && sessionUser.username) {
     startAppFromAuth(sessionUser);
   }
+
+  window.addEventListener('pageshow', () => {
+    if (isLoggedOut) return;
+    const saved = getSession('user');
+    const navEl = document.getElementById('mainNav');
+    if (saved && saved.username && (!window.__capstoneDashboardRendered || !navEl || !navEl.children.length)) {
+      startAppFromAuth(saved);
+    }
+  });
 }
 
 if (document.readyState === 'loading') {

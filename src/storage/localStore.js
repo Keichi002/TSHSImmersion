@@ -4,9 +4,17 @@ const SCHEMA_VERSION = '2026.11.07.purge_v2';
 
 export function ensureSchemaVersion() {
   try {
+    if (typeof window !== 'undefined' && window.__capstoneSchemaChecked) {
+      return;
+    }
     const raw = localStorage.getItem(getKey(META_KEY));
     const current = raw ? JSON.parse(raw) : null;
     const isNewVersion = !current || current.schemaVersion !== SCHEMA_VERSION;
+
+    if (!isNewVersion) {
+      if (typeof window !== 'undefined') window.__capstoneSchemaChecked = true;
+      return;
+    }
 
     const doomed = new Set();
     for (let i = 0; i < localStorage.length; i += 1) {
@@ -20,34 +28,32 @@ export function ensureSchemaVersion() {
       }
       try {
         const valStr = localStorage.getItem(key) || '';
-        if (valStr.toLowerCase().includes('student trainee')) {
+        if (valStr.length < 50000 && valStr.toLowerCase().includes('student trainee')) {
           doomed.add(key);
           continue;
         }
       } catch (e) {}
 
-      // If version changed, purge all cached state and rosters
-      if (isNewVersion) {
-        if (
-          key.startsWith(PREFIX) ||
-          key.startsWith('capstone_teacher_') ||
-          key.startsWith('capstone_admin_state_') ||
-          key.startsWith('capstone_offline_') ||
-          key === 'capstone_users' ||
-          key === 'capstone_partners' ||
-          key === 'capstone_academic' ||
-          key === 'capstone_tracks' ||
-          key === 'users' ||
-          key === 'academic' ||
-          key === 'partners' ||
-          key === 'tracks'
-        ) {
-          if (key !== getKey(META_KEY)) doomed.add(key);
-        }
+      if (
+        key.startsWith(PREFIX) ||
+        key.startsWith('capstone_teacher_') ||
+        key.startsWith('capstone_admin_state_') ||
+        key.startsWith('capstone_offline_') ||
+        key === 'capstone_users' ||
+        key === 'capstone_partners' ||
+        key === 'capstone_academic' ||
+        key === 'capstone_tracks' ||
+        key === 'users' ||
+        key === 'academic' ||
+        key === 'partners' ||
+        key === 'tracks'
+      ) {
+        if (key !== getKey(META_KEY)) doomed.add(key);
       }
     }
     doomed.forEach((key) => localStorage.removeItem(key));
     localStorage.setItem(getKey(META_KEY), JSON.stringify({ schemaVersion: SCHEMA_VERSION }));
+    if (typeof window !== 'undefined') window.__capstoneSchemaChecked = true;
   } catch (err) {
   }
 }
