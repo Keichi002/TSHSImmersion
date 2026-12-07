@@ -40,7 +40,7 @@ import {
   hasStudentCompletedDocs,
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261207_v15';
+} from './teacherData.js?v=20261207_v16';
 import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261128_v3';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
@@ -1682,10 +1682,15 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           totalHours = Number(data.hours || matchedUser?.hoursRendered || 0);
         }
 
+        const isRecVerified = (r) => Boolean(
+          r.verified ||
+          String(r.teacherStatus || '').toLowerCase() === 'verified' ||
+          ['approved', 'excused', 'make-up completed'].includes(String(r.status || '').trim().toLowerCase())
+        );
         const todayShift = studentShifts.find(r => r.date && r.date.includes(todayStr));
         const isActive = todayShift && !todayShift.timeOut;
         const hasActiveAnywhere = studentShifts.some(r => !r.timeOut);
-        const isLateToday = todayShift && (todayShift.status === 'Late' || todayShift.lateReason);
+        const isLateToday = todayShift && (todayShift.status === 'Late' || todayShift.lateReason) && !isRecVerified(todayShift);
         const isAbsentToday = studentAbsences.some(r => r.date && r.date.includes(todayStr));
 
         let todayStatus = 'off_shift';
@@ -1694,8 +1699,8 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         else if (todayShift) todayStatus = 'present_today';
         else if (isAbsentToday) todayStatus = 'absent_today';
 
-        const presentCount = studentShifts.filter(r => r.status === 'Present' || (r.timeIn && !r.lateReason && r.status !== 'Late')).length;
-        const lateCount = studentShifts.filter(r => r.status === 'Late' || r.lateReason).length;
+        const presentCount = studentShifts.filter(r => Boolean(r.timeIn) || r.status === 'Present' || isRecVerified(r)).length;
+        const lateCount = studentShifts.filter(r => (r.status === 'Late' || r.lateReason) && !isRecVerified(r)).length;
         const absentCount = studentAbsences.length;
 
         return {
@@ -5359,8 +5364,13 @@ window.openStudentAttendanceModal = function(studentName) {
   const requiredHours = 80;
   const progressPct = Math.min(100, Math.round((totalHours / requiredHours) * 100));
 
-  const presentCount = studentShifts.filter(r => r.status === 'Present' || (r.timeIn && !r.lateReason && r.status !== 'Late')).length;
-  const lateCount = studentShifts.filter(r => r.status === 'Late' || r.lateReason).length;
+  const isModalRecVerified = (r) => Boolean(
+    r.verified ||
+    String(r.teacherStatus || '').toLowerCase() === 'verified' ||
+    ['approved', 'excused', 'make-up completed'].includes(String(r.status || '').trim().toLowerCase())
+  );
+  const presentCount = studentShifts.filter(r => Boolean(r.timeIn) || r.status === 'Present' || isModalRecVerified(r)).length;
+  const lateCount = studentShifts.filter(r => (r.status === 'Late' || r.lateReason) && !isModalRecVerified(r)).length;
   const absentCount = studentAbsences.length;
 
   const safeName = sanitizeHTML(studentName).replace(/'/g, "\\'");
@@ -5450,7 +5460,8 @@ window.openStudentAttendanceModal = function(studentName) {
                 const isActive = !record.timeOut;
                 const hoursVal = Number(record.hoursRendered || record.hours || 0);
                 const durationText = record.totalDuration || (isActive ? '<span class="text-xs text-blue-600 font-semibold" style="white-space:nowrap;">Active Shift</span>' : `${hoursVal}h 0m`);
-                const displayStatus = record.status === 'Late' ? 'Late' : 'Present';
+                const isRowVerified = Boolean(record.verified || String(record.teacherStatus || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(String(record.status || '').trim().toLowerCase()));
+                const displayStatus = (record.status === 'Late' && !isRowVerified) ? 'Late' : 'Present';
                 const loc = formatCoordinateLocation(record.locationIn || record.location);
                 const hasValidCoords = Boolean(loc && loc !== 'Location unavailable' && loc !== 'Not tracked' && /-?\d+\.\d+,\s*-?\d+\.\d+/.test(loc));
                 const mapsUrl = hasValidCoords ? `https://www.google.com/maps?q=${encodeURIComponent(loc.replace(/\s+/g, ''))}` : null;

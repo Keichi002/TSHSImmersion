@@ -719,6 +719,10 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
         const idx = records.findIndex(r => String(r.id) === String(dbRec.id));
         const rawStatus = dbRec.status ? (dbRec.status.charAt(0).toUpperCase() + dbRec.status.slice(1)) : 'Present';
         const lateReason = dbRec.late_reason || dbRec.lateReason || null;
+        const isRecVerified = String(dbRec.teacherStatus || dbRec.teacher_status || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(rawStatus.toLowerCase());
+        const normalizedStatus = (lateReason && !isRecVerified)
+          ? 'Late'
+          : (isRecVerified && rawStatus.toLowerCase() === 'late' ? 'Present' : rawStatus);
         const formatted = {
           id: dbRec.id,
           studentName: dbRec.studentName || dbRec.student_name,
@@ -733,8 +737,8 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           locationIn: dbRec.locationIn || dbRec.location_in || 'Location unavailable',
           locationOut: dbRec.locationOut || dbRec.location_out || null,
           verificationMethod: dbRec.verificationMethod || dbRec.verification_method || 'standard',
-          status: lateReason ? 'Late' : rawStatus,
-          verified: String(dbRec.teacherStatus || dbRec.teacher_status || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(String(dbRec.status || '').trim().toLowerCase()),
+          status: normalizedStatus,
+          verified: isRecVerified,
           teacherStatus: dbRec.teacherStatus || dbRec.teacher_status || 'pending',
           reason: lateReason || dbRec.reason || null,
           lateReason: lateReason
