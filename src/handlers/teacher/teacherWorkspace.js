@@ -5322,11 +5322,17 @@ window.openStudentAttendanceModal = function(studentName) {
     return;
   }
   const allAttendance = getAttendanceRecords();
+  const stuUsernameLower = String(studentProfiles[studentName]?.portalAccount?.username || studentProfiles[studentName]?.profile?.portalUsername || '').toLowerCase().trim();
+  const matchesTargetStudent = (r) => {
+    const rName = String(r.studentName || '').toLowerCase().trim();
+    const rUser = String(r.username || '').toLowerCase().trim();
+    return rName === studentName.toLowerCase().trim() || (stuUsernameLower && rUser && rUser === stuUsernameLower);
+  };
   const studentShifts = allAttendance
-    .filter(r => (r.studentName || '').toLowerCase() === studentName.toLowerCase() && (r.status !== 'Absent' || r.timeIn) && !isDummyStudent(r.username, r.studentName))
+    .filter(r => matchesTargetStudent(r) && (r.status !== 'Absent' || r.timeIn) && !isDummyStudent(r.username, r.studentName))
     .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   const studentAbsences = allAttendance
-    .filter(r => (r.studentName || '').toLowerCase() === studentName.toLowerCase() && (r.status === 'Absent' || r.reason || r.makeUpLocation) && !isDummyStudent(r.username, r.studentName))
+    .filter(r => matchesTargetStudent(r) && (r.status === 'Absent' || r.reason || r.makeUpLocation) && !isDummyStudent(r.username, r.studentName))
     .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
   const data = studentProfiles[studentName] || {};

@@ -22,7 +22,7 @@ import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase
-} from './handlers/teacherHandler.js?v=20261207_v10';
+} from './handlers/teacherHandler.js?v=20261207_v12';
 
 import {
   handleSupervisorAction,
