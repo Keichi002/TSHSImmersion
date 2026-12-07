@@ -3383,32 +3383,48 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
     case 'Announcements': {
       const posts = getAnnouncementsForRole('teacher');
       const sentPosts = Array.isArray(window.__teacherSentAnnouncements) ? window.__teacherSentAnnouncements : [];
+      const urgentCount = posts.filter(p => String(p.priority || '').toLowerCase().includes('urgent')).length;
 
       const content = `
-        <section class="teacher-grid">
-          <article class="teacher-card full-width">
-            <div class="teacher-card-header" style="display:flex; justify-content:space-between; align-items:center;">
-              <div>
-                <h4 style="margin:0;">Broadcast & Announcements Hub</h4>
-                <p class="teacher-muted" style="margin:2px 0 0 0; font-size:14px;">Publish targeted advisories to your designated immersion students with real-time delivery and read tracking.</p>
+        <div class="teacher-announcements-hub">
+          <article class="tah-hero-card">
+            <div class="tah-hero-left">
+              <div class="tah-hero-icon" aria-hidden="true">
+                <i class="fa-solid fa-bullhorn"></i>
               </div>
-              <button class="btn btn-primary" type="button" onclick="window.showTeacherAnnouncementComposer()" style="display:inline-flex; align-items:center; gap:6px;">
-                <i class="fa-solid fa-bullhorn"></i> + Create Announcement
-              </button>
+              <div>
+                <h4 class="tah-hero-title">Broadcast &amp; Announcements Hub</h4>
+                <p class="tah-hero-sub">Publish targeted advisories to your designated immersion students with real-time delivery and read tracking.</p>
+                <div class="tah-hero-stats">
+                  <span class="tah-mini-pill"><i class="fa-solid fa-paper-plane" style="color:var(--c-info, #2563eb);"></i> ${sentPosts.length} Sent</span>
+                  <span class="tah-mini-pill"><i class="fa-solid fa-inbox" style="color:var(--c-success, #16a34a);"></i> ${posts.length} System Notices</span>
+                  ${urgentCount > 0 ? `<span class="tah-mini-pill" style="color:var(--c-danger-text, #dc2626); background:var(--c-danger-bg, #fef2f2); border-color:var(--c-danger-border, #fecaca);"><i class="fa-solid fa-triangle-exclamation"></i> ${urgentCount} Urgent</span>` : ''}
+                </div>
+              </div>
             </div>
+            <button class="btn btn-primary" type="button" onclick="window.showTeacherAnnouncementComposer()" style="display:inline-flex; align-items:center; gap:7px; padding:10px 18px; border-radius:9px; font-weight:700; flex-shrink:0;">
+              <i class="fa-solid fa-plus"></i> Create Announcement
+            </button>
           </article>
 
           <!-- Announcements Sent by Teacher -->
-          <article class="teacher-card full-width">
-            <div class="teacher-card-header">
-              <h4 style="margin:0; font-size:16px; color:#1e293b;">
-                <i class="fa-solid fa-paper-plane" style="color:#2563eb; margin-right:6px;"></i> Announcements Sent by You (${sentPosts.length})
+          <article class="tah-card">
+            <div class="tah-card-header">
+              <h4 class="tah-card-title">
+                <i class="fa-solid fa-paper-plane" style="color:var(--c-info, #2563eb);"></i>
+                Announcements Sent by You
               </h4>
+              <span class="tah-count-pill">${sentPosts.length}</span>
             </div>
             ${!sentPosts.length ? `
-              <p class="text-slate-500" style="margin:0; text-align:center; padding:20px; font-size:14.5px;">
-                No announcements published yet. Click <strong>+ Create Announcement</strong> to notify your students.
-              </p>
+              <div class="tah-empty-state">
+                <div class="tah-empty-icon"><i class="fa-solid fa-bullhorn"></i></div>
+                <h5 class="tah-empty-title">No announcements published yet</h5>
+                <p class="tah-empty-sub">Share important reminders, orientation schedules, or company updates with your immersion learners.</p>
+                <button class="btn btn-secondary btn-small" type="button" onclick="window.showTeacherAnnouncementComposer()" style="display:inline-flex; align-items:center; gap:6px; font-weight:600;">
+                  <i class="fa-solid fa-plus"></i> Create Announcement
+                </button>
+              </div>
             ` : `
               <div class="teacher-table-wrap">
                 <table class="teacher-table">
@@ -3433,23 +3449,23 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                         <tr style="cursor:pointer;" onclick="window.openAnnouncementPopoutModal && window.openAnnouncementPopoutModal(${Number(sp.id)})">
                           <td>
                             <div style="display:flex; align-items:flex-start; gap:10px;">
-                              ${safeImg ? `<img src="${safeImg}" alt="Attachment" style="width:46px; height:46px; object-fit:cover; border-radius:6px; border:1px solid #cbd5e1; flex-shrink:0;" />` : ''}
+                              ${safeImg ? `<img src="${safeImg}" alt="Attachment" style="width:46px; height:46px; object-fit:cover; border-radius:6px; border:1px solid var(--c-border, #cbd5e1); flex-shrink:0;" />` : ''}
                               <div>
                                 <strong>${sanitizeHTML(sp.title)}</strong>
                                 ${safeImg ? `<span class="teacher-badge info" style="font-size:11.5px; margin-left:6px;"><i class="fa-regular fa-image"></i> Image</span>` : ''}
-                                <br><span style="font-size:13.5px; color:#64748b;">${sanitizeHTML((sp.message || '').substring(0, 60))}${sp.message && sp.message.length > 60 ? '...' : ''}</span>
+                                <br><span style="font-size:13.5px; color:var(--c-text-muted, #64748b);">${sanitizeHTML((sp.message || '').substring(0, 60))}${sp.message && sp.message.length > 60 ? '...' : ''}</span>
                               </div>
                             </div>
                           </td>
                           <td><span class="teacher-badge info" style="font-size:13px;">${sanitizeHTML(sp.audience || 'Designated Students')}</span></td>
                           <td><span class="teacher-badge ${sp.priority === 'Urgent Alert' ? 'danger' : sp.priority === 'Important Reminder' ? 'warning' : 'info'}" style="font-size:13px;">${sanitizeHTML(sp.priority || 'General Notice')}</span></td>
-                          <td style="font-size:14px; color:#64748b;">${dateStr}</td>
+                          <td style="font-size:14px; color:var(--c-text-muted, #64748b);">${dateStr}</td>
                           <td>
                             <div style="display:flex; align-items:center; gap:8px;">
-                              <div style="flex:1; background:#e2e8f0; border-radius:4px; height:8px; min-width:60px; overflow:hidden;">
+                              <div style="flex:1; background:var(--c-border, #e2e8f0); border-radius:4px; height:8px; min-width:60px; overflow:hidden;">
                                 <div style="width:${pct}%; background:#10b981; height:100%;"></div>
                               </div>
-                              <span style="font-size:13.5px; font-weight:600; color:#334155;">${readRec}/${totalRec} (${pct}%)</span>
+                              <span style="font-size:13.5px; font-weight:600; color:var(--c-text-body, #334155);">${readRec}/${totalRec} (${pct}%)</span>
                             </div>
                           </td>
                           <td><span class="teacher-badge success" style="font-size:13px;">${sanitizeHTML(sp.status || 'Published')}</span></td>
@@ -3463,32 +3479,51 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           </article>
 
           <!-- System / Admin Announcements Received -->
-          <article class="teacher-card full-width" style="margin-top:10px;">
-            <div class="teacher-card-header">
-              <h4 style="margin:0; font-size:16px; color:#1e293b;">
-                <i class="fa-solid fa-inbox" style="color:#64748b; margin-right:6px;"></i> System Notices &amp; School Updates (${posts.length})
+          <article class="tah-card">
+            <div class="tah-card-header">
+              <h4 class="tah-card-title">
+                <i class="fa-solid fa-inbox" style="color:var(--c-text-muted, #64748b);"></i>
+                System Notices &amp; School Updates
               </h4>
+              <span class="tah-count-pill">${posts.length}</span>
             </div>
             ${!posts.length ? `
-              <p class="text-slate-500" style="margin:0; text-align:center; padding:20px; font-size:14.5px;">No system announcements for teachers at this time.</p>
-            ` : posts.map((item) => {
-              const safeImg = item.imageData && String(item.imageData).startsWith('data:image/') ? item.imageData : '';
-              return `
-              <div style="border-bottom:1px solid #f1f5f9; padding:12px 16px; cursor:pointer;" onclick="window.openAnnouncementPopoutModal && window.openAnnouncementPopoutModal(${Number(item.id)})">
-                <div style="display:flex; justify-content:space-between; align-items:flex-start;">
-                  <h5 style="margin:0; font-size:15.5px; color:#0f172a;">${sanitizeHTML(item.title)}</h5>
-                  <span class="teacher-badge ${item.priority === 'Urgent Alert' ? 'danger' : item.priority === 'Important Reminder' ? 'warning' : 'info'}" style="font-size:13px;">${sanitizeHTML(item.priority || 'General Notice')}</span>
-                </div>
-                <p class="teacher-muted" style="margin:6px 0; font-size:14.5px; line-height:1.5;">${sanitizeHTML(item.message || item.detail || '')}</p>
-                ${safeImg ? `<div style="margin:8px 0;"><img src="${safeImg}" alt="Announcement image" style="max-width:260px; max-height:150px; border-radius:8px; border:1px solid #e2e8f0; object-fit:cover; display:block;" /></div>` : ''}
-                <p class="teacher-meta" style="font-size:13.5px; color:#94a3b8; margin:0;">
-                  <i class="fa-regular fa-calendar"></i> ${item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Recent'} &bull; Target: <strong>${sanitizeHTML(item.audience || 'Everyone')}</strong>
-                </p>
+              <div class="tah-empty-state">
+                <div class="tah-empty-icon"><i class="fa-solid fa-inbox"></i></div>
+                <h5 class="tah-empty-title">No system announcements yet</h5>
+                <p class="tah-empty-sub">School-wide updates and notices for teachers will appear here when published.</p>
               </div>
-            `;
-            }).join('')}
+            ` : `
+              <div class="tah-notice-list">
+                ${posts.map((item) => {
+                  const safeImg = item.imageData && String(item.imageData).startsWith('data:image/') ? item.imageData : '';
+                  const prioLower = String(item.priority || 'General Notice').toLowerCase();
+                  const prioClass = prioLower.includes('urgent') ? 'is-urgent' : prioLower.includes('important') ? 'is-important' : '';
+                  const badgeTone = prioLower.includes('urgent') ? 'danger' : prioLower.includes('important') ? 'warning' : 'info';
+                  const dateLabel = item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent';
+                  return `
+                    <div class="tah-notice-item ${prioClass}" onclick="window.openAnnouncementPopoutModal && window.openAnnouncementPopoutModal(${Number(item.id)})">
+                      <div class="tah-notice-top">
+                        <h5 class="tah-notice-title">${sanitizeHTML(item.title)}</h5>
+                        <span class="teacher-badge ${badgeTone}" style="font-size:12.5px; padding:3px 10px;">${sanitizeHTML(item.priority || 'General Notice')}</span>
+                      </div>
+                      <p class="tah-notice-body">${sanitizeHTML(item.message || item.detail || '')}</p>
+                      ${safeImg ? `<div style="margin:0 0 12px 0;"><img src="${safeImg}" alt="Announcement image" style="max-width:280px; max-height:160px; border-radius:8px; border:1px solid var(--c-border, #e2e8f0); object-fit:cover; display:block;" /></div>` : ''}
+                      <div class="tah-notice-footer">
+                        <div class="tah-notice-meta-group">
+                          <span><i class="fa-regular fa-calendar" style="margin-right:4px;"></i>${sanitizeHTML(dateLabel)}</span>
+                          <span>&bull;</span>
+                          <span><i class="fa-solid fa-users" style="margin-right:4px;"></i>Target: <strong>${sanitizeHTML(item.audience || 'Everyone')}</strong></span>
+                        </div>
+                        <span class="tah-notice-cta">View Notice <i class="fa-solid fa-chevron-right" style="font-size:11px;"></i></span>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
           </article>
-        </section>
+        </div>
       `;
       return renderSectionShell('Announcements', sectionData.intro || '', content);
     }

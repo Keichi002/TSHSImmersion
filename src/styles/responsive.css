@@ -2072,6 +2072,7 @@
 
 
 @media (min-width: 1600px) {
+  .main-content:has(#workspaceContent > .teacher-shell, #workspaceContent > .student-shell, #workspaceContent > .supervisor-shell, #workspaceContent > .module-shell, #workspaceContent > .journal-shell) > .page-head,
   #workspaceContent > .dashboard-card,
   #workspaceContent > .teacher-shell,
   #workspaceContent > .supervisor-shell,
