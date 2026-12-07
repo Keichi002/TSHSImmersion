@@ -10659,54 +10659,95 @@ window.showTeacherAnnouncementComposer = function() {
     }
   });
 
+  const rosterNote = managedCount > 0 ? `${managedCount} designated learner${managedCount === 1 ? '' : 's'} in scope` : 'your designated advisory learners';
+
   openModal('Publish New Announcement', `
-    <form id="annComposerForm" class="teacher-form space-y-4" style="padding:8px;">
-      <div>
-        <label style="font-weight:600; font-size:14.5px;">Announcement Title</label>
-        <input type="text" id="annTitle" class="form-input" placeholder="e.g. Immersion Portfolio Submission Schedule" required />
-      </div>
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div>
-          <label style="font-weight:600; font-size:14.5px;">Target Audience</label>
-          <select id="annAudience" class="form-input">
-            ${audienceOptions}
-          </select>
+    <div class="teacher-ann-composer-shell">
+      <div class="tac-banner">
+        <div class="tac-banner-icon" aria-hidden="true">
+          <i class="fa-solid fa-bullhorn"></i>
         </div>
         <div>
-          <label style="font-weight:600; font-size:14.5px;">Priority Level</label>
-          <select id="annPriority" class="form-input">
-            <option value="Important Reminder">Important Reminder</option>
-            <option value="Urgent Alert">Urgent Alert</option>
-            <option value="General Notice">General Notice</option>
-          </select>
+          <h4 class="tac-banner-title">Advisory Broadcast Notice</h4>
+          <p class="tac-banner-sub">Publish real-time updates to ${sanitizeHTML(rosterNote)} with delivery &amp; read tracking.</p>
         </div>
       </div>
-      <div>
-        <label style="font-weight:600; font-size:14.5px;">Announcement Details</label>
-        <textarea id="annMessage" rows="4" class="form-input" placeholder="Enter complete announcement text for your students..." required></textarea>
-      </div>
-      <div>
-        <label style="font-weight:600; font-size:14.5px; display:block; margin-bottom:6px;">
-          Attach Image <span style="font-weight:400; color:#64748b; font-size:13px;">(Optional &mdash; PNG, JPG, GIF, WebP)</span>
-        </label>
-        <div class="ann-image-picker-box">
-          <input type="file" id="annImageFile" accept="image/png,image/jpeg,image/gif,image/webp" class="ann-image-file-input" />
-          <div id="annImagePreviewWrap" style="display:none; margin-top:10px;">
-            <img id="annImagePreviewImg" src="" alt="Announcement image preview" class="ann-image-preview-thumb" />
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px;">
-              <span id="annImageMeta" style="font-size:13px; color:#64748b;"></span>
-              <button type="button" id="annImageRemoveBtn" class="btn btn-secondary btn-small" style="font-size:13px; padding:4px 10px;">
-                <i class="fa-solid fa-trash-can"></i> Remove Image
-              </button>
+
+      <form id="annComposerForm" class="tac-form">
+        <div class="tac-section-card">
+          <div class="tac-field">
+            <label for="annTitle" class="tac-label">Announcement Title <span class="tac-required">*</span></label>
+            <div class="tac-input-wrap">
+              <i class="fa-solid fa-heading tac-input-icon" aria-hidden="true"></i>
+              <input type="text" id="annTitle" class="form-input" placeholder="e.g. Immersion Portfolio Submission Schedule" required />
+            </div>
+          </div>
+
+          <div class="tac-grid-2">
+            <div class="tac-field">
+              <label for="annAudience" class="tac-label">Target Audience</label>
+              <div class="tac-input-wrap">
+                <i class="fa-solid fa-users tac-input-icon" aria-hidden="true"></i>
+                <select id="annAudience" class="form-input">
+                  ${audienceOptions}
+                </select>
+              </div>
+            </div>
+
+            <div class="tac-field">
+              <label for="annPriority" class="tac-label">Priority Level</label>
+              <div class="tac-input-wrap">
+                <i class="fa-solid fa-flag tac-input-icon" aria-hidden="true"></i>
+                <select id="annPriority" class="form-input">
+                  <option value="Important Reminder">Important Reminder</option>
+                  <option value="Urgent Alert">Urgent Alert</option>
+                  <option value="General Notice">General Notice</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="tac-field">
+            <label for="annMessage" class="tac-label">Announcement Details <span class="tac-required">*</span></label>
+            <textarea id="annMessage" rows="4" class="form-input tac-textarea" placeholder="Enter complete announcement instructions, schedule, or reminders for your students..." required></textarea>
+          </div>
+        </div>
+
+        <div class="tac-field">
+          <label for="annImageFile" class="tac-label">
+            Attach Image <span class="tac-optional-pill">Optional</span>
+          </label>
+          <div class="ann-image-picker-box tac-upload-box">
+            <div class="tac-upload-head">
+              <div class="tac-upload-icon" aria-hidden="true">
+                <i class="fa-regular fa-image"></i>
+              </div>
+              <div>
+                <p class="tac-upload-title">Add visual banner or flyer</p>
+                <p class="tac-upload-hint">Supports PNG, JPG, GIF, or WebP images</p>
+              </div>
+            </div>
+            <input type="file" id="annImageFile" accept="image/png,image/jpeg,image/gif,image/webp" class="ann-image-file-input" />
+            <div id="annImagePreviewWrap" class="tac-preview-card">
+              <img id="annImagePreviewImg" src="" alt="Announcement image preview" class="ann-image-preview-thumb" />
+              <div class="tac-preview-meta-row">
+                <span id="annImageMeta" class="tac-preview-meta-text"></span>
+                <button type="button" id="annImageRemoveBtn" class="btn btn-secondary btn-small" style="font-size:12.5px; padding:5px 10px; color:#dc2626; border-color:#fecaca;">
+                  <i class="fa-solid fa-trash-can"></i> Remove Image
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
-        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-        <button type="submit" id="annComposerSubmitBtn" class="btn btn-primary"><i class="fa-solid fa-bullhorn"></i> Publish Announcement</button>
-      </div>
-    </form>
+
+        <div class="tac-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+          <button type="submit" id="annComposerSubmitBtn" class="btn btn-primary" style="font-weight:700;">
+            <i class="fa-solid fa-paper-plane"></i> Publish Announcement
+          </button>
+        </div>
+      </form>
+    </div>
   `);
 
   setTimeout(() => {
@@ -10732,11 +10773,11 @@ window.showTeacherAnnouncementComposer = function() {
             const kb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
             imageMeta.textContent = `${file.name} (~${kb} KB)`;
           }
-          if (previewWrap) previewWrap.style.display = 'block';
+          if (previewWrap) previewWrap.classList.add('is-visible');
         } catch (err) {
           attachedImageData = null;
           fileInput.value = '';
-          if (previewWrap) previewWrap.style.display = 'none';
+          if (previewWrap) previewWrap.classList.remove('is-visible');
           showToast(err.message || 'Unable to attach selected image.', 'warning');
         } finally {
           if (submitBtn) submitBtn.disabled = false;
@@ -10749,7 +10790,7 @@ window.showTeacherAnnouncementComposer = function() {
         attachedImageData = null;
         if (fileInput) fileInput.value = '';
         if (previewImg) previewImg.src = '';
-        if (previewWrap) previewWrap.style.display = 'none';
+        if (previewWrap) previewWrap.classList.remove('is-visible');
       });
     }
 
@@ -10764,6 +10805,12 @@ window.showTeacherAnnouncementComposer = function() {
         if (!title || !message) {
           showToast('Please enter title and message.', 'warning');
           return;
+        }
+
+        const originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Publishing...';
         }
 
         try {
@@ -10803,6 +10850,11 @@ window.showTeacherAnnouncementComposer = function() {
           if (window.renderWorkspace) window.renderWorkspace();
         } catch (err) {
           showToast('Failed to publish announcement: ' + (err.message || 'Error'), 'error');
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalBtnHtml;
+          }
         }
       });
     }
