@@ -957,17 +957,21 @@ export function renderTeacherDigitalPortfolio(currentUser, sectionData) {
   }
 
   const portData = window.__teacherPortfolioDataCache[cacheKey] || {};
-  const activities = portData.activities || [];
   const dtrRecords = portData.dtrRecords || [];
   const hoursRendered = portData.attendance?.totalHours || 0;
-  const approvedActs = activities.filter(a => a.status === 'approved').length;
-  const submittedActs = activities.filter(a => ['submitted', 'approved', 'reviewed'].includes(a.status)).length;
-  const completenessPct = portData.completeness?.percent || Math.round((approvedActs / 24) * 100) || 0;
 
-  const activeSubnav = window.__teacherPortfolioSubnav || 'activities';
+  const activeSubnav = (window.__teacherPortfolioSubnav && window.__teacherPortfolioSubnav !== 'activities')
+    ? window.__teacherPortfolioSubnav
+    : 'manage_activities';
   
   const customActivities = window.__teacherActivitiesCache || [];
   const clearanceActs = window.__clearanceActivitiesCache || [];
+  const totalCustomActs = customActivities.length;
+  const completedCustomActs = clearanceActs.filter(ca => (ca.completed_count || 0) >= (ca.total_students || 1)).length;
+  const submittedCustomTotal = customActivities.reduce((sum, a) => sum + Number(a.submission_count || 0), 0);
+  const completenessPct = totalCustomActs > 0
+    ? Math.min(100, Math.round((completedCustomActs / totalCustomActs) * 100))
+    : Math.min(100, Math.round((hoursRendered / 80) * 100));
 
   const content = `
     <div style="display:flex; flex-direction:column; gap:20px;">
@@ -1066,7 +1070,7 @@ export function renderTeacherDigitalPortfolio(currentUser, sectionData) {
         ${renderMetricCard({
           label: 'Portfolio Completed',
           value: `${completenessPct}%`,
-          detail: `${approvedActs} of 24 activities approved`,
+          detail: totalCustomActs > 0 ? `${completedCustomActs} of ${totalCustomActs} custom activities completed` : `${hoursRendered}h / 80h immersion progress`,
           tone: completenessPct >= 80 ? 'primary' : 'warning',
           icon: 'chart-pie'
         })}
@@ -1078,10 +1082,10 @@ export function renderTeacherDigitalPortfolio(currentUser, sectionData) {
           icon: 'clock'
         })}
         ${renderMetricCard({
-          label: 'Activities Submitted',
-          value: `${submittedActs} / 24`,
-          detail: `${24 - submittedActs} activities pending`,
-          tone: submittedActs >= 20 ? 'primary' : 'default',
+          label: 'Teacher Activities',
+          value: `${totalCustomActs}`,
+          detail: `${submittedCustomTotal} total submission${submittedCustomTotal === 1 ? '' : 's'}`,
+          tone: totalCustomActs > 0 ? 'primary' : 'default',
           icon: 'list-check'
         })}
         ${renderMetricCard({
@@ -1095,9 +1099,6 @@ export function renderTeacherDigitalPortfolio(currentUser, sectionData) {
 
       <!-- Navigation Tabs -->
       <div class="teacher-subnav-row" style="display:flex; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:8px; flex-wrap:wrap;">
-        <button type="button" class="btn ${activeSubnav === 'activities' ? 'btn-primary' : 'btn-outline'}" onclick="window.teacherChangePortfolioSubnav('activities')">
-          <i class="fa-solid fa-list-check mr-1"></i> DepEd Activities
-        </button>
         <button type="button" class="btn ${activeSubnav === 'manage_activities' ? 'btn-primary' : 'btn-outline'}" onclick="window.teacherChangePortfolioSubnav('manage_activities')">
           <i class="fa-solid fa-pen-to-square mr-1"></i> Teacher Activities
         </button>
@@ -1108,66 +1109,6 @@ export function renderTeacherDigitalPortfolio(currentUser, sectionData) {
           <i class="fa-solid fa-certificate mr-1"></i> Clearance Status
         </button>
       </div>
-
-      <!-- TAB 1: ACTIVITIES (1-24) -->
-      ${activeSubnav === 'activities' ? `
-        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:20px; box-shadow:0 1px 4px rgba(0,0,0,0.04);">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:8px;">
-            <div>
-              <h4 style="margin:0; font-size:16px; color:#0f172a; font-weight:700;">Portfolio Activities Review &amp; Approval</h4>
-              <p style="margin:2px 0 0 0; font-size:12.5px; color:#64748b;">Inspect student submissions for all 24 DepEd prescribed activities, approve outputs, or provide feedback.</p>
-            </div>
-            <span class="badge badge-primary">${approvedActs} of 24 Approved</span>
-          </div>
-
-          <div style="overflow-x:auto;">
-            <table style="width:100%; border-collapse:collapse; font-size:13px;">
-              <thead>
-                <tr style="background:#f1f5f9; text-align:left;">
-                  <th style="padding:10px 12px; border:1px solid #cbd5e1; width:70px;">Act #</th>
-                  <th style="padding:10px 12px; border:1px solid #cbd5e1;">Activity Title</th>
-                  <th style="padding:10px 12px; border:1px solid #cbd5e1; width:130px;">Status</th>
-                  <th style="padding:10px 12px; border:1px solid #cbd5e1;">Teacher Feedback / Remarks</th>
-                  <th style="padding:10px 12px; border:1px solid #cbd5e1; width:130px; text-align:center;">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${Array.from({ length: 24 }, (_, i) => {
-                  const num = i + 1;
-                  const item = activities.find(a => Number(a.activityNumber || a.activity_number) === num) || {};
-                  const st = item.status || 'draft';
-                  const isAppr = st === 'approved';
-                  const isSub = st === 'submitted';
-                  const isRet = st === 'returned';
-                  const title = item.activityTitle || item.activity_title || `Activity ${num}`;
-                  const remarks = item.teacherRemarks || item.teacher_remarks || '—';
-                  return `
-                    <tr style="border-bottom:1px solid #e2e8f0; background:${isAppr ? '#f0fdf4' : isRet ? '#fef2f2' : '#ffffff'};">
-                      <td style="padding:10px 12px; border:1px solid #cbd5e1; font-weight:700; color:#1e3a8a;">#${num}</td>
-                      <td style="padding:10px 12px; border:1px solid #cbd5e1;">
-                        <strong>${sanitizeHTML(title)}</strong>
-                      </td>
-                      <td style="padding:10px 12px; border:1px solid #cbd5e1;">
-                        <span class="badge ${isAppr ? 'badge-success' : isSub ? 'badge-primary' : isRet ? 'badge-danger' : 'badge-warning'}">
-                          ${st.toUpperCase()}
-                        </span>
-                      </td>
-                      <td style="padding:10px 12px; border:1px solid #cbd5e1; font-size:12px; color:#475569;">
-                        ${sanitizeHTML(remarks)}
-                      </td>
-                      <td style="padding:10px 12px; border:1px solid #cbd5e1; text-align:center;">
-                        <button type="button" class="btn btn-outline btn-small" onclick="window.teacherOpenActivityReviewModal(${num}, '${sanitizeHTML(selectedStudent)}')" style="font-size:11.5px; padding:4px 10px;">
-                          <i class="fa-solid fa-magnifying-glass mr-1"></i> Review
-                        </button>
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ` : ''}
 
       <!-- TAB MANAGE ACTIVITIES -->
       ${activeSubnav === 'manage_activities' ? `
@@ -1319,11 +1260,10 @@ export function renderTeacherDigitalPortfolio(currentUser, sectionData) {
               <strong style="color:#1e293b; font-size:14px; display:block; margin-bottom:4px;">2. Attendance &amp; 80h Target</strong>
               <p style="font-size:12.5px; color:#475569; margin:0;">${hoursRendered} of 80 hours rendered and signed by industry partner supervisor.</p>
             </div>
-            <div style="border:1px solid ${approvedActs >= 15 ? '#bbf7d0' : '#fed7aa'}; background:${approvedActs >= 15 ? '#f0fdf4' : '#fffbeb'}; border-radius:8px; padding:16px;">
-              <strong style="color:#1e293b; font-size:14px; display:block; margin-bottom:4px;">3. Portfolio Activities</strong>
+            <div style="border:1px solid ${totalCustomActs === 0 || completedCustomActs >= totalCustomActs ? '#bbf7d0' : '#fed7aa'}; background:${totalCustomActs === 0 || completedCustomActs >= totalCustomActs ? '#f0fdf4' : '#fffbeb'}; border-radius:8px; padding:16px;">
+              <strong style="color:#1e293b; font-size:14px; display:block; margin-bottom:4px;">3. Teacher Activities</strong>
               <ul style="font-size:12.5px; color:#475569; margin:0; padding-left:16px;">
-                 <li>Prescribed: ${approvedActs} / 24 approved</li>
-                 ${clearanceActs.map(ca => `<li>Custom: ${ca.completed_count || 0} / ${ca.total_students || 1} completed (${sanitizeHTML(ca.title)})</li>`).join('')}
+                 ${clearanceActs.length ? clearanceActs.map(ca => `<li>Custom: ${ca.completed_count || 0} / ${ca.total_students || 1} completed (${sanitizeHTML(ca.title)})</li>`).join('') : '<li>No required custom activities configured</li>'}
               </ul>
             </div>
             <div style="border:1px solid ${portData.finalGrade ? '#bbf7d0' : '#fed7aa'}; background:${portData.finalGrade ? '#f0fdf4' : '#fffbeb'}; border-radius:8px; padding:16px;">

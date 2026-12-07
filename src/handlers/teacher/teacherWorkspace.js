@@ -41,7 +41,7 @@ import {
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns
 } from './teacherData.js?v=20261207_v18';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261207_v18';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261207_v19';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
@@ -6780,7 +6780,7 @@ window.openTeacherStudentDocs = function(studentName) {
     'Industry Assignment'
   ];
 
-  fetch(`api/files.php`).then(r => r.json()).then(json => {
+  fetch(getApiEndpoint('api/files.php')).then(r => r.json()).then(json => {
     const files = (json.success && Array.isArray(json.data)) ? json.data : [];
     if (files.length > 0) {
       window.__teacherLiveFiles = files;
@@ -6855,39 +6855,47 @@ window.openTeacherStudentDocs = function(studentName) {
     const approvedCount = docRows.filter(r => r.isApproved).length;
     const pendingCount = docRows.filter(r => r.isPending).length;
     const returnedCount = docRows.filter(r => r.isRejected).length;
+    const compliancePct = reqDocs.length > 0 ? Math.round((approvedCount / reqDocs.length) * 100) : 0;
 
     openModal(`Document Compliance & Review: ${sanitizeHTML(studentName)}`, `
-      <div class="space-y-4 student-doc-review-modal teacher-doc-compliance-modal modal-wide" style="padding:4px; width:100%; max-width:880px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#f8fafc; padding:12px 16px; border-radius:10px; border:1px solid #e2e8f0;">
-          <div>
-            <h4 style="margin:0; font-size:16px; font-weight:700; color:#1e293b;">${sanitizeHTML(studentName)}</h4>
-            <p style="margin:2px 0 0 0; font-size:13.5px; color:#64748b;">
-              DepEd Pre-Immersion Requirements &bull; <strong>${submittedIds.length} of ${reqDocs.length} Submitted</strong> &bull; <strong>${approvedCount} of ${reqDocs.length} Approved</strong> (${Math.round((approvedCount / reqDocs.length) * 100)}%)
-              ${returnedCount > 0 ? ` &bull; <span style="color:#ef4444; font-weight:600;">${returnedCount} Returned</span>` : ''}
+      <div class="student-doc-review-modal teacher-doc-compliance-modal modal-wide">
+        <div class="tdc-summary-card">
+          <div class="tdc-summary-info">
+            <h4 class="tdc-summary-name">${sanitizeHTML(studentName)}</h4>
+            <p class="tdc-summary-meta">
+              <span>DepEd Pre-Immersion Requirements</span>
+              <span>&bull;</span>
+              <strong>${submittedIds.length} of ${reqDocs.length} Submitted</strong>
+              <span>&bull;</span>
+              <strong>${approvedCount} of ${reqDocs.length} Approved (${compliancePct}%)</strong>
+              ${returnedCount > 0 ? `<span>&bull;</span><span style="color:var(--c-danger, #ef4444); font-weight:700;">${returnedCount} Returned</span>` : ''}
             </p>
+            <div class="tdc-progress-track" aria-hidden="true">
+              <div class="tdc-progress-fill" style="width:${compliancePct}%;"></div>
+            </div>
           </div>
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div class="tdc-bulk-actions">
             ${pendingCount > 0 ? `
-              <button class="btn btn-primary btn-small" type="button" onclick="window.approveAllStudentDocsInDb(${JSON.stringify(pendingIds).replace(/"/g, '&quot;')}, '${studentName.replace(/'/g, "\\'")}')" style="display:inline-flex; align-items:center; gap:5px; background:#10b981; border-color:#10b981; font-weight:600; font-size:13.5px; padding:6px 12px;">
+              <button class="btn btn-primary btn-small" type="button" onclick="window.approveAllStudentDocsInDb(${JSON.stringify(pendingIds).replace(/"/g, '&quot;')}, '${studentName.replace(/'/g, "\\'")}')" style="display:inline-flex; align-items:center; gap:6px; background:#10b981; border-color:#059669; font-weight:600; font-size:13px; padding:7px 14px; border-radius:8px;">
                 <i class="fa-solid fa-check-double"></i> Approve All Pending (${pendingCount})
               </button>
             ` : ''}
             ${deniableIds.length > 0 ? `
-              <button class="btn btn-secondary btn-small" type="button" onclick="window.returnAllStudentDocsInDb(${JSON.stringify(deniableIds).replace(/"/g, '&quot;')}, '${studentName.replace(/'/g, "\\'")}')" style="display:inline-flex; align-items:center; gap:5px; background:#fef2f2; border-color:#fecaca; color:#ef4444; font-weight:600; font-size:13.5px; padding:6px 12px;" title="Return submitted documents for revision">
+              <button class="btn btn-secondary btn-small" type="button" onclick="window.returnAllStudentDocsInDb(${JSON.stringify(deniableIds).replace(/"/g, '&quot;')}, '${studentName.replace(/'/g, "\\'")}')" style="display:inline-flex; align-items:center; gap:6px; background:var(--c-danger-bg, #fef2f2); border-color:var(--c-danger-border, #fecaca); color:var(--c-danger-text, #ef4444); font-weight:600; font-size:13px; padding:7px 14px; border-radius:8px;" title="Return submitted documents for revision">
                 <i class="fa-solid fa-rotate-left"></i> Return / Reject All
               </button>
             ` : ''}
           </div>
         </div>
 
-        <div style="max-height:460px; overflow-y:auto; overflow-x:hidden; border:1px solid #e2e8f0; border-radius:8px;">
-          <table class="w-full text-sm" style="width:100%; border-collapse:collapse; table-layout:auto;">
+        <div class="tdc-table-wrap">
+          <table class="tdc-table">
             <thead>
-              <tr style="background:#f1f5f9; text-align:left; font-size:13.5px; color:#475569;">
-                <th style="padding:10px 12px; width:38%; min-width:170px;">Requirement Document</th>
-                <th style="padding:10px 8px; text-align:center; width:10%; min-width:45px;">Version</th>
-                <th style="padding:10px 8px; text-align:center; width:22%; min-width:110px;">Status</th>
-                <th style="padding:10px 12px; text-align:right; width:30%; min-width:175px;">Actions</th>
+              <tr>
+                <th style="min-width:210px;">Requirement Document</th>
+                <th style="text-align:center; width:90px;">Version</th>
+                <th style="text-align:center; width:150px;">Status</th>
+                <th style="text-align:right; min-width:220px;">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -6898,61 +6906,58 @@ window.openTeacherStudentDocs = function(studentName) {
                 const docSlug = docName.toLowerCase().replace(/[^a-z0-9]/g, '_');
 
                 return `
-                  <tr style="border-top:1px solid #e2e8f0; font-size:14.5px;">
-                    <td style="padding:10px 12px;">
-                      <strong>${sanitizeHTML(docName)}</strong>
+                  <tr>
+                    <td>
+                      <span class="tdc-doc-title">${sanitizeHTML(docName)}</span>
                       ${match ? `
-                        <div style="font-size:13px; color:#64748b; margin-top:2px;">
-                          <span><i class="fa-solid fa-paperclip" style="color:#2563eb;"></i> ${sanitizeHTML(match.fileName || 'document.pdf')}</span>
-                          ${uploadDate ? ` &bull; <span>${uploadDate}</span>` : ''}
+                        <div class="tdc-doc-meta">
+                          <span><i class="fa-solid fa-paperclip" style="color:var(--c-info, #2563eb);"></i> ${sanitizeHTML(match.fileName || 'document.pdf')}</span>
+                          ${uploadDate ? `<span>&bull; ${uploadDate}</span>` : ''}
                         </div>
                         ${match.remarks ? `
-                          <div style="font-size:13.5px; color:${isRejected ? '#b91c1c' : '#15803d'}; margin-top:3px; display:flex; align-items:flex-start; gap:4px;">
-                            <i class="fa-solid fa-comment-dots" style="margin-top:2px; font-size:13px;"></i>
+                          <div class="tdc-doc-remarks ${isRejected ? 'is-rejected' : ''}">
+                            <i class="fa-solid fa-comment-dots" style="margin-top:2px;"></i>
                             <span><strong>Remarks:</strong> ${sanitizeHTML(match.remarks)}</span>
                           </div>
                         ` : ''}
-                      ` : '<div style="font-size:13px; color:#94a3b8; margin-top:2px; font-style:italic;"><i class="fa-solid fa-circle-exclamation"></i> Not uploaded yet</div>'}
+                      ` : '<div class="tdc-doc-missing"><i class="fa-solid fa-circle-exclamation"></i> Not uploaded yet</div>'}
                     </td>
-                    <td style="padding:10px 10px; text-align:center;">
-                      <span style="font-size:13px; font-weight:700; color:#475569; background:#f1f5f9; padding:2px 6px; border-radius:4px;">${ver}</span>
+                    <td style="text-align:center;">
+                      <span class="tdc-version-pill">${ver}</span>
                     </td>
-                    <td style="padding:10px 10px; text-align:center;">
-                      ${isApproved ? '<span class="teacher-badge success" style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0;"><i class="fa-solid fa-circle-check"></i> Approved</span>' :
-                        isPending ? '<span class="teacher-badge warning" style="background:#fffbeb; color:#92400e; border:1px solid #fde68a;"><i class="fa-solid fa-clock"></i> Pending Review</span>' :
-                        isRejected ? '<span class="teacher-badge danger" style="background:#fef2f2; color:#991b1b; border:1px solid #fecaca;"><i class="fa-solid fa-rotate-left"></i> Returned</span>' :
-                        '<span class="teacher-badge" style="background:#f1f5f9; color:#94a3b8; border:1px solid #e2e8f0;"><i class="fa-solid fa-file-circle-xmark"></i> Missing</span>'}
+                    <td style="text-align:center;">
+                      ${isApproved ? '<span class="teacher-badge success"><i class="fa-solid fa-circle-check"></i> Approved</span>' :
+                        isPending ? '<span class="teacher-badge warning"><i class="fa-solid fa-clock"></i> Pending Review</span>' :
+                        isRejected ? '<span class="teacher-badge danger"><i class="fa-solid fa-rotate-left"></i> Returned</span>' :
+                        '<span class="teacher-badge" style="background:var(--c-surface-alt, #f1f5f9); color:var(--c-text-muted, #94a3b8); border:1px solid var(--c-border, #e2e8f0);"><i class="fa-solid fa-file-circle-xmark"></i> Missing</span>'}
                     </td>
-                    <td style="padding:10px 12px; text-align:right; white-space:nowrap;">
-                      <div style="display:inline-flex; align-items:center; gap:4px; justify-content:flex-end; flex-wrap:nowrap;">
+                    <td style="text-align:right;">
+                      <div class="tdc-actions-group">
                         ${fileId ? `
-                          <button class="btn btn-secondary btn-small" type="button" onclick="window.previewTeacherDocument(${fileId}, '${docName.replace(/'/g, "\\'")}', '${(match.fileName || 'document.pdf').replace(/'/g, "\\'")}', '${studentName.replace(/'/g, "\\'")}', '${(match.fileUrl || ('api/files.php?action=download&id=' + fileId)).replace(/'/g, "\\'")}')" title="Preview and inspect document" style="font-size:13px; padding:4px 7px; display:inline-flex; align-items:center; gap:3px; font-weight:600; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe;">
+                          <button class="tdc-btn tdc-btn-view" type="button" onclick="window.previewTeacherDocument(${fileId}, '${docName.replace(/'/g, "\\'")}', '${(match.fileName || 'document.pdf').replace(/'/g, "\\'")}', '${studentName.replace(/'/g, "\\'")}', '${(match.fileUrl || ('api/files.php?action=download&id=' + fileId)).replace(/'/g, "\\'")}')" title="Preview and inspect document">
                             <i class="fa-solid fa-eye"></i> View
                           </button>
                           ${isPending ? `
-                            <button class="btn btn-primary btn-small" type="button" onclick="window.approveStudentDocInDb(${fileId}, '${studentName.replace(/'/g, "\\'")}')" style="font-size:13px; padding:4px 8px; background:#10b981; border-color:#10b981; color:#fff; display:inline-flex; align-items:center; gap:3px; font-weight:600;" title="Approve requirement">
+                            <button class="tdc-btn tdc-btn-approve" type="button" onclick="window.approveStudentDocInDb(${fileId}, '${studentName.replace(/'/g, "\\'")}')" title="Approve requirement">
                               <i class="fa-solid fa-check"></i> Approve
                             </button>
                           ` : ''}
                           ${!isRejected ? `
-                            <button class="btn btn-secondary btn-small" type="button" onclick="window.returnStudentDocInDb(${fileId}, '${studentName.replace(/'/g, "\\'")}')" style="font-size:13px; padding:4px 8px; background:#fef2f2; color:#ef4444; border-color:#fecaca; display:inline-flex; align-items:center; gap:3px; font-weight:600;" title="Reject and return for revision">
+                            <button class="tdc-btn tdc-btn-reject" type="button" onclick="window.returnStudentDocInDb(${fileId}, '${studentName.replace(/'/g, "\\'")}')" title="Reject and return for revision">
                               <i class="fa-solid fa-rotate-left"></i> Reject
                             </button>
                           ` : `
-                            <button class="btn btn-secondary btn-small" type="button" disabled style="font-size:13px; padding:4px 8px; background:#f8fafc; color:#94a3b8; border-color:#e2e8f0; cursor:not-allowed; opacity:0.75; display:inline-flex; align-items:center; gap:3px; font-weight:600;" title="Denied documents cannot be approved until the student re-uploads a new version">
+                            <button class="tdc-btn tdc-btn-disabled" type="button" disabled title="Denied documents cannot be approved until the student re-uploads a new version">
                               <i class="fa-solid fa-lock"></i> Denied
                             </button>
                           `}
                         ` : `
-                          <span style="font-size:13px; color:#94a3b8; padding:3px 6px; display:inline-flex; align-items:center; gap:3px;">
-                            <i class="fa-solid fa-file-circle-xmark"></i> No file
-                          </span>
                           ${!isApproved ? `
-                            <button class="btn btn-secondary btn-small" type="button" onclick="window.approveStudentDocDirect('${studentName.replace(/'/g, "\\'")}', '${docName.replace(/'/g, "\\'")}')" style="font-size:13px; padding:4px 8px; background:#f0fdf4; border-color:#bbf7d0; color:#16a34a; font-weight:600; display:inline-flex; align-items:center; gap:4px;" title="Mark physical document verified">
+                            <button class="tdc-btn tdc-btn-approve-soft" type="button" onclick="window.approveStudentDocDirect('${studentName.replace(/'/g, "\\'")}', '${docName.replace(/'/g, "\\'")}')" title="Mark physical document verified">
                               <i class="fa-solid fa-check"></i> Mark Approved
                             </button>
                           ` : ''}
-                          <button class="btn btn-secondary btn-small" type="button" onclick="window.rejectStudentDocDirect('${studentName.replace(/'/g, "\\'")}', '${docName.replace(/'/g, "\\'")}')" style="font-size:13px; padding:4px 8px; background:#fef2f2; border-color:#fecaca; color:#ef4444; font-weight:600; display:inline-flex; align-items:center; gap:4px;" title="Mark requirement deficient">
+                          <button class="tdc-btn tdc-btn-reject" type="button" onclick="window.rejectStudentDocDirect('${studentName.replace(/'/g, "\\'")}', '${docName.replace(/'/g, "\\'")}')" title="Mark requirement deficient">
                             <i class="fa-solid fa-rotate-left"></i> Mark Deficient
                           </button>
                         `}
@@ -6966,10 +6971,6 @@ window.openTeacherStudentDocs = function(studentName) {
         </div>
       </div>
     `);
-    setTimeout(() => {
-      const mc = document.querySelector("#modal .modal-content");
-      if (mc) { mc.style.maxWidth = "900px"; mc.style.width = "95vw"; }
-    }, 10);
   }).catch(() => {
     openModal(`Document Compliance & Review: ${sanitizeHTML(studentName)}`, `<p>Unable to load documents from database.</p>`);
   });
@@ -7235,13 +7236,14 @@ window.approveStudentDocInDb = function(fileId, studentName, customRemarks = nul
       const teacherUser = currentUser?.username || 'flores';
       const teacherId = currentUser?.id || 9;
 
-      fetch('api/files.php', {
+      fetch(getApiEndpoint('api/files.php'), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: fileId, status: 'approved', remarks, actorUsername: teacherUser, actorRole: 'teacher', actorId: teacherId })
       }).then(r => r.json()).then(res => {
         if (res && res.success) {
           showToast('Document approved successfully.', 'success');
+          emitBridgeEvent(BRIDGE_EVENTS.DOCUMENT_APPROVED, { fileId, studentName, status: 'approved', remarks }, currentUser);
           if (Array.isArray(window.__teacherLiveFiles)) {
             window.__teacherLiveFiles.forEach(f => {
               if (Number(f.id) === Number(fileId)) {
@@ -7291,13 +7293,14 @@ window.returnStudentDocInDb = function(fileId, studentName, customRemarks = null
       const teacherUser = currentUser?.username || 'teacher1';
       const teacherId = currentUser?.id || 55;
 
-      fetch('api/files.php', {
+      fetch(getApiEndpoint('api/files.php'), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: fileId, status: 'rejected', remarks, actorUsername: teacherUser, actorRole: 'teacher', actorId: teacherId })
       }).then(r => r.json()).then(res => {
         if (res && res.success) {
           showToast('Document denied and returned for revision.', 'warning');
+          emitBridgeEvent(BRIDGE_EVENTS.DOCUMENT_RETURNED, { fileId, studentName, status: 'rejected', remarks }, currentUser);
           if (Array.isArray(window.__teacherLiveFiles)) {
             window.__teacherLiveFiles.forEach(f => {
               if (Number(f.id) === Number(fileId)) {
@@ -7385,6 +7388,13 @@ window.approveAllStudentDocsInDb = function(fileIds, studentName, returnToStuden
         if (res && res.success) {
           showToast(`Successfully approved all ${eligibleIds.length} document(s).`, 'success');
           try {
+            emitBridgeEvent(BRIDGE_EVENTS.DOCUMENT_APPROVED, {
+              batch: true,
+              fileIds: eligibleIds,
+              studentName,
+              status: 'approved',
+              remarks
+            }, currentUser);
             if (Array.isArray(window.__teacherLiveFiles)) {
               window.__teacherLiveFiles.forEach(f => {
                 if (eligibleIds.includes(Number(f.id))) {
@@ -7443,7 +7453,7 @@ window.returnAllStudentDocsInDb = function(fileIds, studentName, returnToStudent
 
       showToast(`Denying ${fileIds.length} document(s)...`, 'info');
       const promises = fileIds.map(id => {
-        return fetch('api/files.php', {
+        return fetch(getApiEndpoint('api/files.php'), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id, status: 'rejected', remarks: reason, actorUsername: teacherUser, actorRole: 'teacher', actorId: teacherId })
@@ -7460,6 +7470,13 @@ window.returnAllStudentDocsInDb = function(fileIds, studentName, returnToStudent
           });
           try { localStorage.setItem(`capstone_teacher_files_${teacherUser}`, JSON.stringify(window.__teacherLiveFiles)); } catch (e) {}
         }
+        emitBridgeEvent(BRIDGE_EVENTS.DOCUMENT_RETURNED, {
+          batch: true,
+          fileIds,
+          studentName,
+          status: 'rejected',
+          remarks: reason
+        }, currentUser);
         showToast(`Successfully denied all ${fileIds.length} document(s).`, 'warning');
         if (typeof syncTeacherDataFromDatabase === 'function') {
           syncTeacherDataFromDatabase(currentUser, true).finally(() => {
@@ -7478,8 +7495,17 @@ window.returnAllStudentDocsInDb = function(fileIds, studentName, returnToStudent
 };
 
 window.approveStudentDocDirect = function(studentName, docName) {
-  showToast(`Marked ${docName} as verified for ${studentName}.`, 'success');
-  window.openTeacherStudentDocs(studentName);
+  openWorkspaceApproveDocFlow({
+    studentName,
+    docLabel: docName,
+    initialRemarks: '',
+    confirmButtonLabel: 'Confirm Approve',
+    returnToStudentModal: true,
+    onConfirmed: () => {
+      showToast(`Marked ${docName} as verified for ${studentName}.`, 'success');
+      window.openTeacherStudentDocs(studentName);
+    }
+  });
 };
 
 window.rejectStudentDocDirect = async function(studentName, docName) {
@@ -9263,55 +9289,62 @@ window.openTeacherMonitoringAccomplishmentModal = async function() {
   const totalReports = studentGroups.reduce((sum, g) => sum + g.items.length, 0);
 
   const bodyHtml = !monitorHandledStudents.length ? `
-    <div style="text-align:center; padding:34px 18px; background:${isDark ? '#1e2430' : '#f8fafc'}; border:1px dashed ${isDark ? '#334155' : '#cbd5e1'}; border-radius:10px;">
-      <i class="fa-solid fa-user-check" style="font-size:28px; color:#94a3b8; margin-bottom:10px; display:block;"></i>
-      <strong style="display:block; font-size:15.5px; color:${isDark ? '#f8fafc' : '#0f172a'}; margin-bottom:6px;">No Teacher Monitor-Handled Students Found</strong>
-      <p style="margin:0; font-size:14px; color:${isDark ? '#94a3b8' : '#64748b'}; line-height:1.5;">
+    <div class="tma-empty-state">
+      <i class="fa-solid fa-user-check" style="font-size:30px; color:var(--c-text-faint, #94a3b8); margin-bottom:10px; display:block;"></i>
+      <strong style="display:block; font-size:15.5px; color:var(--c-text, #0f172a); margin-bottom:6px;">No Teacher Monitor-Handled Students Found</strong>
+      <p style="margin:0; font-size:14px; color:var(--c-text-muted, #64748b); line-height:1.55;">
         None of your advisory learners are currently assigned to a Teacher Monitor account. Assign a Teacher Monitor under <strong>Student Management &rarr; Assign / Transfer</strong>.
       </p>
     </div>
   ` : `
-    <div style="display:flex; flex-direction:column; gap:12px; max-height:460px; overflow-y:auto; padding-right:4px;">
+    <div class="tma-scroll-list">
       ${studentGroups.map(({ student: st, items }) => `
-        <div style="background:${isDark ? '#1e2430' : '#f8fafc'}; border:1px solid ${isDark ? '#334155' : '#e2e8f0'}; border-radius:10px; padding:14px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:${items.length ? '10px' : '0'};">
-            <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-              <img src="${sanitizeHTML(st.photo || avatarDataUri(st.fullName, 36))}" alt="${sanitizeHTML(st.fullName)}" style="width:36px; height:36px; border-radius:50%; object-fit:cover; flex-shrink:0;" onerror="this.onerror=null;this.src='${avatarDataUri(st.fullName, 36)}'" />
+        <div class="tma-student-card">
+          <div class="tma-student-header">
+            <div class="tma-student-ident">
+              <img class="tma-avatar" src="${sanitizeHTML(st.photo || avatarDataUri(st.fullName, 40))}" alt="${sanitizeHTML(st.fullName)}" onerror="this.onerror=null;this.src='${avatarDataUri(st.fullName, 40)}'" />
               <div style="min-width:0;">
-                <strong style="display:block; font-size:15.5px; color:${isDark ? '#f8fafc' : '#0f172a'};">${sanitizeHTML(st.fullName)}</strong>
-                <span style="font-size:13.5px; color:${isDark ? '#94a3b8' : '#64748b'};">
+                <strong class="tma-student-name">${sanitizeHTML(st.fullName)}</strong>
+                <span class="tma-student-meta">
                   ${sanitizeHTML(st.track)} (${sanitizeHTML(st.section)}) &bull; ${sanitizeHTML(st.company || 'Unassigned')}
                 </span>
               </div>
             </div>
-            <span style="font-size:13.5px; font-weight:700; color:#0f766e; background:rgba(15,118,110,0.12); border:1px solid rgba(15,118,110,0.25); padding:3px 10px; border-radius:999px; display:inline-flex; align-items:center; gap:5px;">
+            <span class="tma-monitor-chip">
               <i class="fa-solid fa-clipboard-user"></i> Monitor: ${sanitizeHTML(st.resolvedMonitorName)}
             </span>
           </div>
 
           ${!items.length ? `
-            <div style="margin-top:10px; padding:10px 12px; background:${isDark ? '#0f172a' : '#ffffff'}; border:1px dashed ${isDark ? '#334155' : '#cbd5e1'}; border-radius:8px; font-size:14px; color:${isDark ? '#94a3b8' : '#64748b'};">
+            <div class="tma-empty-inline">
               No accomplishment reports submitted by this learner yet.
             </div>
           ` : `
-            <div style="display:flex; flex-direction:column; gap:8px;">
+            <div class="tma-report-list">
               ${items.map((item) => {
                 const badgeClass = item.status === 'approved' ? 'success' : (item.status === 'returned' ? 'danger' : 'warning');
                 const badgeLabel = item.status === 'approved' ? 'Approved' : (item.status === 'returned' ? 'Needs Revision' : 'Pending');
+                const stateClass = item.status === 'approved' ? 'is-approved' : (item.status === 'returned' ? 'is-returned' : '');
                 return `
-                  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 12px; background:${isDark ? '#0f172a' : '#ffffff'}; border:1px solid ${isDark ? '#334155' : '#e2e8f0'}; border-radius:8px;">
-                    <div style="min-width:200px; flex:1;">
-                      <div style="display:flex; align-items:center; gap:8px; margin-bottom:3px; flex-wrap:wrap;">
-                        <strong style="font-size:14px; color:${isDark ? '#e2e8f0' : '#1e293b'};">${sanitizeHTML(item.period)}</strong>
-                        <span class="teacher-badge ${badgeClass}" style="font-size:12.5px; padding:2px 8px;">${badgeLabel}</span>
+                  <div class="tma-report-item ${stateClass}">
+                    <div class="tma-report-main">
+                      <div class="tma-report-top">
+                        <strong class="tma-report-period">${sanitizeHTML(item.period)}</strong>
+                        <span class="teacher-badge ${badgeClass}">${badgeLabel}</span>
                       </div>
-                      <p style="margin:0; font-size:13.5px; color:${isDark ? '#94a3b8' : '#475569'}; line-height:1.4;">${sanitizeHTML(item.tasks.length > 110 ? item.tasks.slice(0, 110) + '...' : item.tasks)}</p>
+                      <p class="tma-report-snippet">${sanitizeHTML(item.tasks.length > 120 ? item.tasks.slice(0, 120) + '...' : item.tasks)}</p>
                     </div>
-                    <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-                      <button type="button" class="btn btn-secondary btn-small" onclick="window.viewMonitoringAccomplishmentItem('${item.reportKey}')" style="font-size:13.5px; padding:4px 10px;">View</button>
+                    <div class="tma-report-actions">
+                      <button type="button" class="btn btn-secondary btn-small" onclick="window.viewMonitoringAccomplishmentItem('${item.reportKey}')" style="font-size:13px; padding:5px 12px;">
+                        <i class="fa-solid fa-eye"></i> View
+                      </button>
                       ${item.status !== 'approved' ? `
-                        <button type="button" class="btn btn-primary btn-small" onclick="window.approveMonitoringAccomplishmentItem('${item.reportKey}')" style="font-size:13.5px; padding:4px 10px;">Approve</button>
-                        <button type="button" class="btn btn-secondary btn-small" onclick="window.reviseMonitoringAccomplishmentItem('${item.reportKey}')" style="font-size:13.5px; padding:4px 10px;">Revise</button>
+                        <button type="button" class="btn btn-primary btn-small" onclick="window.approveMonitoringAccomplishmentItem('${item.reportKey}')" style="font-size:13px; padding:5px 12px; background:#10b981; border-color:#059669;">
+                          <i class="fa-solid fa-check"></i> Approve
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-small" onclick="window.reviseMonitoringAccomplishmentItem('${item.reportKey}')" style="font-size:13px; padding:5px 12px; color:var(--c-warning-text, #92400e); background:var(--c-warning-bg, #fffbeb); border-color:var(--c-warning-border, #fde68a);">
+                          <i class="fa-solid fa-rotate-left"></i> Revise
+                        </button>
                       ` : ''}
                     </div>
                   </div>
@@ -9325,22 +9358,22 @@ window.openTeacherMonitoringAccomplishmentModal = async function() {
   `;
 
   openModal('Teacher Monitor-Handled Students — Accomplishments', `
-    <div style="padding:4px 0;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-        <p style="margin:0; font-size:14px; color:${isDark ? '#94a3b8' : '#64748b'};">
-          Showing only learners assigned to a <strong>Teacher Monitor</strong> and their submitted Accomplishment Reports.
+    <div class="teacher-monitoring-accomplishment-modal">
+      <div class="tma-hero">
+        <p class="tma-hero-sub">
+          Showing learners assigned to a <strong>Teacher Monitor</strong> and their submitted Accomplishment Reports.
         </p>
-        <div style="display:flex; gap:6px; flex-shrink:0;">
-          <span style="font-size:13.5px; font-weight:700; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; padding:3px 10px; border-radius:999px;">
-            ${monitorHandledStudents.length} Monitor-Handled Student${monitorHandledStudents.length === 1 ? '' : 's'}
+        <div class="tma-hero-stats">
+          <span class="tma-stat-pill is-blue">
+            <i class="fa-solid fa-users"></i> ${monitorHandledStudents.length} Monitor-Handled Student${monitorHandledStudents.length === 1 ? '' : 's'}
           </span>
-          <span style="font-size:13.5px; font-weight:700; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; padding:3px 10px; border-radius:999px;">
-            ${totalReports} Report${totalReports === 1 ? '' : 's'}
+          <span class="tma-stat-pill is-teal">
+            <i class="fa-solid fa-file-lines"></i> ${totalReports} Report${totalReports === 1 ? '' : 's'}
           </span>
         </div>
       </div>
       ${bodyHtml}
-      <div style="display:flex; justify-content:flex-end; margin-top:16px; padding-top:12px; border-top:1px solid ${isDark ? '#334155' : '#e2e8f0'};">
+      <div class="tma-footer">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
       </div>
     </div>
@@ -9354,42 +9387,56 @@ window.viewMonitoringAccomplishmentItem = function(reportKey) {
   const badgeLabel = item.status === 'approved' ? 'Approved' : (item.status === 'returned' ? 'Needs Revision' : 'Pending');
 
   openModal(`Accomplishment Report — ${sanitizeHTML(item.studentName)}`, `
-    <div class="space-y-4" style="padding:6px;">
-      <div style="background:#f8fafc; padding:12px 14px; border-radius:8px; border:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">
+    <div class="teacher-accomplishment-detail-modal">
+      <div class="tad-hero">
         <div>
-          <h4 style="margin:0; font-size:16px;">${sanitizeHTML(item.period)}</h4>
-          <p style="margin:4px 0 0 0; font-size:14px; color:#64748b;">
-            Learner: <strong>${sanitizeHTML(item.studentName)}</strong> (LRN: ${sanitizeHTML(item.lrn)}) &bull; Monitor: <strong>${sanitizeHTML(item.monitorName)}</strong>
-          </p>
+          <h4 class="tad-period-title">${sanitizeHTML(item.period)}</h4>
+          <div class="tad-meta-chips">
+            <span class="tad-meta-chip"><i class="fa-solid fa-user-graduate" style="color:var(--c-info, #2563eb);"></i> <strong>${sanitizeHTML(item.studentName)}</strong></span>
+            <span class="tad-meta-chip"><i class="fa-solid fa-id-card" style="color:var(--c-text-muted, #64748b);"></i> LRN: <strong>${sanitizeHTML(item.lrn)}</strong></span>
+            <span class="tad-meta-chip"><i class="fa-solid fa-clipboard-user" style="color:var(--c-success, #16a34a);"></i> Monitor: <strong>${sanitizeHTML(item.monitorName)}</strong></span>
+            ${item.company && item.company !== '—' ? `<span class="tad-meta-chip"><i class="fa-solid fa-building" style="color:var(--c-text-muted, #64748b);"></i> ${sanitizeHTML(item.company)}</span>` : ''}
+          </div>
         </div>
-        <span class="teacher-badge ${badgeClass}" style="font-size:13px;">${badgeLabel}</span>
+        <span class="teacher-badge ${badgeClass}" style="font-size:13px; padding:4px 12px;">${badgeLabel}</span>
       </div>
-      <div>
-        <p style="font-weight:600; font-size:14px; margin:0 0 4px 0;">Tasks Accomplished:</p>
-        <p style="background:#f1f5f9; padding:10px 12px; border-radius:6px; font-size:14.5px; margin:0; line-height:1.5;">${sanitizeHTML(item.tasks)}</p>
+
+      <div class="tad-section">
+        <p class="tad-section-label"><i class="fa-solid fa-list-check" style="color:var(--c-info, #2563eb);"></i> Tasks Accomplished</p>
+        <p class="tad-section-box">${sanitizeHTML(item.tasks)}</p>
       </div>
+
       ${item.skills ? `
-        <div>
-          <p style="font-weight:600; font-size:14px; margin:0 0 4px 0;">Skills Applied:</p>
-          <p style="background:#f1f5f9; padding:10px 12px; border-radius:6px; font-size:14.5px; margin:0; line-height:1.5;">${sanitizeHTML(item.skills)}</p>
+        <div class="tad-section">
+          <p class="tad-section-label"><i class="fa-solid fa-screwdriver-wrench" style="color:var(--c-success, #16a34a);"></i> Skills Applied</p>
+          <p class="tad-section-box is-skills">${sanitizeHTML(item.skills)}</p>
         </div>
       ` : ''}
+
       ${item.reflection ? `
-        <div>
-          <p style="font-weight:600; font-size:14px; margin:0 0 4px 0;">Reflection:</p>
-          <p style="background:#f1f5f9; padding:10px 12px; border-radius:6px; font-size:14.5px; margin:0; line-height:1.5;">${sanitizeHTML(item.reflection)}</p>
+        <div class="tad-section">
+          <p class="tad-section-label"><i class="fa-solid fa-lightbulb" style="color:#8b5cf6;"></i> Reflection</p>
+          <p class="tad-section-box is-reflection">${sanitizeHTML(item.reflection)}</p>
         </div>
       ` : ''}
-      <div>
-        <p style="font-weight:600; font-size:14px; margin:0 0 4px 0;">Remarks:</p>
-        <p style="font-size:14.5px; color:#64748b; margin:0;">${sanitizeHTML(item.remarks || 'No remarks yet')}</p>
+
+      <div class="tad-section">
+        <p class="tad-section-label"><i class="fa-solid fa-comment-dots" style="color:var(--c-warning, #d97706);"></i> Remarks</p>
+        <p class="tad-section-box is-remarks">${sanitizeHTML(item.remarks || 'No remarks yet.')}</p>
       </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:16px;">
-        <button type="button" class="btn btn-secondary" onclick="window.openTeacherMonitoringAccomplishmentModal()"><i class="fa-solid fa-arrow-left"></i> Back</button>
-        <div style="display:flex; gap:8px;">
+
+      <div class="tad-footer">
+        <button type="button" class="btn btn-secondary" onclick="window.openTeacherMonitoringAccomplishmentModal()" style="display:inline-flex; align-items:center; gap:6px;">
+          <i class="fa-solid fa-arrow-left"></i> Back
+        </button>
+        <div class="tad-footer-actions">
           ${item.status !== 'approved' ? `
-            <button type="button" class="btn btn-primary" onclick="window.approveMonitoringAccomplishmentItem('${reportKey}')">Approve</button>
-            <button type="button" class="btn btn-secondary" onclick="window.reviseMonitoringAccomplishmentItem('${reportKey}')">Revise</button>
+            <button type="button" class="btn btn-primary" onclick="window.approveMonitoringAccomplishmentItem('${reportKey}')" style="background:#10b981; border-color:#059669; display:inline-flex; align-items:center; gap:6px;">
+              <i class="fa-solid fa-check"></i> Approve
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="window.reviseMonitoringAccomplishmentItem('${reportKey}')" style="color:var(--c-warning-text, #92400e); background:var(--c-warning-bg, #fffbeb); border-color:var(--c-warning-border, #fde68a); display:inline-flex; align-items:center; gap:6px;">
+              <i class="fa-solid fa-rotate-left"></i> Revise
+            </button>
           ` : ''}
           <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
         </div>
