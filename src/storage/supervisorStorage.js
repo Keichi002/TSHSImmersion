@@ -110,14 +110,17 @@ export async function getAssignedStudents() {
           return hasUser;
         });
 
-        // Strictly filter to students assigned to THIS supervisor
+        // Match students explicitly assigned to this supervisor OR placed in their host company
+        const supCompanyNorm = String(company || '').trim().toLowerCase();
         const myAssignedStudents = studentsWithAccounts.filter(s => {
-          if (!supId && !supUser) return false;
+          if (!supId && !supUser && !supCompanyNorm) return false;
           const sSupId = s.supervisor_id || s.supervisorId;
           const sSupUser = (s.supervisor_username || s.supervisorUsername || '').toLowerCase();
+          const sComp = String(s.company_assignment || s.companyAssignment || '').trim().toLowerCase();
           const matchId = supId && sSupId && String(sSupId) === String(supId);
           const matchUser = supUser && sSupUser && sSupUser === String(supUser).toLowerCase();
-          return matchId || matchUser;
+          const matchCompany = supCompanyNorm && sComp && sComp === supCompanyNorm;
+          return matchId || matchUser || matchCompany;
         });
 
         const mapped = myAssignedStudents.map((s) => {

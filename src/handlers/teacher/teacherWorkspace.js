@@ -1591,6 +1591,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       });
       const isAdvisoryStudent = (name, uname = '') => {
         if (isDummyStudent(uname || null, name)) return false;
+        if (advisoryNameSet.size === 0 && advisoryUsernameSet.size === 0) return true;
         const nNorm = String(name || '').toLowerCase().trim();
         const uNorm = String(uname || '').toLowerCase().trim();
         return Boolean((nNorm && advisoryNameSet.has(nNorm)) || (uNorm && advisoryUsernameSet.has(uNorm)));
