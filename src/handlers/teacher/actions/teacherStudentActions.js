@@ -36,7 +36,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261112_v1';
+} from '../teacherData.js?v=20261207_v18';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -47,11 +47,11 @@ import {
 import {
   collectCheckedStudents,
   openTeacherBulkDeleteStudentsModal,
-} from './teacherStudentBulkDelete.js';
+} from './teacherStudentBulkDelete.js?v=20261207_v18';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261202_v1';
-import { showBulkDeployStudentsModal } from './teacherStudentBulkDeploy.js?v=20261205_v3';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261207_v18';
+import { showBulkDeployStudentsModal } from './teacherStudentBulkDeploy.js?v=20261207_v18';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {
