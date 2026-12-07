@@ -199,10 +199,20 @@ function isWeekendAutoAbsentRecord(r) {
   return false;
 }
 
+function resolveTeacherUser(currentUser) {
+  if (currentUser && currentUser.username) return currentUser;
+  if (window.__teacherActiveUser && window.__teacherActiveUser.username) return window.__teacherActiveUser;
+  if (window.__capstoneCurrentUser && window.__capstoneCurrentUser.username) return window.__capstoneCurrentUser;
+  if (window.currentUser && window.currentUser.username) return window.currentUser;
+  try {
+    const sessionUser = JSON.parse(sessionStorage.getItem('user') || '{}');
+    if (sessionUser && sessionUser.username) return sessionUser;
+  } catch (e) {}
+  return currentUser || window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || {};
+}
+
 export function getAttendanceRecords(currentUser) {
-  let sessionUser = {};
-  try { sessionUser = JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (e) {}
-  const activeUser = currentUser || window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || sessionUser;
+  const activeUser = resolveTeacherUser(currentUser);
   const teacherUser = activeUser?.username || 'teacher1';
   const teacherId = activeUser?.id || activeUser?.userId || activeUser?.dbId || 2;
   const storageKey = ATTENDANCE_RECORDS_KEY + '_' + teacherUser;
@@ -283,9 +293,7 @@ export function getAttendanceRecords(currentUser) {
 }
 
 export function saveAttendanceRecord(record, currentUser) {
-  let sessionUser = {};
-  try { sessionUser = JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (e) {}
-  const activeUser = currentUser || window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || sessionUser;
+  const activeUser = resolveTeacherUser(currentUser);
   const teacherUser = activeUser?.username || 'teacher1';
   const storageKey = ATTENDANCE_RECORDS_KEY + '_' + teacherUser;
 

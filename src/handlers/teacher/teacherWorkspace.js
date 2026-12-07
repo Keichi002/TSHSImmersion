@@ -40,7 +40,7 @@ import {
   hasStudentCompletedDocs,
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261207_v16';
+} from './teacherData.js?v=20261207_v17';
 import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261128_v3';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
@@ -8502,7 +8502,7 @@ window.verifyMakeUp = function(recordId) {
         if (record && record.id) {
           record.verified = true;
           record.teacherStatus = 'verified';
-          record.status = 'Make-up Completed';
+          record.status = record.timeIn ? 'Approved' : 'Make-up Completed';
           record.remarks = remarks;
           saveAttendanceRecord(record, activeUser);
         }
@@ -8517,7 +8517,7 @@ window.verifyMakeUp = function(recordId) {
               body: JSON.stringify({
                 id: numericId,
                 teacherStatus: 'verified',
-                status: 'excused',
+                status: record.timeIn ? 'approved' : 'excused',
                 remarks: remarks,
                 actorUsername: activeUser.username || '',
                 actorRole: activeUser.role || 'teacher',

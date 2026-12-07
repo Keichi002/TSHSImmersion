@@ -9,6 +9,7 @@ import {
   saveAttendanceRecord
 } from '../teacherData.js';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
+import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 
 export function renderTeacherAttendanceMonitoring(currentUser, sectionData) {
   const records = getAttendanceRecords(currentUser);
@@ -80,14 +81,20 @@ export function renderTeacherAttendanceMonitoring(currentUser, sectionData) {
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;text-align:center;">${r.hoursRendered || r.hours || '—'}</td>
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;text-align:center;">${statusBadge(r)}</td>
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;text-align:center;">
-                  ${(!r.verified && r.teacherStatus !== 'verified' && r.status !== 'Absent') ? `
-                    <button type="button" class="btn btn-small btn-primary" style="font-size:11px;padding:4px 10px;"
-                      onclick="window.teacherVerifyShift('${r.id}')">Verify</button>
-                  ` : ''}
-                  ${!r.verified && r.teacherStatus !== 'flagged' ? `
-                    <button type="button" class="btn btn-small" style="font-size:11px;padding:4px 10px;background:#fef2f2;color:#ef4444;border:1px solid #fecaca;margin-left:4px;"
-                      onclick="window.teacherFlagShift('${r.id}')">Flag</button>
-                  ` : ''}
+                  ${(() => {
+                    const isRowVerified = Boolean(r.verified || String(r.teacherStatus || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(String(r.status || '').trim().toLowerCase()));
+                    const isAbsent = String(r.status || '').trim().toLowerCase() === 'absent';
+                    return `
+                      ${(!isRowVerified && !isAbsent) ? `
+                        <button type="button" class="btn btn-small btn-primary" style="font-size:11px;padding:4px 10px;"
+                          onclick="window.teacherVerifyShift('${r.id}')">Verify</button>
+                      ` : (isRowVerified ? '<span style="font-size:11px;color:#16a34a;font-weight:600;"><i class="fa-solid fa-circle-check"></i> Verified</span>' : '')}
+                      ${!isRowVerified && r.teacherStatus !== 'flagged' ? `
+                        <button type="button" class="btn btn-small" style="font-size:11px;padding:4px 10px;background:#fef2f2;color:#ef4444;border:1px solid #fecaca;margin-left:4px;"
+                          onclick="window.teacherFlagShift('${r.id}')">Flag</button>
+                      ` : ''}
+                    `;
+                  })()}
                 </td>
               </tr>
             `).join('')}
@@ -183,8 +190,32 @@ export function renderTeacherAttendanceMonitoring(currentUser, sectionData) {
       const records = getAttendanceRecords(currentUser);
       const idx = records.findIndex(r => String(r.id) === String(id));
       if (idx < 0) return showToast('Record not found.', 'error');
-      records[idx] = { ...records[idx], verified: true, teacherStatus: 'verified' };
-      localStorage.setItem('capstone_attendance_records', JSON.stringify(records));
+      const updated = {
+        ...records[idx],
+        verified: true,
+        teacherStatus: 'verified',
+        status: records[idx].status === 'Absent' ? 'Absent' : 'Approved'
+      };
+      saveAttendanceRecord(updated, currentUser);
+
+      const numericId = parseInt(id, 10);
+      if (!isNaN(numericId) && numericId > 0) {
+        const actor = (currentUser && currentUser.username) ? currentUser : (window.__teacherActiveUser || window.__capstoneCurrentUser || {});
+        fetch(getApiEndpoint('api/dtr.php'), {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: numericId,
+            teacherStatus: 'verified',
+            status: 'approved',
+            actorUsername: actor.username || '',
+            actorRole: actor.role || 'teacher',
+            actorId: actor.id || 0
+          })
+        }).catch(() => {});
+      }
+
       showToast('Shift verified successfully.', 'success');
       if (window.renderWorkspace) window.renderWorkspace();
     };
