@@ -21,7 +21,7 @@ import {
   getHoursFromRange
 } from '../studentHelpers.js';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20260922_v1';
-import { openFaceAttendanceModal, openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
+import { openFaceAttendanceModal, openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261207_v2';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
 import { isOnline } from '../../../storage/connectivityMonitor.js?v=20260922_v1';
 import { saveToQueue, saveImage, STORES, getQueue } from '../../../storage/offlineDB.js?v=20260922_v1';
@@ -331,8 +331,24 @@ window.handleStudentTimeIn = async function() {
     showToast('Cannot Time In: All pre-immersion documents must be approved by your teacher before clocking in.', 'error');
     return;
   }
-  if (studentOpenAttendance) {
+  const phNow = (typeof getPhilippinesTime === 'function') ? getPhilippinesTime() : new Date();
+  const todayStr = (typeof getPhilippinesDateString === 'function')
+    ? getPhilippinesDateString(phNow)
+    : `${phNow.getFullYear()}-${String(phNow.getMonth() + 1).padStart(2, '0')}-${String(phNow.getDate()).padStart(2, '0')}`;
+  const isTodayRec = (r) => r && (r.date === todayStr || r.shiftDate === todayStr || String(r.timeIn || '').startsWith(todayStr));
+  const openRecToday = (studentAttendanceRecords || studentState.attendanceRecords || []).find(r => isTodayRec(r) && !!r.timeIn && !r.timeOut);
+  if (studentOpenAttendance || openRecToday) {
+    if (openRecToday && !studentOpenAttendance) {
+      studentOpenAttendance = openRecToday;
+      studentState.openAttendance = openRecToday;
+    }
     showToast('You are already clocked in for an active shift.', 'warning');
+    renderWorkspace();
+    return;
+  }
+  if ((studentAttendanceRecords || studentState.attendanceRecords || []).some(r => isTodayRec(r) && !!r.timeOut)) {
+    showToast('Shift Completed: You have already recorded attendance for today.', 'warning');
+    renderWorkspace();
     return;
   }
 
@@ -405,10 +421,10 @@ window.handleStudentTimeIn = async function() {
         teacherStatus: 'pending',
         supervisorStatus: 'pending'
       };
-      studentAttendanceRecords = studentAttendanceRecords || [];
-      studentReports = studentReports || [];
+      const prevRecordsSnapshot = Array.isArray(studentAttendanceRecords) ? [...studentAttendanceRecords] : [];
+      studentAttendanceRecords = prevRecordsSnapshot.filter(r => !(r && (r.date === dateStr || r.shiftDate === dateStr) && !r.timeIn));
+      studentAttendanceRecords.push(studentOpenAttendance);
       studentState.openAttendance = studentOpenAttendance;
-      studentAttendanceRecords = studentAttendanceRecords || [];
       studentState.attendanceRecords = studentAttendanceRecords;
       studentReports = studentReports || [];
       studentState.reports = studentReports;
@@ -428,11 +444,25 @@ window.handleStudentTimeIn = async function() {
             date: dateStr,
             timeIn: timeInSql,
             locationIn: studentOpenAttendance.locationIn,
-            verificationMethod: 'face_capture',
+            verificationMethod: faceResult?.verificationMethod || 'face_capture',
             lateReason: window.__studentSubmittedLateReason || null
           })
         });
-        const json = await res.json();
+        const json = await res.json().catch(() => null);
+        if (!res.ok || (json && json.success === false)) {
+          const errMsg = json?.error || json?.message || `Unable to record attendance (HTTP ${res.status}).`;
+          const isDuplicate = /already timed in|already completed/i.test(errMsg);
+          if (!isDuplicate) {
+            studentOpenAttendance = null;
+            studentState.openAttendance = null;
+            studentAttendanceRecords = prevRecordsSnapshot;
+            studentState.attendanceRecords = prevRecordsSnapshot;
+            saveStudentState();
+          }
+          renderWorkspace();
+          showToast(errMsg, 'warning');
+          return;
+        }
         if (json?.data?.id) {
           studentOpenAttendance.dbId = json.data.id;
           if (json.data.status) studentOpenAttendance.status = json.data.status;
@@ -440,6 +470,8 @@ window.handleStudentTimeIn = async function() {
             studentOpenAttendance.lateReason = json.data.lateReason;
             studentOpenAttendance.reason = json.data.lateReason;
           }
+          studentAttendanceRecords = (studentAttendanceRecords || []).map(r => r.id === studentOpenAttendance.id ? studentOpenAttendance : r);
+          studentState.attendanceRecords = studentAttendanceRecords;
           studentState.openAttendance = studentOpenAttendance;
           saveStudentState();
           syncSharedAttendanceRecord(studentOpenAttendance);

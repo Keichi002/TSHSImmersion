@@ -25,7 +25,7 @@ import { getAnnouncementsForRole, getInboxAnnouncements } from '../../../storage
 import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
 import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261205_v8';
-import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20260922_v1';
+import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261207_v2';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20260922_v1';
 
 export function renderStudentAttendance(ctx = {}) {
@@ -196,10 +196,11 @@ export function renderStudentAttendance(ctx = {}) {
             const isPastShiftEnd = currentTimeSec >= shiftEndSec;
 
             const todayStr = (typeof window.getPhilippinesDateString === 'function') ? window.getPhilippinesDateString(phNow) : phNow.toISOString().split('T')[0];
-            const alreadyCompletedToday = (studentAttendanceRecords || []).some(r => 
-              (r.date === todayStr || String(r.timeIn || '').startsWith(todayStr)) && !!r.timeOut
-            );
-            const isAbsentToday = !current && !alreadyCompletedToday && isPastShiftEnd && !isWeekend && !isUndeployed;
+            const isTodayAttRec = (r) => r && (r.date === todayStr || r.shiftDate === todayStr || String(r.timeIn || '').startsWith(todayStr));
+            const openTodayFromList = (studentAttendanceRecords || []).find(r => isTodayAttRec(r) && !!r.timeIn && !r.timeOut);
+            const activeShift = (current && isTodayAttRec(current)) ? current : (current || openTodayFromList || null);
+            const alreadyCompletedToday = (studentAttendanceRecords || []).some(r => isTodayAttRec(r) && !!r.timeOut);
+            const isAbsentToday = !activeShift && !alreadyCompletedToday && isPastShiftEnd && !isWeekend && !isUndeployed;
             const uname = String(currentUser.username || '').trim().toLowerCase();
             const isFaceRegistered = Boolean(
               window.__studentFaceInfoCache?.[uname]?.registered ||
@@ -214,22 +215,22 @@ export function renderStudentAttendance(ctx = {}) {
                 <h4 style="margin:0;">Today's Attendance</h4>
                 <span class="student-badge student-badge-info" style="font-size:13px; font-weight:700;">Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} of 10</span>
               </div>
-              <span class="student-badge ${current ? 'student-badge-warning' : (isAbsentToday ? 'student-badge-danger' : 'student-badge-success')}">${current ? 'Active Shift' : (isAbsentToday ? 'Absent' : 'Ready')}</span>
+              <span class="student-badge ${activeShift ? 'student-badge-warning' : (alreadyCompletedToday ? 'student-badge-success' : (isAbsentToday ? 'student-badge-danger' : 'student-badge-success'))}">${activeShift ? 'Active Shift' : (alreadyCompletedToday ? 'Completed' : (isAbsentToday ? 'Absent' : 'Ready'))}</span>
             </div>
             <p class="muted">Log your daily attendance securely for Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} with biometric Face Capture (80%–100% profile match).</p>
             
             <div style="background:var(--bg-subtle, #f8fafc);border:1px solid var(--border-color, #e2e8f0);border-radius:12px;padding:16px;margin:16px 0;">
-              ${current ? `
+              ${activeShift ? `
                 <div style="display:flex;flex-direction:column;gap:8px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;">
                     <span style="color:var(--text-muted, #64748b);font-size:15px;">Status:</span>
-                    <strong style="color:${(current.status === 'Late' || current.status === 'Flagged') ? '#d97706' : '#16a34a'};display:inline-flex;align-items:center;gap:6px;">
-                      <i class="fa-solid ${(current.status === 'Late' || current.status === 'Flagged') ? 'fa-triangle-exclamation' : 'fa-circle-check'}"></i> ${sanitizeHTML(current.status || 'Present')}
+                    <strong style="color:${(activeShift.status === 'Late' || activeShift.status === 'Flagged') ? '#d97706' : '#16a34a'};display:inline-flex;align-items:center;gap:6px;">
+                      <i class="fa-solid ${(activeShift.status === 'Late' || activeShift.status === 'Flagged') ? 'fa-triangle-exclamation' : 'fa-circle-check'}"></i> ${sanitizeHTML(activeShift.status || 'Present')}
                     </strong>
                   </div>
                   <div style="display:flex;justify-content:space-between;align-items:center;">
                     <span style="color:var(--text-muted, #64748b);font-size:15px;">Time In:</span>
-                    <strong style="color:var(--text-main, #0f172a);">${formatTime(current.timeIn)}</strong>
+                    <strong style="color:var(--text-main, #0f172a);">${formatTime(activeShift.timeIn)}</strong>
                   </div>
                   <div style="display:flex;justify-content:space-between;align-items:center;">
                     <span style="color:var(--text-muted, #64748b);font-size:15px;">Verification:</span>
@@ -237,16 +238,16 @@ export function renderStudentAttendance(ctx = {}) {
                       <i class="fa-solid fa-shield-halved"></i> Biometric Face Capture
                     </span>
                   </div>
-                  ${(current.status === 'Late' || current.status === 'Flagged') ? (() => {
-                    const curReason = (current.lateReason || current.late_reason || current.reason || '').trim();
-                    const activeShiftDate = current.date || current.shiftDate || todayStr;
+                  ${(activeShift.status === 'Late' || activeShift.status === 'Flagged') ? (() => {
+                    const curReason = (activeShift.lateReason || activeShift.late_reason || activeShift.reason || '').trim();
+                    const activeShiftDate = activeShift.date || activeShift.shiftDate || todayStr;
                     return `
                       <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:9px 12px;margin-top:4px;font-size:14px;color:#92400e;">
                         <div style="display:flex;justify-content:space-between;align-items:center;">
                           <div style="font-weight:700;display:flex;align-items:center;gap:5px;">
                             <i class="fa-solid fa-clock-rotate-left" style="color:#d97706;"></i> Late Time-In Explanation
                           </div>
-                          <button type="button" class="btn btn-warning btn-small" style="padding:2px 8px;font-size:13px;font-weight:600;" onclick="window.openLateReasonModalForRecord(${current.id || 0}, '${activeShiftDate}')">
+                          <button type="button" class="btn btn-warning btn-small" style="padding:2px 8px;font-size:13px;font-weight:600;" onclick="window.openLateReasonModalForRecord(${activeShift.id || 0}, '${activeShiftDate}')">
                             ${curReason ? '<i class=\"fa-solid fa-pen\"></i> Edit Reason' : '<i class=\"fa-solid fa-pen\"></i> Submit Reason'}
                           </button>
                         </div>

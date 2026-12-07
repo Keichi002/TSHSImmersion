@@ -611,14 +611,7 @@ export async function openFaceRegistrationModal({
           }));
         } catch (e) {}
 
-        try {
-          const sKey = `capstone_student_profile_${targetUsername}`;
-          const curSaved = JSON.parse(localStorage.getItem(sKey) || '{}');
-          curSaved.photo = capturedFrame.dataUrl;
-          localStorage.setItem(sKey, JSON.stringify(curSaved));
-        } catch (e) {}
-
-        // ONLY update window.__studentLiveProfile if it belongs to this student!
+        // Preserve existing profile picture (photo); only store biometric facePhoto separately
         if (window.__studentLiveProfile) {
           const liveUser = String(window.__studentLiveProfile.portal_username || window.__studentLiveProfile.username || '').toLowerCase();
           const liveId = Number(window.__studentLiveProfile.id || window.__studentLiveProfile.user_id || 0);
@@ -631,11 +624,10 @@ export async function openFaceRegistrationModal({
             window.__studentLiveProfile.has_face_registered = 1;
             window.__studentLiveProfile.face_descriptor = capturedFrame.descriptor;
             window.__studentLiveProfile.face_photo = capturedFrame.dataUrl;
-            window.__studentLiveProfile.photo = capturedFrame.dataUrl;
           }
         }
 
-        // ONLY update window.currentUser if the current user IS this student!
+        // ONLY update biometric face_photo on window.currentUser if this is the logged-in student (do NOT overwrite profile photo)
         if (window.currentUser) {
           const currUname = String(window.currentUser.username || '').toLowerCase();
           const currRole = String(window.currentUser.role || '').toLowerCase();
@@ -643,25 +635,8 @@ export async function openFaceRegistrationModal({
           const isSameStudent = isStudentRole && targetUsername && currUname === targetUsername;
 
           if (isSameStudent) {
-            window.currentUser.photo = capturedFrame.dataUrl;
             window.currentUser.facePhoto = capturedFrame.dataUrl;
             window.currentUser.face_photo = capturedFrame.dataUrl;
-            if (window.currentUser.config?.sections?.Profile) {
-              window.currentUser.config.sections.Profile.photo = capturedFrame.dataUrl;
-            }
-
-            const heroImg = document.getElementById('studentHeroAvatarImg');
-            if (heroImg) {
-              heroImg.src = capturedFrame.dataUrl;
-            }
-            const navImg = document.getElementById('profileAvatarImg');
-            if (navImg) {
-              navImg.src = capturedFrame.dataUrl;
-            }
-            const navImgLg = document.getElementById('profileAvatarImgLg');
-            if (navImgLg) {
-              navImgLg.src = capturedFrame.dataUrl;
-            }
           }
         }
 

@@ -24,7 +24,7 @@ import {
   buildStudentDocumentPreviewModalHtml
 } from './studentHelpers.js?v=20261202_v4';
 import { sanitizeHTML, showToast, openModal, closeModal, setSession, validateComplexPassword } from '../../utils/security.js?v=20261205_v2';
-import { openFaceAttendanceModal, openFaceRegistrationModal } from '../../components/faceModal.js?v=20261205_v5';
+import { openFaceAttendanceModal, openFaceRegistrationModal } from '../../components/faceModal.js?v=20261207_v2';
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20261205_v5';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260922_v1';
 import { saveToQueue, saveImage, STORES, getQueue } from '../../storage/offlineDB.js?v=20260922_v1';
@@ -652,9 +652,18 @@ window.handleStudentTimeIn = async function() {
   const shiftEndSec = (endParts[0] || 17) * 3600 + (endParts[1] || 0) * 60;
   const currentTimeSec = (phNow.getHours() * 3600) + (phNow.getMinutes() * 60) + phNow.getSeconds();
 
-  const todayStr = (typeof getPhilippinesDateString === 'function') ? getPhilippinesDateString(phNow) : phNow.toISOString().split('T')[0];
-  const alreadyCompletedToday = (studentAttendanceRecords || []).some(r => 
-    (r.date === todayStr || String(r.timeIn || '').startsWith(todayStr)) && !!r.timeOut
+  const todayStr = (typeof getPhilippinesDateString === 'function') ? getPhilippinesDateString(phNow) : `${phNow.getFullYear()}-${String(phNow.getMonth() + 1).padStart(2, '0')}-${String(phNow.getDate()).padStart(2, '0')}`;
+  const isTodayRecord = (r) => r && (r.date === todayStr || r.shiftDate === todayStr || String(r.timeIn || '').startsWith(todayStr));
+  const openRecToday = (studentAttendanceRecords || studentState.attendanceRecords || []).find(r => isTodayRecord(r) && !!r.timeIn && !r.timeOut);
+  if (openRecToday) {
+    studentOpenAttendance = openRecToday;
+    studentState.openAttendance = openRecToday;
+    showToast('You are already clocked in for an active shift today.', 'warning');
+    renderWorkspace();
+    return;
+  }
+  const alreadyCompletedToday = (studentAttendanceRecords || studentState.attendanceRecords || []).some(r =>
+    isTodayRecord(r) && !!r.timeOut
   );
 
   if (!window.__testBypassShiftHours) {
@@ -730,7 +739,9 @@ window.handleStudentTimeIn = async function() {
     currentUser,
     onSuccess: async (faceResult) => {
       const now = getPhilippinesTime();
-      const dateStr = now.toISOString().split('T')[0];
+      const dateStr = (typeof getPhilippinesDateString === 'function')
+        ? getPhilippinesDateString(now)
+        : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const timeInIso = now.toISOString();
       const timeInSql = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
       const studentName = currentUser.displayName || currentUser.fullName || currentUser.username || 'Student';
@@ -773,7 +784,9 @@ window.handleStudentTimeIn = async function() {
         teacherStatus: 'pending',
         supervisorStatus: 'pending'
       };
-      studentAttendanceRecords = studentAttendanceRecords || [];
+      const prevRecordsSnapshot = Array.isArray(studentAttendanceRecords) ? [...studentAttendanceRecords] : [];
+      studentAttendanceRecords = prevRecordsSnapshot.filter(r => !(r && (r.date === dateStr || r.shiftDate === dateStr) && !r.timeIn));
+      studentAttendanceRecords.push(studentOpenAttendance);
       studentState.attendanceRecords = studentAttendanceRecords;
       studentReports = studentReports || [];
       studentState.reports = studentReports;
@@ -794,11 +807,27 @@ window.handleStudentTimeIn = async function() {
             date: dateStr,
             timeIn: timeInSql,
             locationIn: studentOpenAttendance.locationIn,
-            verificationMethod: 'face_capture',
+            verificationMethod: faceResult?.verificationMethod || 'face_capture',
             lateReason: window.__studentSubmittedLateReason || null
           })
         });
-        const json = await res.json();
+        const json = await res.json().catch(() => null);
+        if (!res.ok || (json && json.success === false)) {
+          const errMsg = json?.error || json?.message || `Unable to record attendance (HTTP ${res.status}).`;
+          const isDuplicate = /already timed in|already completed/i.test(errMsg);
+          if (!isDuplicate) {
+            studentOpenAttendance = null;
+            studentState.openAttendance = null;
+            studentAttendanceRecords = prevRecordsSnapshot;
+            studentState.attendanceRecords = prevRecordsSnapshot;
+            saveStudentState();
+          } else if (typeof syncStudentDataFromDatabase === 'function') {
+            await syncStudentDataFromDatabase(currentUser).catch(() => {});
+          }
+          renderWorkspace();
+          showToast(errMsg, 'warning');
+          return;
+        }
         if (json?.data?.id) {
           studentOpenAttendance.dbId = json.data.id;
           if (json.data.status) studentOpenAttendance.status = json.data.status;
@@ -806,11 +835,15 @@ window.handleStudentTimeIn = async function() {
             studentOpenAttendance.lateReason = json.data.lateReason;
             studentOpenAttendance.reason = json.data.lateReason;
           }
+          studentAttendanceRecords = (studentAttendanceRecords || []).map(r => r.id === studentOpenAttendance.id ? studentOpenAttendance : r);
+          studentState.attendanceRecords = studentAttendanceRecords;
           studentState.openAttendance = studentOpenAttendance;
           saveStudentState();
           syncSharedAttendanceRecord(studentOpenAttendance);
         }
-      } catch (e) {}
+      } catch (e) {
+        console.warn('[handleStudentTimeIn] Network warning:', e);
+      }
 
       // — Bridge: notify supervisor, teacher, and admin that student timed in —
       emitBridgeEvent(BRIDGE_EVENTS.DTR_SUBMITTED, {
