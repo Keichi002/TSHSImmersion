@@ -181,6 +181,24 @@ export function saveTransferRequest(request) {
   return requests;
 }
 
+export function isWeekendAttendanceDate(dateStr) {
+  if (!dateStr) return false;
+  const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return false;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const dow = d.getDay();
+  return dow === 0 || dow === 6;
+}
+
+function isWeekendAutoAbsentRecord(r) {
+  if (!r) return false;
+  const st = String(r.status || '').trim().toLowerCase();
+  if (st === 'absent' && !r.timeIn && isWeekendAttendanceDate(r.date || r.shiftDate || r.shift_date)) {
+    return true;
+  }
+  return false;
+}
+
 export function getAttendanceRecords(currentUser) {
   let sessionUser = {};
   try { sessionUser = JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (e) {}
@@ -207,9 +225,10 @@ export function getAttendanceRecords(currentUser) {
     records = teacherUser === 'teacher1' ? [...SEED_ATTENDANCE_RECORDS] : [];
   }
 
-  // Purge any dummy records and filter by this teacher's assigned students
+  // Purge any dummy or weekend auto-absent records and filter by this teacher's assigned students
   records = records.filter(r => {
     if (isDummyStudent(r.username, r.studentName)) return false;
+    if (isWeekendAutoAbsentRecord(r)) return false;
     if (r.teacherUsername && r.teacherUsername.toLowerCase() !== teacherUser.toLowerCase()) return false;
     if (r.teacherId && Number(r.teacherId) !== Number(teacherId) && r.teacherUsername !== teacherUser) return false;
     return true;
@@ -726,7 +745,7 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           records.push(formatted);
         }
       });
-      records = records.filter(r => !isDummyStudent(r.username, r.studentName));
+      records = records.filter(r => !isDummyStudent(r.username, r.studentName) && !isWeekendAutoAbsentRecord(r));
       const nextRaw = JSON.stringify(records);
       localStorage.setItem(ATTENDANCE_RECORDS_KEY, nextRaw);
       if (scopedStorageKey) {

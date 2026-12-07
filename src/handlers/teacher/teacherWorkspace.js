@@ -40,7 +40,7 @@ import {
   hasStudentCompletedDocs,
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261207_v13';
+} from './teacherData.js?v=20261207_v14';
 import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261128_v3';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
@@ -344,7 +344,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const allStudentNames = getTeacherAdvisoryStudentNames(currentUser);
       const totalStudents = allStudentNames.length;
 
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
       const activeClockedIn = attendance.filter(a => (a.date && a.date.includes(todayStr) && a.timeIn && !a.timeOut) || (!a.timeOut && a.timeIn)).length;
 
       const pendingDocs = submittedFiles.filter(f => f.status === 'pending' || !f.status).length;
@@ -1620,7 +1620,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       });
       const uniqueStudents = Array.from(uniqueStudentsMap.values()).sort((a, b) => a.localeCompare(b));
 
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 
       const renderTodayBadge = (status) => {
         if (status === 'active') {
