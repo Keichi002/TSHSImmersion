@@ -734,7 +734,7 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           locationOut: dbRec.locationOut || dbRec.location_out || null,
           verificationMethod: dbRec.verificationMethod || dbRec.verification_method || 'standard',
           status: lateReason ? 'Late' : rawStatus,
-          verified: dbRec.teacherStatus === 'verified' || dbRec.status === 'approved',
+          verified: String(dbRec.teacherStatus || dbRec.teacher_status || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(String(dbRec.status || '').trim().toLowerCase()),
           teacherStatus: dbRec.teacherStatus || dbRec.teacher_status || 'pending',
           reason: lateReason || dbRec.reason || null,
           lateReason: lateReason

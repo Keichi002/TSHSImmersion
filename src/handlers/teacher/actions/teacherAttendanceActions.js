@@ -976,24 +976,24 @@ window.showRecordAbsence = function() {
 };
 
 window.verifyMakeUp = function(recordId) {
-  const records = getAttendanceRecords();
+  const records = getAttendanceRecords(window.__teacherActiveUser || window.__capstoneCurrentUser || {});
   const record = records.find(r => String(r.id) === String(recordId)) || {};
   const studentName = record.studentName || record.student_name || 'Student';
   const reasonText = record.reason || record.remarks || 'Medical / Personal Absence';
-  const makeUpLoc = record.makeUpLocation || 'Host Company Site';
+  const makeUpLoc = record.makeUpLocation || 'School Campus';
 
   openModal(`Review Absence & Make-Up: ${sanitizeHTML(studentName)}`, `
-    <form id="verifyMakeUpForm" class="teacher-form space-y-4" style="padding:8px;">
-      <div style="background:#f8fafc; padding:12px; border-radius:8px; font-size:13px;">
+    <form id="verifyMakeUpForm" class="teacher-form space-y-4" style="padding:8px; width:100%; max-width:540px; box-sizing:border-box;">
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 14px; border-radius:8px; font-size:14.5px; line-height:1.5;">
         <p style="margin:0 0 4px 0;"><strong>Student:</strong> ${sanitizeHTML(studentName)}</p>
         <p style="margin:0 0 4px 0;"><strong>Absence Reason:</strong> <em>${sanitizeHTML(reasonText)}</em></p>
         <p style="margin:0;"><strong>Make-Up Duty Location:</strong> ${sanitizeHTML(makeUpLoc)}</p>
       </div>
       <div>
-        <label style="font-weight:600; font-size:13px;">Teacher Verification Remarks</label>
-        <textarea id="makeUpRemarks" rows="3" class="form-input" placeholder="e.g. Valid medical certificate submitted. Make-up hours credited.">Make-up hours verified and approved by teacher coordinator.</textarea>
+        <label style="display:block; font-weight:600; font-size:14.5px; margin-bottom:6px; color:#0f172a;">Teacher Verification Remarks</label>
+        <textarea id="makeUpRemarks" rows="3" class="form-input" style="width:100%; box-sizing:border-box; font-size:14.5px; padding:10px 12px; border-radius:8px; border:1px solid #cbd5e1;" placeholder="e.g. Valid medical certificate submitted. Make-up hours credited.">Make-up hours verified and approved by teacher coordinator.</textarea>
       </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px; padding-top:12px; border-top:1px solid #e2e8f0;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
         <button type="submit" class="btn btn-primary" style="display:inline-flex; align-items:center; gap:6px;">
           <i class="fa-solid fa-circle-check"></i> Excuse &amp; Credit Hours
@@ -1007,22 +1007,35 @@ window.verifyMakeUp = function(recordId) {
     if (form) {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const activeUser = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || {};
         const remarks = document.getElementById('makeUpRemarks')?.value?.trim() || 'Verified by coordinator';
 
-        if (record) {
+        if (record && record.id) {
           record.verified = true;
+          record.teacherStatus = 'verified';
           record.status = 'Make-up Completed';
           record.remarks = remarks;
-          saveAttendanceRecord(record);
+          saveAttendanceRecord(record, activeUser);
         }
 
         const numericId = parseInt(recordId, 10);
         if (!isNaN(numericId) && numericId > 0) {
-          fetch('api/absence-detection.php', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: numericId, status: 'excused', remarks: remarks })
-          }).catch(() => {});
+          try {
+            await fetch(getApiEndpoint('api/dtr.php'), {
+              method: 'PATCH',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                id: numericId,
+                teacherStatus: 'verified',
+                status: 'excused',
+                remarks: remarks,
+                actorUsername: activeUser.username || '',
+                actorRole: activeUser.role || 'teacher',
+                actorId: activeUser.id || 0
+              })
+            });
+          } catch (err) {}
         }
 
         showToast(`Make-up hours for ${studentName} verified and credited.`, 'success');

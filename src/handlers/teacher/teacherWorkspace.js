@@ -40,7 +40,7 @@ import {
   hasStudentCompletedDocs,
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261207_v14';
+} from './teacherData.js?v=20261207_v15';
 import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261128_v3';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
@@ -1598,8 +1598,13 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       };
 
       const attendanceRecords = getAttendanceRecords(currentUser).filter(r => isAdvisoryStudent(r.studentName, r.username));
-      const absenceRecords = attendanceRecords.filter(r => (r.status === 'Absent' || r.reason || r.makeUpLocation) && !isDummyStudent(r.username, r.studentName));
-      const shiftLogs = attendanceRecords.filter(r => (r.status !== 'Absent' || r.timeIn) && !isDummyStudent(r.username, r.studentName));
+      const isAbsenceRecord = (r) => {
+        const st = String(r.status || '').trim().toLowerCase();
+        if (st === 'late' || r.timeIn) return false;
+        return st === 'absent' || st === 'excused' || st === 'make-up completed' || Boolean(r.makeUpLocation);
+      };
+      const absenceRecords = attendanceRecords.filter(r => isAbsenceRecord(r) && !isDummyStudent(r.username, r.studentName));
+      const shiftLogs = attendanceRecords.filter(r => (!isAbsenceRecord(r) || r.timeIn) && !isDummyStudent(r.username, r.studentName));
 
       const uniqueStudentsMap = new Map();
       advisoryStudentNames.forEach(n => {
@@ -1876,6 +1881,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                 <tbody>
                   ${absenceRecords.length > 0 ? absenceRecords.map(record => {
                     const safeStudent = sanitizeHTML(record.studentName || 'Unknown').replace(/'/g, "\\'");
+                    const isVerified = Boolean(record.verified || String(record.teacherStatus || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(String(record.status || '').trim().toLowerCase()));
                     return `
                       <tr>
                         <td>${sanitizeHTML(formatAttendanceDate(record.date))}</td>
@@ -1885,10 +1891,10 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                           </button>
                         </td>
                         <td>${sanitizeHTML(record.reason || 'Medical / Personal')}</td>
-                        <td>${sanitizeHTML(record.makeUpLocation || (record.status === 'Late' ? 'On-site Shift' : 'School Campus'))}</td>
-                        <td><span class="teacher-badge ${record.status === 'Late' ? 'warning' : (record.verified ? 'success' : 'warning')}">${record.status === 'Late' ? 'Late' : (record.verified ? 'Verified' : (record.status || 'Pending'))}</span></td>
+                        <td>${sanitizeHTML(record.makeUpLocation || 'School Campus')}</td>
+                        <td><span class="teacher-badge ${isVerified ? 'success' : 'warning'}">${isVerified ? 'Verified & Credited' : (record.status || 'Pending')}</span></td>
                         <td>
-                          ${!record.verified ? `<button class="btn btn-primary btn-small" type="button" onclick="window.verifyMakeUp('${record.id}')">Verify</button>` : '<span class="text-xs text-green-600 font-semibold"><i class="fa-solid fa-circle-check"></i> Credited</span>'}
+                          ${!isVerified ? `<button class="btn btn-primary btn-small" type="button" onclick="window.verifyMakeUp('${record.id}')">Verify</button>` : '<span class="text-xs text-green-600 font-semibold"><i class="fa-solid fa-circle-check"></i> Credited</span>'}
                         </td>
                       </tr>
                     `;
@@ -5328,11 +5334,16 @@ window.openStudentAttendanceModal = function(studentName) {
     const rUser = String(r.username || '').toLowerCase().trim();
     return rName === studentName.toLowerCase().trim() || (stuUsernameLower && rUser && rUser === stuUsernameLower);
   };
+  const isAbsenceRec = (r) => {
+    const st = String(r.status || '').trim().toLowerCase();
+    if (st === 'late' || r.timeIn) return false;
+    return st === 'absent' || st === 'excused' || st === 'make-up completed' || Boolean(r.makeUpLocation);
+  };
   const studentShifts = allAttendance
-    .filter(r => matchesTargetStudent(r) && (r.status !== 'Absent' || r.timeIn) && !isDummyStudent(r.username, r.studentName))
+    .filter(r => matchesTargetStudent(r) && (!isAbsenceRec(r) || r.timeIn) && !isDummyStudent(r.username, r.studentName))
     .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   const studentAbsences = allAttendance
-    .filter(r => matchesTargetStudent(r) && (r.status === 'Absent' || r.reason || r.makeUpLocation) && !isDummyStudent(r.username, r.studentName))
+    .filter(r => matchesTargetStudent(r) && isAbsenceRec(r) && !isDummyStudent(r.username, r.studentName))
     .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
   const data = studentProfiles[studentName] || {};
@@ -5504,17 +5515,20 @@ window.openStudentAttendanceModal = function(studentName) {
                 </tr>
               </thead>
               <tbody>
-                ${studentAbsences.map(ab => `
+                ${studentAbsences.map(ab => {
+                  const isAbVerified = Boolean(ab.verified || String(ab.teacherStatus || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(String(ab.status || '').trim().toLowerCase()));
+                  return `
                   <tr>
                     <td style="white-space:nowrap;"><strong>${sanitizeHTML(formatAttendanceDate(ab.date))}</strong></td>
                     <td>${sanitizeHTML(ab.reason || 'Medical / Personal')}</td>
                     <td>${sanitizeHTML(ab.makeUpLocation || 'School Campus')}</td>
-                    <td><span class="teacher-badge ${ab.status === 'Late' ? 'warning' : (ab.verified ? 'success' : 'warning')}">${ab.verified ? 'Verified & Credited' : (ab.status || 'Pending')}</span></td>
+                    <td><span class="teacher-badge ${isAbVerified ? 'success' : 'warning'}">${isAbVerified ? 'Verified & Credited' : (ab.status || 'Pending')}</span></td>
                     <td>
-                      ${!ab.verified ? `<button class="btn btn-primary btn-small" type="button" onclick="window.verifyMakeUp('${ab.id}')">Verify</button>` : '<span class="text-xs text-green-600 font-semibold"><i class="fa-solid fa-circle-check"></i> Credited</span>'}
+                      ${!isAbVerified ? `<button class="btn btn-primary btn-small" type="button" onclick="window.verifyMakeUp('${ab.id}')">Verify</button>` : '<span class="text-xs text-green-600 font-semibold"><i class="fa-solid fa-circle-check"></i> Credited</span>'}
                     </td>
                   </tr>
-                `).join('')}
+                `;
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -8253,13 +8267,14 @@ window.verifyTeacherAttendance = function(recordId) {
     message: 'Approve and verify this shift attendance log?',
     confirmLabel: 'Verify',
     onConfirm: () => {
-      const records = getAttendanceRecords();
+      const activeUser = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || {};
+      const records = getAttendanceRecords(activeUser);
       const record = records.find(r => String(r.id) === String(recordId));
       if (record) {
         record.verified = true;
         record.teacherStatus = 'verified';
         record.status = record.status === 'Absent' ? 'Absent' : 'Approved';
-        saveAttendanceRecord(record);
+        saveAttendanceRecord(record, activeUser);
 
         if (record.username) {
           try {
@@ -8288,10 +8303,18 @@ window.verifyTeacherAttendance = function(recordId) {
 
         const numericId = parseInt(recordId, 10);
         if (!isNaN(numericId) && numericId > 0) {
-          fetch('api/dtr.php', {
+          fetch(getApiEndpoint('api/dtr.php'), {
             method: 'PATCH',
+            credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: numericId, teacherStatus: 'verified', status: 'approved' })
+            body: JSON.stringify({
+              id: numericId,
+              teacherStatus: 'verified',
+              status: 'approved',
+              actorUsername: activeUser.username || '',
+              actorRole: activeUser.role || 'teacher',
+              actorId: activeUser.id || 0
+            })
           }).catch(() => {});
         }
 
@@ -8431,24 +8454,25 @@ window.showRecordAbsence = function() {
 };
 
 window.verifyMakeUp = function(recordId) {
-  const records = getAttendanceRecords();
+  const activeUser = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || {};
+  const records = getAttendanceRecords(activeUser);
   const record = records.find(r => String(r.id) === String(recordId)) || {};
   const studentName = record.studentName || record.student_name || 'Student';
   const reasonText = record.reason || record.remarks || 'Medical / Personal Absence';
-  const makeUpLoc = record.makeUpLocation || 'Host Company Site';
+  const makeUpLoc = record.makeUpLocation || 'School Campus';
 
   openModal(`Review Absence & Make-Up: ${sanitizeHTML(studentName)}`, `
-    <form id="verifyMakeUpForm" class="teacher-form space-y-4" style="padding:8px;">
-      <div style="background:#f8fafc; padding:12px; border-radius:8px; font-size:14.5px;">
+    <form id="verifyMakeUpForm" class="teacher-form space-y-4" style="padding:8px; width:100%; max-width:540px; box-sizing:border-box;">
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 14px; border-radius:8px; font-size:14.5px; line-height:1.5;">
         <p style="margin:0 0 4px 0;"><strong>Student:</strong> ${sanitizeHTML(studentName)}</p>
         <p style="margin:0 0 4px 0;"><strong>Absence Reason:</strong> <em>${sanitizeHTML(reasonText)}</em></p>
         <p style="margin:0;"><strong>Make-Up Duty Location:</strong> ${sanitizeHTML(makeUpLoc)}</p>
       </div>
       <div>
-        <label style="font-weight:600; font-size:14.5px;">Teacher Verification Remarks</label>
-        <textarea id="makeUpRemarks" rows="3" class="form-input" placeholder="e.g. Valid medical certificate submitted. Make-up hours credited.">Make-up hours verified and approved by teacher coordinator.</textarea>
+        <label style="display:block; font-weight:600; font-size:14.5px; margin-bottom:6px; color:#0f172a;">Teacher Verification Remarks</label>
+        <textarea id="makeUpRemarks" rows="3" class="form-input" style="width:100%; box-sizing:border-box; font-size:14.5px; padding:10px 12px; border-radius:8px; border:1px solid #cbd5e1;" placeholder="e.g. Valid medical certificate submitted. Make-up hours credited.">Make-up hours verified and approved by teacher coordinator.</textarea>
       </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px; padding-top:12px; border-top:1px solid #e2e8f0;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
         <button type="submit" class="btn btn-primary" style="display:inline-flex; align-items:center; gap:6px;">
           <i class="fa-solid fa-circle-check"></i> Excuse &amp; Credit Hours
@@ -8464,21 +8488,32 @@ window.verifyMakeUp = function(recordId) {
         e.preventDefault();
         const remarks = document.getElementById('makeUpRemarks')?.value?.trim() || 'Verified by coordinator';
 
-        if (record) {
+        if (record && record.id) {
           record.verified = true;
+          record.teacherStatus = 'verified';
           record.status = 'Make-up Completed';
           record.remarks = remarks;
-          saveAttendanceRecord(record);
+          saveAttendanceRecord(record, activeUser);
         }
 
-        // Call backend API if numeric ID exists
         const numericId = parseInt(recordId, 10);
         if (!isNaN(numericId) && numericId > 0) {
-          fetch('api/absence-detection.php', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: numericId, status: 'excused', remarks: remarks })
-          }).catch(() => {});
+          try {
+            await fetch(getApiEndpoint('api/dtr.php'), {
+              method: 'PATCH',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                id: numericId,
+                teacherStatus: 'verified',
+                status: 'excused',
+                remarks: remarks,
+                actorUsername: activeUser.username || '',
+                actorRole: activeUser.role || 'teacher',
+                actorId: activeUser.id || 0
+              })
+            });
+          } catch (err) {}
         }
 
         showToast(`Make-up hours for ${studentName} verified and credited.`, 'success');
