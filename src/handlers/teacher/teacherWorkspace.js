@@ -10831,21 +10831,21 @@ window.openTeacherSendMoaModal = async function() {
   const isMoaMonitor = user?.role === 'monitor' || user?.sub_role === 'monitor' || user?.subRole === 'monitor';
 
   let moaData = window.__teacherMoaState;
-  if (!moaData || !moaData.loaded) {
-    try {
-      const fresh = await getMoaSubmissions(user);
-      moaData = {
-        username: String(user?.username || ''),
-        role: String(user?.role || ''),
-        loading: false,
-        loaded: true,
-        submissions: Array.isArray(fresh?.submissions) ? fresh.submissions : [],
-        availableCompanies: Array.isArray(fresh?.availableCompanies) ? fresh.availableCompanies : [],
-        assignedCompanies: Array.isArray(fresh?.assignedCompanies) ? fresh.assignedCompanies : [],
-        monitorMeta: fresh?.monitorMeta || {}
-      };
-      window.__teacherMoaState = moaData;
-    } catch (e) {
+  try {
+    const fresh = await getMoaSubmissions(user);
+    moaData = {
+      username: String(user?.username || ''),
+      role: String(user?.role || ''),
+      loading: false,
+      loaded: true,
+      submissions: Array.isArray(fresh?.submissions) ? fresh.submissions : [],
+      availableCompanies: Array.isArray(fresh?.availableCompanies) ? fresh.availableCompanies : [],
+      assignedCompanies: Array.isArray(fresh?.assignedCompanies) ? fresh.assignedCompanies : [],
+      monitorMeta: fresh?.monitorMeta || {}
+    };
+    window.__teacherMoaState = moaData;
+  } catch (e) {
+    if (!moaData || !moaData.loaded) {
       showToast(e.message || 'Failed to load company list for MOA.', 'error');
       return;
     }
