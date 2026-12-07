@@ -422,9 +422,9 @@ function renderAnnouncementPopoutBody(ann) {
 
   return `
     <div class="ann-popout-shell">
-      <div class="ann-popout-header" style="border-left: 5px solid ${meta.accent};">
+      <div class="ann-popout-header" style="border-left: 4px solid ${meta.accent};">
         <div class="ann-popout-header-main">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+          <div class="ann-popout-badges">
             <span class="announcement-type ${meta.className}">
               <span class="announcement-priority-dot"></span>${sanitizeHTML(meta.label)}
             </span>
@@ -434,19 +434,25 @@ function renderAnnouncementPopoutBody(ann) {
           </div>
           <h4 class="ann-popout-title">${sanitizeHTML(ann.title || 'Announcement')}</h4>
           <div class="ann-popout-meta">
-            <span><i class="fa-solid fa-user-tie"></i> From: <strong>${sanitizeHTML(authorText)}</strong></span>
-            <span><i class="fa-regular fa-clock"></i> ${sanitizeHTML(dateText)}</span>
+            <span class="ann-popout-meta-chip"><i class="fa-solid fa-user-tie"></i> From: <strong>${sanitizeHTML(authorText)}</strong></span>
+            <span class="ann-popout-meta-chip"><i class="fa-regular fa-clock"></i> ${sanitizeHTML(dateText)}</span>
           </div>
         </div>
       </div>
 
-      <div class="ann-popout-message">${sanitizeHTML(ann.message || ann.description || ann.detail || '')}</div>
+      <div class="ann-popout-section">
+        <p class="ann-popout-section-label"><i class="fa-solid fa-align-left"></i> Announcement Details</p>
+        <div class="ann-popout-message" style="border-left-color: ${meta.accent};">${sanitizeHTML(ann.message || ann.description || ann.detail || 'No additional details provided.')}</div>
+      </div>
 
       ${safeImg ? `
-        <div class="ann-popout-image-wrap">
-          <img src="${safeImg}" alt="Announcement attachment" class="ann-popout-image" />
-          <div class="ann-popout-image-caption">
-            <span><i class="fa-regular fa-image"></i> Attached Image</span>
+        <div class="ann-popout-section">
+          <p class="ann-popout-section-label"><i class="fa-regular fa-image"></i> Attachment</p>
+          <div class="ann-popout-image-wrap">
+            <img src="${safeImg}" alt="Announcement attachment" class="ann-popout-image" />
+            <div class="ann-popout-image-caption">
+              <span><i class="fa-regular fa-image"></i> Attached Image</span>
+            </div>
           </div>
         </div>
       ` : ''}

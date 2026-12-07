@@ -62,7 +62,7 @@ import {
   toggleNotificationDropdown,
   markAllNotificationsRead,
   setNotificationUser
-} from './components/notifications.js?v=20261206_v5';
+} from './components/notifications.js?v=20261207_v21';
 
 import {
   initProfileMenu,
