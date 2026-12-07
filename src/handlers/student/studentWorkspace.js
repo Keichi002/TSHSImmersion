@@ -1,16 +1,16 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from './studentState.js?v=20261123_v6';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from './studentState.js?v=20261207_v4';
 import { getHoursFromRange, areAllRequirementsApproved, areAllRequirementsSubmitted, getCurrentImmersionDay, getDocumentSummary, resolveAttendanceShiftInfo, formatTime } from './studentHelpers.js?v=20261128_v11';
 import { sanitizeHTML, showToast } from '../../utils/security.js?v=20261205_v2';
 import { avatarDataUri } from '../../utils/icons.js?v=20260922_v1';
 import { getFilesByUser } from '../../storage/fileStorage.js?v=20260922_v1';
-import { checkStudentLateStatus } from './studentActions.js?v=20261207_v2';
+import { checkStudentLateStatus } from './studentActions.js?v=20261207_v4';
 import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20261207_v2';
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20261205_v5';
 
 import { renderStudentDashboard, renderStudentExecutiveOverview } from './sections/studentDashboardSection.js?v=20261205_v8';
 import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261206_v2';
 import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261205_v8';
-import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261207_v2';
+import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261207_v4';
 import { renderStudentReports } from './sections/studentJournalSection.js?v=20261205_v8';
 import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261206_v15';
 import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261205_v8';

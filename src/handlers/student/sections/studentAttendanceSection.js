@@ -1,4 +1,4 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261112_v1';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261207_v4';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,

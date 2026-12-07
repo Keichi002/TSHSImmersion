@@ -1,5 +1,5 @@
 import { logAction } from '../../storage/auditStorage.js';
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from './studentState.js?v=20261112_v1';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from './studentState.js?v=20261207_v4';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,
@@ -634,8 +634,16 @@ window.handleStudentTimeIn = async function() {
   }
 
   // DepEd Error Prevention Guard: Student cannot Time-In if not deployed to a company
-  const comp = currentUser.companyAssignment || currentUser.company || currentUser.config?.sections?.Profile?.company || currentUser.config?.sections?.Dashboard?.assignedIndustry;
-  if (!comp || comp.trim() === '' || comp.toLowerCase() === 'not assigned' || comp.toLowerCase() === 'unassigned') {
+  const comp = String(
+    currentUser.companyAssignment ||
+    currentUser.company ||
+    currentUser.config?.sections?.Profile?.company ||
+    currentUser.config?.sections?.Dashboard?.assignedIndustry ||
+    window.__studentLiveProfile?.company_assignment ||
+    window.__studentLiveProfile?.companyAssignment ||
+    ''
+  ).trim();
+  if (!comp || ['not assigned', 'unassigned', 'none', 'null'].includes(comp.toLowerCase())) {
     showToast('Cannot Time In: You have not been deployed to a partner company yet. Please contact your Work Immersion teacher.', 'error');
     return;
   }
