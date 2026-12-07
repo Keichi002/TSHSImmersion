@@ -40,8 +40,8 @@ import {
   hasStudentCompletedDocs,
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261207_v18';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261207_v19';
+} from './teacherData.js?v=20261207_v23';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261207_v23';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
@@ -58,6 +58,12 @@ import {
 } from './actions/teacherStudentBulkDelete.js?v=20261207_v18';
 import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261207_v18';
 import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261207_v18';
+import {
+  collectSchoolYearOptions,
+  resolveRecordSchoolYear,
+  matchesYearFilter,
+  renderYearOptionsHtml
+} from '../../utils/yearFilter.js?v=20261207_v23';
 
 if (typeof window !== 'undefined') {
   window.showBulkCreateStudentAccountsModal = showBulkCreateStudentAccountsModal;
@@ -66,6 +72,37 @@ if (typeof window !== 'undefined') {
 
 
 const norm = s => String(s || '').toLowerCase().replace(/&#x27;|&#39;|&apos;/g, "'").replace(/[^a-z0-9]/g, '');
+
+function getTeacherSavedYear(scopeKey, fallback = 'all') {
+  if (typeof window === 'undefined') return fallback;
+  window.__teacherYearFilters = window.__teacherYearFilters || {};
+  return String(window.__teacherYearFilters[scopeKey] || fallback);
+}
+
+function setTeacherSavedYear(scopeKey, value) {
+  if (typeof window === 'undefined') return;
+  window.__teacherYearFilters = window.__teacherYearFilters || {};
+  window.__teacherYearFilters[scopeKey] = String(value || 'all').trim() || 'all';
+}
+
+function resolveTeacherStudentSy(name, matchedUser = null, prof = null, extraDates = []) {
+  const spProf = prof || studentProfiles[name]?.profile || {};
+  return resolveRecordSchoolYear(
+    matchedUser?.schoolYear,
+    matchedUser?.school_year,
+    spProf?.schoolYear,
+    spProf?.school_year,
+    ...(Array.isArray(extraDates) ? extraDates : [extraDates]),
+    '2026-2027'
+  );
+}
+
+function renderTeacherYearSelect({ id, scopeKey, items = [], extractCandidates = null, onChange = '', fallback = 'all', extraStyle = '' }) {
+  const saved = getTeacherSavedYear(scopeKey, fallback);
+  const years = collectSchoolYearOptions(items, extractCandidates);
+  const optionsHtml = renderYearOptionsHtml(years, saved, { allLabel: 'All Years', prefix: 'SY ' });
+  return `<select id="${id}" class="form-input" onchange="${onChange}" title="Filter by School Year" style="height:38px; min-width:145px; font-size:14px; font-weight:600; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; cursor:pointer; ${extraStyle}">${optionsHtml}</select>`;
+}
 
 function renderSectionShell(title, intro, content) {
   return `
@@ -681,6 +718,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           lrn: matchedUser?.lrn || prof.lrn || '—',
           track: matchedUser?.track || prof.track || 'TVL-ICT',
           section: matchedUser?.section || prof.section || 'A',
+          schoolYear: resolveTeacherStudentSy(name, matchedUser, prof),
           company,
           isDeployed,
           hours,
@@ -742,16 +780,24 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
               </div>
             </div>
 
-            <!-- Toolbar: Search Bar -->
-              <div style="margin-bottom:16px; background:#f8fafc; padding:14px 16px; border-radius:10px; border:1px solid #e2e8f0;" class="teacher-toolbar">
+            <!-- Toolbar: Search Bar & Year Filter -->
+              <div style="margin-bottom:16px; background:#f8fafc; padding:14px 16px; border-radius:10px; border:1px solid #e2e8f0; display:flex; align-items:center; gap:10px; flex-wrap:wrap;" class="teacher-toolbar">
               <!-- Search Bar -->
-              <div style="position:relative; width:100%; display:flex; align-items:center;">
+              <div style="position:relative; flex:1; min-width:240px; display:flex; align-items:center;">
                 <i class="fa-solid fa-magnifying-glass" style="position:absolute; left:14px; color:#94a3b8; font-size:15.5px; pointer-events:none;"></i>
                 <input id="teacherMasterRosterSearch" class="form-input" type="text" placeholder="Search learner intern by name, LRN, section, strand, or host company..." style="width:100%; padding-left:38px; padding-right:36px; border-radius:8px; border:1px solid #cbd5e1; font-size:15px; height:40px;" oninput="window.filterTeacherMasterRoster()" />
                 <button type="button" id="teacherMasterRosterSearchClear" onclick="document.getElementById('teacherMasterRosterSearch').value=''; window.filterTeacherMasterRoster();" style="position:absolute; right:10px; background:transparent; border:none; color:#94a3b8; cursor:pointer; display:none; padding:4px;" title="Clear search">
                   <i class="fa-solid fa-circle-xmark"></i>
                 </button>
               </div>
+              ${renderTeacherYearSelect({
+                id: 'teacherMasterRosterYearFilter',
+                scopeKey: 'master_roster',
+                items: students,
+                extractCandidates: s => [s.schoolYear],
+                onChange: 'window.filterTeacherMasterRoster()',
+                extraStyle: 'height:40px;'
+              })}
 
             </div>
 
@@ -810,6 +856,8 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     const safeName = sanitizeHTML(student.name).replace(/'/g, "\\'");
                     const sNorm = norm(student.name);
                     const hoursPct = Math.min(100, Math.round((student.hours / 80) * 100));
+                    const savedMasterYear = getTeacherSavedYear('master_roster');
+                    const rowVisibleByYear = matchesYearFilter(savedMasterYear, student.schoolYear);
 
                     return `
                       <tr class="master-roster-row" id="master_roster_row_${sNorm}"
@@ -819,13 +867,14 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                         data-section="${sanitizeHTML(student.section).toLowerCase()}"
                         data-strand="${sanitizeHTML(student.track).toLowerCase()}"
                         data-company="${sanitizeHTML(student.company).toLowerCase()}"
+                        data-year="${sanitizeHTML(student.schoolYear).toLowerCase()}"
                         data-has-account="${student.hasAccount}"
                         data-incomplete-docs="${student.isIncompleteDocs}"
                         data-low-hours="${student.isLowHours}"
                         data-ready-eval="${student.isReadyForEval}"
                         data-completed="${student.isCompleted}"
                         data-has-both-evals="${student.hasBothEvals}"
-                        style="border-bottom:1px solid #f1f5f9;">
+                        style="border-bottom:1px solid #f1f5f9;${rowVisibleByYear ? '' : ' display:none;'}">
                         
                         <td style="padding:8px 6px; text-align:center;">
                           <input type="checkbox"
@@ -1226,6 +1275,10 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         const clearBtn = document.getElementById('teacherMasterRosterSearchClear');
         if (clearBtn) clearBtn.style.display = query ? 'block' : 'none';
 
+        const yearEl = document.getElementById('teacherMasterRosterYearFilter');
+        const yearFilter = (yearEl?.value || getTeacherSavedYear('master_roster')).toLowerCase().trim();
+        if (yearEl) setTeacherSavedYear('master_roster', yearEl.value);
+
         const filterKey = window.__activeRosterFilter || 'all';
         const rows = document.querySelectorAll('.master-roster-row');
         rows.forEach(row => {
@@ -1234,8 +1287,10 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           const section = row.getAttribute('data-section') || '';
           const strand = row.getAttribute('data-strand') || '';
           const comp = row.getAttribute('data-company') || '';
+          const rowYear = row.getAttribute('data-year') || '';
 
           const matchesQuery = !query || name.includes(query) || lrn.includes(query) || section.includes(query) || strand.includes(query) || comp.includes(query);
+          const matchesYear = matchesYearFilter(yearFilter, rowYear);
 
           let matchesFilter = true;
           if (filterKey === 'no_account') matchesFilter = row.getAttribute('data-has-account') === 'false';
@@ -1244,7 +1299,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           else if (filterKey === 'ready_eval') matchesFilter = row.getAttribute('data-ready-eval') === 'true';
           else if (filterKey === 'completed') matchesFilter = row.getAttribute('data-completed') === 'true';
 
-          const visible = matchesQuery && matchesFilter;
+          const visible = matchesQuery && matchesFilter && matchesYear;
           row.style.display = visible ? '' : 'none';
           if (!visible) {
             const cb = row.querySelector('.teacher-master-student-cb');
@@ -1254,6 +1309,23 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         if (typeof window.updateTeacherMasterStudentSelection === 'function') {
           window.updateTeacherMasterStudentSelection();
         }
+      };
+
+      window.filterTeacherDocCompliance = function() {
+        const query = (document.getElementById('teacherDocSearch')?.value || '').toLowerCase().trim();
+        const yearEl = document.getElementById('teacherDocYearFilter');
+        const yearVal = (yearEl?.value || getTeacherSavedYear('doc_compliance')).toLowerCase().trim();
+        if (yearEl) setTeacherSavedYear('doc_compliance', yearEl.value);
+        const statusVal = (document.getElementById('teacherDocStatusFilter')?.value || 'all').toLowerCase().trim();
+
+        const rows = document.querySelectorAll('#teacherDocComplianceTableBody tr.teacher-doc-row');
+        rows.forEach(row => {
+          const rSearch = (row.getAttribute('data-search') || row.textContent || '').toLowerCase();
+          const rYear = (row.getAttribute('data-year') || '').toLowerCase();
+          const rStatus = (row.getAttribute('data-status') || '').toLowerCase();
+          const ok = (!query || rSearch.includes(query)) && matchesYearFilter(yearVal, rYear) && (statusVal === 'all' || rStatus === statusVal);
+          row.style.display = ok ? '' : 'none';
+        });
       };
 
       window.updateTeacherMasterStudentSelection = function() {
@@ -1424,6 +1496,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           lrn: prof.lrn || '— ',
           track: prof.track || 'TVL-ICT',
           section: prof.section || 'A',
+          schoolYear: resolveTeacherStudentSy(name, null, prof, activeDocs.map(d => d.uploadedAt || d.uploaded_at || d.createdAt)),
           company: prof.company || 'Not assigned',
           docs: activeDocs,
           totalSubmitted,
@@ -1463,6 +1536,26 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
               </div>
             </div>
 
+            <div class="teacher-toolbar" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 14px 0; background:#f8fafc; padding:12px 14px; border-radius:10px; border:1px solid #e2e8f0;">
+              <div style="position:relative; flex:1; min-width:220px; display:flex; align-items:center;">
+                <i class="fa-solid fa-magnifying-glass" style="position:absolute; left:12px; color:#94a3b8; font-size:14.5px; pointer-events:none;"></i>
+                <input id="teacherDocSearch" class="form-input" type="text" placeholder="Search learner name, LRN, strand, section, or company..." oninput="window.filterTeacherDocCompliance()" style="width:100%; height:38px; padding-left:34px; padding-right:12px; border-radius:8px; border:1px solid #cbd5e1; font-size:14px; background:#fff;" />
+              </div>
+              ${renderTeacherYearSelect({
+                id: 'teacherDocYearFilter',
+                scopeKey: 'doc_compliance',
+                items: studentGroups,
+                extractCandidates: g => [g.schoolYear],
+                onChange: 'window.filterTeacherDocCompliance()'
+              })}
+              <select id="teacherDocStatusFilter" class="form-input" onchange="window.filterTeacherDocCompliance()" style="height:38px; min-width:155px; font-size:14px; font-weight:600; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#334155;">
+                <option value="all">All Statuses</option>
+                <option value="compliant">Compliant</option>
+                <option value="in_review">In Review</option>
+                <option value="incomplete">Incomplete / 0 Submitted</option>
+              </select>
+            </div>
+
             <div class="teacher-table-wrap" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px;">
               <table class="teacher-table" style="width:100%; font-size:13.5px; table-layout:auto;">
                 <thead>
@@ -1481,8 +1574,12 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                 <tbody id="teacherDocComplianceTableBody">
                   ${studentGroups.length > 0 ? studentGroups.map(g => {
                     const safeName = sanitizeHTML(g.name).replace(/'/g, "\\'");
+                    const docStatusKey = g.isFullyCompliant ? 'compliant' : (g.pending > 0 ? 'in_review' : 'incomplete');
+                    const docSearchStr = `${g.name} ${g.lrn} ${g.track} ${g.section} ${g.company}`.toLowerCase();
+                    const savedDocYear = getTeacherSavedYear('doc_compliance');
+                    const docVisible = matchesYearFilter(savedDocYear, g.schoolYear);
                     return `
-                      <tr style="border-bottom:1px solid #f1f5f9;">
+                      <tr class="teacher-doc-row" data-year="${sanitizeHTML(g.schoolYear).toLowerCase()}" data-status="${docStatusKey}" data-search="${sanitizeHTML(docSearchStr)}" style="border-bottom:1px solid #f1f5f9;${docVisible ? '' : ' display:none;'}">
                         <td style="padding:8px 8px; font-weight:600; color:#0f172a;">
                           <div style="display:flex; align-items:center; gap:8px;">
                             <div class="teacher-student-avatar-container"
@@ -1720,6 +1817,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           lrn,
           track,
           section,
+          schoolYear: resolveTeacherStudentSy(name, matchedUser, profile, studentShifts.map(r => r.schoolYear || r.date)),
           company,
           totalHours: Math.round(totalHours * 10) / 10,
           shiftCount: studentShifts.length,
@@ -1764,14 +1862,22 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
 
             <!-- Toolbar: Search Bar + Filter Pills -->
             <div class="teacher-toolbar" style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px; background:#f8fafc; padding:12px 16px; border-radius:10px; border:1px solid #e2e8f0;">
-              <div style="display:flex; align-items:center; gap:10px; width:100%;">
-                <div style="position:relative; flex:1; display:flex; align-items:center;">
+              <div style="display:flex; align-items:center; gap:10px; width:100%; flex-wrap:wrap;">
+                <div style="position:relative; flex:1; min-width:240px; display:flex; align-items:center;">
                   <i class="fa-solid fa-magnifying-glass" style="position:absolute; left:14px; color:#94a3b8; font-size:15.5px; pointer-events:none;"></i>
                   <input id="teacherAttendanceSearch" class="form-input" type="text" placeholder="Search by student name, LRN, company, track, or section..." style="width:100%; padding-left:38px; padding-right:36px; border-radius:8px; border:1px solid #cbd5e1; font-size:15px; height:40px;" oninput="window.filterTeacherAttendanceTable()" onkeydown="if(event.key==='Enter'){event.preventDefault(); window.filterTeacherAttendanceTable();}" />
                   <button type="button" id="teacherAttendanceSearchClear" onclick="document.getElementById('teacherAttendanceSearch').value=''; window.filterTeacherAttendanceTable();" style="position:absolute; right:10px; background:transparent; border:none; color:#94a3b8; cursor:pointer; display:none; padding:4px;" title="Clear search">
                     <i class="fa-solid fa-circle-xmark"></i>
                   </button>
                 </div>
+                ${renderTeacherYearSelect({
+                  id: 'teacherAttendanceYearFilter',
+                  scopeKey: 'attendance',
+                  items: studentList,
+                  extractCandidates: s => [s.schoolYear],
+                  onChange: 'window.filterTeacherAttendanceTable()',
+                  extraStyle: 'height:40px;'
+                })}
               </div>
               <!-- Quick Filter Pills -->
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:14px;">
@@ -1804,6 +1910,8 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     const isCompleted = s.totalHours >= 80;
                     const hasFlags = s.absentCount > 0 || s.lateCount > 0;
                     const isActive = s.todayStatus === 'active' || s.todayStatus === 'present_today' || s.todayStatus === 'late_today';
+                    const savedAttYear = getTeacherSavedYear('attendance');
+                    const attVisible = matchesYearFilter(savedAttYear, s.schoolYear);
 
                     return `
                       <tr class="attendance-row" 
@@ -1812,9 +1920,11 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                           data-track="${sanitizeHTML(s.track)}" 
                           data-section="${sanitizeHTML(s.section)}" 
                           data-lrn="${sanitizeHTML(s.lrn)}"
+                          data-year="${sanitizeHTML(s.schoolYear).toLowerCase()}"
                           data-is-active="${isActive ? '1' : '0'}"
                           data-is-completed="${isCompleted ? '1' : '0'}"
-                          data-has-flags="${hasFlags ? '1' : '0'}">
+                          data-has-flags="${hasFlags ? '1' : '0'}"
+                          ${attVisible ? '' : 'style="display:none;"'}>
                         <td>
                           <div style="display:flex; align-items:center; gap:12px;">
                             <div class="teacher-student-avatar-container"
@@ -1894,11 +2004,14 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                 <thead>
                   <tr><th>Date</th><th>Student</th><th>Type</th><th>Reason</th><th>Make-up Location</th><th>Status</th><th>Actions</th></tr>
                 </thead>
-                <tbody>
+                <tbody id="teacherAbsenceReviewTbody">
                   ${reviewRecords.length > 0 ? reviewRecords.map(record => {
                     const safeStudent = sanitizeHTML(record.studentName || 'Unknown').replace(/'/g, "\\'");
                     const isVerified = isVerifiedRecord(record);
                     const isLate = isLateArrival(record);
+                    const recYear = resolveTeacherStudentSy(record.studentName, null, null, [record.schoolYear, record.date]);
+                    const savedAttYear = getTeacherSavedYear('attendance');
+                    const recVisible = matchesYearFilter(savedAttYear, recYear);
                     const typeBadge = isLate
                       ? '<span class="teacher-badge warning">Late</span>'
                       : '<span class="teacher-badge danger">Absent</span>';
@@ -1906,7 +2019,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                       ? `<span class="teacher-badge success">${isLate ? 'Present (Verified)' : 'Verified & Credited'}</span>`
                       : `<span class="teacher-badge warning">${isLate ? 'Late – Pending' : (record.status || 'Pending')}</span>`;
                     return `
-                      <tr>
+                      <tr class="absence-review-row" data-year="${sanitizeHTML(recYear).toLowerCase()}" data-student-name="${sanitizeHTML(record.studentName || '').toLowerCase()}" ${recVisible ? '' : 'style="display:none;"'}>
                         <td>${sanitizeHTML(formatAttendanceDate(record.date))}</td>
                         <td>
                           <button type="button" onclick="window.openStudentAttendanceModal('${safeStudent}')" style="background:none; border:none; color:#2563eb; font-weight:600; cursor:pointer; text-decoration:underline; font-size:14.5px; padding:0; text-align:left;">
@@ -2011,6 +2124,15 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
               <option value="pending">Needs Review (${pendingJournals})</option>
               <option value="approved">Approved (${approvedJournals})</option>
             </select>
+
+            ${renderTeacherYearSelect({
+              id: 'teacherJournalYearFilter',
+              scopeKey: 'journals',
+              items: journals,
+              extractCandidates: j => [j.schoolYear, j.date, studentProfiles[j.studentName]?.profile?.schoolYear],
+              onChange: 'window.filterTeacherJournals()',
+              extraStyle: 'height:36px;'
+            })}
           </div>
 
           <div style="display:flex; align-items:center; gap:8px;">
@@ -2098,8 +2220,10 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                         </tr>
                       </thead>
                       <tbody>
-                        ${studentJournals.map(journal => `
-                          <tr class="teacher-journal-row" data-student="${sanitizeHTML(journal.studentName)}" data-status="${sanitizeHTML(journal.status || 'pending')}" data-search="${sanitizeHTML(((journal.studentName || '') + ' ' + (journal.tasksCompleted || '') + ' ' + (journal.skillsApplied || '') + ' ' + (journal.reflection || '')).toLowerCase())}">
+                        ${studentJournals.map(journal => {
+                          const jYear = resolveTeacherStudentSy(journal.studentName, null, null, [journal.schoolYear, journal.date]);
+                          return `
+                          <tr class="teacher-journal-row" data-student="${sanitizeHTML(journal.studentName)}" data-status="${sanitizeHTML(journal.status || 'pending')}" data-year="${sanitizeHTML(jYear).toLowerCase()}" data-search="${sanitizeHTML(((journal.studentName || '') + ' ' + (journal.tasksCompleted || '') + ' ' + (journal.skillsApplied || '') + ' ' + (journal.reflection || '')).toLowerCase())}">
                             <td><strong>${sanitizeHTML(journal.date || '2026-08-15')}</strong></td>
                             <td style="max-width:220px;" title="${sanitizeHTML(journal.tasksCompleted || '')}">${sanitizeHTML((journal.tasksCompleted || 'Tasks performed').substring(0, 70))}${journal.tasksCompleted?.length > 70 ? '...' : ''}</td>
                             <td style="max-width:160px;" title="${sanitizeHTML(journal.skillsApplied || '')}">${sanitizeHTML((journal.skillsApplied || 'Technical').substring(0, 40))}${journal.skillsApplied?.length > 40 ? '...' : ''}</td>
@@ -2116,7 +2240,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                               </div>
                             </td>
                           </tr>
-                        `).join('')}
+                        `; }).join('')}
                       </tbody>
                     </table>
                   </div>
@@ -2178,8 +2302,10 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                   </tr>
                 </thead>
                 <tbody id="teacherJournalMasterTbody">
-                  ${journals.map((journal, idx) => `
-                    <tr class="teacher-journal-master-row" data-student="${sanitizeHTML(journal.studentName)}" data-status="${sanitizeHTML(journal.status || 'pending')}" data-search="${sanitizeHTML(((journal.studentName || '') + ' ' + (journal.tasksCompleted || '') + ' ' + (journal.skillsApplied || '') + ' ' + (journal.reflection || '')).toLowerCase())}">
+                  ${journals.map((journal, idx) => {
+                    const jmYear = resolveTeacherStudentSy(journal.studentName, null, null, [journal.schoolYear, journal.date]);
+                    return `
+                    <tr class="teacher-journal-master-row" data-student="${sanitizeHTML(journal.studentName)}" data-status="${sanitizeHTML(journal.status || 'pending')}" data-year="${sanitizeHTML(jmYear).toLowerCase()}" data-search="${sanitizeHTML(((journal.studentName || '') + ' ' + (journal.tasksCompleted || '') + ' ' + (journal.skillsApplied || '') + ' ' + (journal.reflection || '')).toLowerCase())}">
                       <td>
                         <div style="display:flex; align-items:center; gap:8px;">
                           <img src="${sanitizeHTML(studentProfiles[journal.studentName]?.profile?.photo || avatarDataUri(journal.studentName, 28))}" alt="${sanitizeHTML(journal.studentName)}" style="width:28px; height:28px; border-radius:50%; object-fit:cover; flex-shrink:0;" onerror="this.onerror=null;this.src='${avatarDataUri(journal.studentName, 28)}'" />
@@ -2202,7 +2328,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                         </div>
                       </td>
                     </tr>
-                  `).join('')}
+                  `; }).join('')}
                 </tbody>
               </table>
             </div>
@@ -2240,15 +2366,41 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
             tasks: j.tasksCompleted || j.reflection || '—',
             version: 'v1',
             status: j.status || 'pending',
+            schoolYear: resolveTeacherStudentSy(j.studentName, null, prof, [j.schoolYear, j.date]),
             remarks: j.teacherRemarks || j.supervisorRemarks || ''
           };
         });
       const reports = storedReports.length > 0 ? storedReports : journalReports;
       window.__teacherDisplayedAccomplishments = reports;
+      if (typeof window !== 'undefined') {
+        window.filterTeacherAccomplishments = function() {
+          const yearEl = document.getElementById('teacherAccompYearFilter');
+          const yVal = (yearEl?.value || getTeacherSavedYear('accomplishments')).toLowerCase().trim();
+          if (yearEl) setTeacherSavedYear('accomplishments', yearEl.value);
+          const q = (document.getElementById('teacherAccompSearch')?.value || '').toLowerCase().trim();
+          document.querySelectorAll('#teacherAccompTableBody tr.teacher-accomp-row').forEach(tr => {
+            const ry = (tr.getAttribute('data-year') || '').toLowerCase();
+            const rt = (tr.textContent || '').toLowerCase();
+            tr.style.display = ((!q || rt.includes(q)) && matchesYearFilter(yVal, ry)) ? '' : 'none';
+          });
+        };
+      }
+      const savedAccompYear = getTeacherSavedYear('accomplishments');
       const content = `
         <section class="teacher-card">
-          <div class="teacher-card-header">
+          <div class="teacher-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
             <h4>Periodic Accomplishment Reports</h4>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <input id="teacherAccompSearch" class="form-input" type="text" placeholder="Search student or report..." oninput="window.filterTeacherAccomplishments()" style="height:36px; min-width:200px; font-size:14px;" />
+              ${renderTeacherYearSelect({
+                id: 'teacherAccompYearFilter',
+                scopeKey: 'accomplishments',
+                items: reports,
+                extractCandidates: r => [r.schoolYear, r.date, r.period, studentProfiles[r.studentName]?.profile?.schoolYear],
+                onChange: 'window.filterTeacherAccomplishments()',
+                extraStyle: 'height:36px;'
+              })}
+            </div>
           </div>
           <div class="teacher-table-wrap">
             <table class="teacher-table">
@@ -2262,9 +2414,12 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                   <th>Actions</th>
                 </tr>
               </thead>
-              <tbody>
-                ${reports.length > 0 ? reports.map(report => `
-                  <tr>
+              <tbody id="teacherAccompTableBody">
+                ${reports.length > 0 ? reports.map(report => {
+                  const rYear = resolveTeacherStudentSy(report.studentName, null, null, [report.schoolYear, report.date, report.period]);
+                  const rVisible = matchesYearFilter(savedAccompYear, rYear);
+                  return `
+                  <tr class="teacher-accomp-row" data-year="${sanitizeHTML(rYear).toLowerCase()}" ${rVisible ? '' : 'style="display:none;"'}>
                     <td>
                       <strong>${sanitizeHTML(report.studentName)}</strong>
                       <div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap; display:inline-block;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${sanitizeHTML(report.lrn || '—')}</span></div>
@@ -2283,7 +2438,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                       </div>
                     </td>
                   </tr>
-                `).join('') : `
+                `; }).join('') : `
                   <tr>
                     <td colspan="6" style="text-align:center; padding:28px; color:#94a3b8;">No accomplishment reports submitted yet.</td>
                   </tr>
@@ -2317,6 +2472,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           name,
           photo: data.profile?.photo || '',
           company: data.profile?.company || data.profile?.company_assignment || 'Not assigned',
+          schoolYear: resolveTeacherStudentSy(name, null, data.profile, [eval_?.schoolYear, eval_?.updatedAt]),
           supervisorScore: hasSupervisorScore ? supervisorScoreVal.toFixed(2) : null,
           teacherScore: hasTeacherScore ? teacherScoreVal.toFixed(2) : null,
           finalGrade: hasBoth ? finalGradeVal.toFixed(2) : null,
@@ -2328,6 +2484,20 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       });
 
       const evaluatedCount = students.filter(s => s.hasBoth).length;
+      if (typeof window !== 'undefined') {
+        window.filterTeacherEvaluations = function() {
+          const yearEl = document.getElementById('teacherEvalYearFilter');
+          const yVal = (yearEl?.value || getTeacherSavedYear('evaluations')).toLowerCase().trim();
+          if (yearEl) setTeacherSavedYear('evaluations', yearEl.value);
+          const q = (document.getElementById('teacherEvalSearch')?.value || '').toLowerCase().trim();
+          document.querySelectorAll('#teacherEvalTableBody tr.teacher-eval-row').forEach(tr => {
+            const ry = (tr.getAttribute('data-year') || '').toLowerCase();
+            const rt = (tr.textContent || '').toLowerCase();
+            tr.style.display = ((!q || rt.includes(q)) && matchesYearFilter(yVal, ry)) ? '' : 'none';
+          });
+        };
+      }
+      const savedEvalYear = getTeacherSavedYear('evaluations');
 
       const content = `
         <section class="teacher-grid">
@@ -2338,8 +2508,19 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           </div>
 
           <article class="teacher-card full-width">
-            <div class="teacher-card-header">
+            <div class="teacher-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
               <h4>DepEd Master Immersion Evaluation Roster</h4>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <input id="teacherEvalSearch" class="form-input" type="text" placeholder="Search intern or company..." oninput="window.filterTeacherEvaluations()" style="height:36px; min-width:200px; font-size:14px;" />
+                ${renderTeacherYearSelect({
+                  id: 'teacherEvalYearFilter',
+                  scopeKey: 'evaluations',
+                  items: students,
+                  extractCandidates: s => [s.schoolYear],
+                  onChange: 'window.filterTeacherEvaluations()',
+                  extraStyle: 'height:36px;'
+                })}
+              </div>
             </div>
             <div class="teacher-table-wrap">
               <table class="teacher-table">
@@ -2353,9 +2534,9 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     <th>Action</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody id="teacherEvalTableBody">
                   ${students.map(student => `
-                    <tr>
+                    <tr class="teacher-eval-row" data-year="${sanitizeHTML(student.schoolYear).toLowerCase()}" ${matchesYearFilter(savedEvalYear, student.schoolYear) ? '' : 'style="display:none;"'}>
                       <td>
                         <div style="display:flex; align-items:center; gap:10px;">
                           <div class="teacher-student-avatar-container"
@@ -2647,6 +2828,14 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                 </p>
               </div>
               <div class="teacher-actions-group" style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+                ${renderTeacherYearSelect({
+                  id: 'teacherMoaSubYearFilter',
+                  scopeKey: 'moa_submissions',
+                  items: submissions,
+                  extractCandidates: sub => [sub.schoolYear, sub.createdAt],
+                  onChange: 'window.teacherFilterMoaSubmissions()',
+                  extraStyle: 'height:36px;'
+                })}
                 <button
                   class="btn btn-primary btn-small"
                   type="button"
@@ -2675,14 +2864,16 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     <th>Supervisor Receipt Status</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody id="teacherMoaSubmissionsTbody">
                   ${submissions.map(sub => {
                     const isReceived = String(sub.status || '').toLowerCase() === 'received';
                     const sentDate = sub.createdAt ? new Date(sub.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
                     const recDate = sub.receivedAt ? new Date(sub.receivedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
                     const fileLink = sub.fileUrl ? getApiEndpoint(sub.fileUrl) : '';
+                    const subYear = resolveRecordSchoolYear(sub.schoolYear, sub.createdAt);
+                    const subVisible = matchesYearFilter(getTeacherSavedYear('moa_submissions'), subYear);
                     return `
-                      <tr>
+                      <tr data-moa-sub-row data-year="${sanitizeHTML(subYear).toLowerCase()}" ${subVisible ? '' : 'style="display:none;"'}>
                         <td>
                           <strong style="color:#0f172a; font-size:15px; display:block;">${sanitizeHTML(sub.companyName || '')}</strong>
                         </td>
@@ -2756,6 +2947,13 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                 <i class="fa-solid fa-magnifying-glass" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:14.5px;"></i>
                 <input type="text" id="teacherMoaSearchInput" placeholder="Search partner company, sector, address, or contact..." oninput="window.teacherFilterMoa()" style="width:100%; padding:8px 12px 8px 34px; border:1px solid #cbd5e1; border-radius:6px; font-size:14.5px; background:#fff; outline:none;" />
               </div>
+              ${renderTeacherYearSelect({
+                id: 'teacherMoaYearFilter',
+                scopeKey: 'moa_directory',
+                items: displayedPartners,
+                extractCandidates: p => [p.schoolYear, p.dateSigned, p.createdAt],
+                onChange: 'window.teacherFilterMoa()'
+              })}
               <div style="min-width:180px;">
                 <select id="teacherMoaStatusFilter" onchange="window.teacherFilterMoa()" style="width:100%; padding:8px 12px; border:1px solid #cbd5e1; border-radius:6px; font-size:14.5px; font-weight:600; color:#1e293b; background:#fff; outline:none;">
                   <option value="all">All MOA Statuses</option>
@@ -2796,9 +2994,11 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     const badgeClass = isExp ? 'danger' : 'success';
                     const dateSignedStr = p.dateSigned ? new Date(p.dateSigned).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
                     const dateExpStr = p.expirationDate ? new Date(p.expirationDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
+                    const moaYear = resolveRecordSchoolYear(p.schoolYear, p.dateSigned, p.createdAt);
+                    const moaVisible = matchesYearFilter(getTeacherSavedYear('moa_directory'), moaYear);
 
                     return `
-                      <tr data-moa-row data-status="${moaStatusLabel.toLowerCase().replace(/\s+/g, '-')}" data-company="${sanitizeHTML(compName.toLowerCase())}">
+                      <tr data-moa-row data-status="${moaStatusLabel.toLowerCase().replace(/\s+/g, '-')}" data-company="${sanitizeHTML(compName.toLowerCase())}" data-year="${sanitizeHTML(moaYear).toLowerCase()}" ${moaVisible ? '' : 'style="display:none;"'}>
                         <td>
                           <div style="display:flex; align-items:center; gap:10px;">
                             <div style="width:36px; height:36px; border-radius:8px; background:linear-gradient(135deg, #0d9488 0%, #115e59 100%); color:#ffffff; display:flex; align-items:center; justify-content:center; font-size:15.5px; font-weight:700; flex-shrink:0;">
@@ -2909,6 +3109,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           lrn,
           strand,
           section,
+          schoolYear: resolveTeacherStudentSy(name, null, prof, studentAtt.map(a => a.schoolYear || a.shiftDate || a.date)),
           company,
           hours,
           targetHours,
@@ -2989,6 +3190,15 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     <option value="Pending Placement">Pending Placement</option>
                   </select>
                 </div>
+                <div>
+                  ${renderTeacherYearSelect({
+                    id: 'teacherMonitoringYearFilter',
+                    scopeKey: 'monitoring',
+                    items: students,
+                    extractCandidates: s => [s.schoolYear],
+                    onChange: 'window.filterTeacherMonitoringTable()'
+                  })}
+                </div>
               </div>
               <div style="display:flex; align-items:center; gap:8px;">
                 <div style="font-size:13.5px; font-weight:600; color:#64748b; background:#ffffff; padding:6px 12px; border-radius:20px; border:1px solid #e2e8f0; display:inline-flex; align-items:center; gap:5px;">
@@ -3026,8 +3236,9 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     <tr><td colspan="6" style="text-align:center; padding:32px 16px; color:#94a3b8; font-size:15px;"><i class="fa-solid fa-users-slash" style="font-size:24px; margin-bottom:8px; display:block; color:#cbd5e1;"></i>${emptyMonitoringMsg}</td></tr>
                   ` : students.map(s => {
                     const safeName = sanitizeHTML(s.name).replace(/'/g, "\\'");
+                    const monVis = matchesYearFilter(getTeacherSavedYear('monitoring'), s.schoolYear);
                     return `
-                    <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s ease;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+                    <tr data-year="${sanitizeHTML(s.schoolYear).toLowerCase()}" style="border-bottom:1px solid #f1f5f9; transition:background 0.15s ease;${monVis ? '' : ' display:none;'}" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
                       <td style="padding:10px 16px;">
                         <div style="display:flex; align-items:center; gap:12px;">
                           <div class="teacher-student-avatar-container"
@@ -3120,12 +3331,14 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                 </div>
               ` : students.map(s => {
                 const safeName = sanitizeHTML(s.name).replace(/'/g, "\\'");
+                const monCardVis = matchesYearFilter(getTeacherSavedYear('monitoring'), s.schoolYear);
                 return `
                 <div class="teacher-monitoring-card" 
                      data-student-name="${sanitizeHTML(s.name)}" 
                      data-company="${sanitizeHTML(s.company)}" 
                      data-status="${sanitizeHTML(s.status)}"
-                     style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; box-shadow:0 2px 6px rgba(0,0,0,0.04); transition:transform 0.2s ease, box-shadow 0.2s ease; display:flex; flex-direction:column; justify-content:space-between;"
+                     data-year="${sanitizeHTML(s.schoolYear).toLowerCase()}"
+                     style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; box-shadow:0 2px 6px rgba(0,0,0,0.04); transition:transform 0.2s ease, box-shadow 0.2s ease; display:${monCardVis ? 'flex' : 'none'}; flex-direction:column; justify-content:space-between;"
                      onmouseover="this.style.transform='translateY(-3px)';this.style.boxShadow='0 10px 24px -4px rgba(24,47,76,0.12)';"
                      onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='0 2px 6px rgba(0,0,0,0.04)';">
                   <div>
@@ -3245,6 +3458,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           lrn: matched?.lrn || data.profile?.lrn || '123456789011',
           track: matched?.track || data.profile?.track || 'TVL-ICT',
           section: matched?.section || data.profile?.section || 'A',
+          schoolYear: resolveTeacherStudentSy(name, matched, data.profile),
           email: matched?.email || data.profile?.email || `${name.toLowerCase().replace(/\s+/g, '.')}@tshs.edu.ph`,
           hasAccount,
           accountStatus: hasAccount ? 'Active' : 'No Account'
@@ -3254,6 +3468,20 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const totalStudents = students.length;
       const haveAccount = students.filter(s => s.hasAccount).length;
       const noAccount = totalStudents - haveAccount;
+      if (typeof window !== 'undefined') {
+        window.filterTeacherPortalAccounts = function() {
+          const yearEl = document.getElementById('teacherAccountYearFilter');
+          const yVal = (yearEl?.value || getTeacherSavedYear('portal_accounts')).toLowerCase().trim();
+          if (yearEl) setTeacherSavedYear('portal_accounts', yearEl.value);
+          const q = (document.getElementById('teacherAccountSearch')?.value || '').toLowerCase().trim();
+          document.querySelectorAll('#teacherPortalAccountsTbody tr.teacher-account-row').forEach(tr => {
+            const ry = (tr.getAttribute('data-year') || '').toLowerCase();
+            const rt = (tr.textContent || '').toLowerCase();
+            tr.style.display = ((!q || rt.includes(q)) && matchesYearFilter(yVal, ry)) ? '' : 'none';
+          });
+        };
+      }
+      const savedAccountYear = getTeacherSavedYear('portal_accounts');
 
       const content = `
         <section class="teacher-grid">
@@ -3264,8 +3492,19 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           </div>
 
           <article class="teacher-card">
-            <div class="teacher-card-header">
+            <div class="teacher-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
               <h4>Student Security Accounts</h4>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <input id="teacherAccountSearch" class="form-input" type="text" placeholder="Search account..." oninput="window.filterTeacherPortalAccounts()" style="height:36px; min-width:190px; font-size:14px;" />
+                ${renderTeacherYearSelect({
+                  id: 'teacherAccountYearFilter',
+                  scopeKey: 'portal_accounts',
+                  items: students,
+                  extractCandidates: s => [s.schoolYear],
+                  onChange: 'window.filterTeacherPortalAccounts()',
+                  extraStyle: 'height:36px;'
+                })}
+              </div>
             </div>
             <div class="teacher-table-wrap">
               <table class="teacher-table">
@@ -3279,9 +3518,9 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     <th>Actions</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody id="teacherPortalAccountsTbody">
                   ${students.map(student => `
-                    <tr>
+                    <tr class="teacher-account-row" data-year="${sanitizeHTML(student.schoolYear).toLowerCase()}" ${matchesYearFilter(savedAccountYear, student.schoolYear) ? '' : 'style="display:none;"'}>
                       <td>
                         <strong>${sanitizeHTML(student.name)}</strong>
                         <div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap; display:inline-block;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${sanitizeHTML(student.lrn || '—')}</span></div>
@@ -3326,6 +3565,20 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const pending = transferRequests.filter(r => r.status === 'Pending').length;
       const approved = transferRequests.filter(r => r.status === 'Approved').length;
       const rejected = transferRequests.filter(r => r.status === 'Rejected').length;
+      if (typeof window !== 'undefined') {
+        window.filterTeacherTransfers = function() {
+          const yearEl = document.getElementById('teacherTransferYearFilter');
+          const yVal = (yearEl?.value || getTeacherSavedYear('transfers')).toLowerCase().trim();
+          if (yearEl) setTeacherSavedYear('transfers', yearEl.value);
+          const q = (document.getElementById('teacherTransferSearch')?.value || '').toLowerCase().trim();
+          document.querySelectorAll('#teacherTransferQueueTbody tr.teacher-transfer-row').forEach(tr => {
+            const ry = (tr.getAttribute('data-year') || '').toLowerCase();
+            const rt = (tr.textContent || '').toLowerCase();
+            tr.style.display = ((!q || rt.includes(q)) && matchesYearFilter(yVal, ry)) ? '' : 'none';
+          });
+        };
+      }
+      const savedTransferYear = getTeacherSavedYear('transfers');
 
       const content = `
         <section class="teacher-grid">
@@ -3336,8 +3589,19 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           </div>
 
           <article class="teacher-card">
-            <div class="teacher-card-header">
+            <div class="teacher-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
               <h4>Transfer Request Queue</h4>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <input id="teacherTransferSearch" class="form-input" type="text" placeholder="Search transfer..." oninput="window.filterTeacherTransfers()" style="height:36px; min-width:190px; font-size:14px;" />
+                ${renderTeacherYearSelect({
+                  id: 'teacherTransferYearFilter',
+                  scopeKey: 'transfers',
+                  items: transferRequests,
+                  extractCandidates: req => [req.schoolYear, req.createdAt, studentProfiles[req.studentName]?.profile?.schoolYear],
+                  onChange: 'window.filterTeacherTransfers()',
+                  extraStyle: 'height:36px;'
+                })}
+              </div>
             </div>
             <div class="teacher-table-wrap">
               <table class="teacher-table">
@@ -3352,9 +3616,12 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     <th>Actions</th>
                   </tr>
                 </thead>
-                <tbody>
-                  ${transferRequests.length > 0 ? transferRequests.slice().reverse().map(req => `
-                    <tr>
+                <tbody id="teacherTransferQueueTbody">
+                  ${transferRequests.length > 0 ? transferRequests.slice().reverse().map(req => {
+                    const trYear = resolveTeacherStudentSy(req.studentName, null, null, [req.schoolYear, req.createdAt]);
+                    const trVisible = matchesYearFilter(savedTransferYear, trYear);
+                    return `
+                    <tr class="teacher-transfer-row" data-year="${sanitizeHTML(trYear).toLowerCase()}" ${trVisible ? '' : 'style="display:none;"'}>
                       <td><strong>${sanitizeHTML(req.studentName || 'Unknown')}</strong></td>
                       <td>${sanitizeHTML(req.currentCompany || 'N/A')}</td>
                       <td><strong>${sanitizeHTML(req.newCompany || 'N/A')}</strong></td>
@@ -3370,7 +3637,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                         </div>
                       </td>
                     </tr>
-                  `).join('') : '<tr><td colspan="7" class="text-center text-slate-500" style="padding:18px;">No transfer requests yet</td></tr>'}
+                  `; }).join('') : '<tr><td colspan="7" class="text-center text-slate-500" style="padding:18px;">No transfer requests yet</td></tr>'}
                 </tbody>
               </table>
             </div>
@@ -3757,10 +4024,8 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
             <div style="flex:1; min-width:200px;">
               <input type="text" id="classRecordSearch" class="form-input" placeholder="Search learner name or LRN..." oninput="window.filterClassRecordTable()" style="height:38px; font-size:14.5px;" />
             </div>
-            <select id="classRecordSyFilter" class="form-input" onchange="window.loadTeacherClassRecordData()" style="height:38px; font-size:14.5px; min-width:130px;">
-              <option value="2026-2027" selected>SY 2026-2027</option>
-              <option value="2025-2026">SY 2025-2026</option>
-              <option value="all">All School Years</option>
+            <select id="classRecordSyFilter" class="form-input" onchange="window.filterClassRecordTable();" style="height:38px; font-size:14.5px; min-width:145px; font-weight:600;">
+              ${renderYearOptionsHtml([], getTeacherSavedYear('class_record', 'all'), { allLabel: 'All Years', prefix: 'SY ' })}
             </select>
             <select id="classRecordSectionFilter" class="form-input" onchange="window.filterClassRecordTable()" style="height:38px; font-size:14.5px; min-width:140px;">
               <option value="all">All Sections</option>
@@ -3810,15 +4075,36 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
     }
 
     case 'Reports': {
+      if (typeof window !== 'undefined') {
+        window.onTeacherReportSyChange = function() {
+          const syEl = document.getElementById('teacherReportSyFilter');
+          setTeacherSavedYear('reports', syEl?.value || 'all');
+          if (window.__currentTeacherReport?.type && document.getElementById('teacherReportOutput')?.innerHTML?.trim()) {
+            window.generateTeacherReport(window.__currentTeacherReport.type);
+          }
+        };
+      }
       const content = `
         <section class="teacher-card" style="padding:20px;">
-          <div class="teacher-card-header" style="margin-bottom:16px;">
-            <h4 style="margin:0; font-size:17px; font-weight:700; color:#1e293b;">
-              <i class="fa-solid fa-chart-pie" style="color:#2563eb; margin-right:6px;"></i> Work Immersion Reports &amp; Analytics
-            </h4>
-            <p style="margin:4px 0 0 0; font-size:14px; color:#64748b;">
-              Generate and export official DepEd compliance summaries, rosters, attendance logs, and evaluation reports.
-            </p>
+          <div class="teacher-card-header" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
+            <div>
+              <h4 style="margin:0; font-size:17px; font-weight:700; color:#1e293b;">
+                <i class="fa-solid fa-chart-pie" style="color:#2563eb; margin-right:6px;"></i> Work Immersion Reports &amp; Analytics
+              </h4>
+              <p style="margin:4px 0 0 0; font-size:14px; color:#64748b;">
+                Generate and export official DepEd compliance summaries, rosters, attendance logs, and evaluation reports.
+              </p>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <label for="teacherReportSyFilter" style="font-size:13.5px; font-weight:600; color:#475569;">School Year:</label>
+              ${renderTeacherYearSelect({
+                id: 'teacherReportSyFilter',
+                scopeKey: 'reports',
+                items: [],
+                onChange: 'window.onTeacherReportSyChange()',
+                extraStyle: 'height:36px;'
+              })}
+            </div>
           </div>
 
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px; margin-bottom:20px;">
@@ -3976,7 +4262,18 @@ window.loadTeacherClassRecordData = async function() {
       return;
     }
 
+    const sySelect = document.getElementById('classRecordSyFilter');
+    if (sySelect) {
+      const curVal = sySelect.value || getTeacherSavedYear('class_record', 'all');
+      setTeacherSavedYear('class_record', curVal);
+      const discYears = collectSchoolYearOptions(records, r => [r.school_year, r.schoolYear]);
+      sySelect.innerHTML = renderYearOptionsHtml(discYears, curVal, { allLabel: 'All Years', prefix: 'SY ' });
+    }
+
     window.renderClassRecordRows(records);
+    if (typeof window.filterClassRecordTable === 'function') {
+      window.filterClassRecordTable();
+    }
   } catch (err) {
     console.error('loadTeacherClassRecordData error:', err);
     tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:#ef4444;">Unable to load class record.</td></tr>`;
@@ -4060,7 +4357,9 @@ window.renderClassRecordRows = function(records) {
 
 window.filterClassRecordTable = function() {
   const query = (document.getElementById('classRecordSearch')?.value || '').toLowerCase().trim();
-  const syFilter = (document.getElementById('classRecordSyFilter')?.value || 'all').toLowerCase();
+  const syEl = document.getElementById('classRecordSyFilter');
+  const syFilter = (syEl?.value || 'all').toLowerCase();
+  if (syEl) setTeacherSavedYear('class_record', syEl.value);
   const sectionFilter = (document.getElementById('classRecordSectionFilter')?.value || 'all').toLowerCase();
   const strandFilter = (document.getElementById('classRecordStrandFilter')?.value || 'all').toLowerCase();
 
@@ -4073,7 +4372,7 @@ window.filterClassRecordTable = function() {
     const sy = row.getAttribute('data-sy') || '';
 
     const matchesSearch = !query || name.includes(query) || lrn.includes(query);
-    const matchesSy = syFilter === 'all' || sy.includes(syFilter);
+    const matchesSy = matchesYearFilter(syFilter, sy);
     const matchesSec = sectionFilter === 'all' || sec.includes(sectionFilter);
     const matchesStr = strandFilter === 'all' || str.includes(strandFilter);
 
@@ -4145,9 +4444,12 @@ window.generateTeacherReport = async function(type) {
     const tUser = String(activeTeacher?.username || '').trim();
     const tId = activeTeacher?.id || '';
     const tRole = String(activeTeacher?.role || 'teacher').trim().toLowerCase();
+    const reportSy = String(document.getElementById('teacherReportSyFilter')?.value || getTeacherSavedYear('reports', 'all')).trim();
+    setTeacherSavedYear('reports', reportSy);
+    const syParam = (reportSy && reportSy.toLowerCase() !== 'all') ? `&school_year=${encodeURIComponent(reportSy)}` : '';
     const authParams = (tUser || tId)
-      ? `&actorUsername=${encodeURIComponent(tUser)}&actorRole=${encodeURIComponent(tRole)}&actorId=${encodeURIComponent(tId)}&teacher_username=${encodeURIComponent(tUser)}&teacher_id=${encodeURIComponent(tId)}`
-      : '';
+      ? `&actorUsername=${encodeURIComponent(tUser)}&actorRole=${encodeURIComponent(tRole)}&actorId=${encodeURIComponent(tId)}&teacher_username=${encodeURIComponent(tUser)}&teacher_id=${encodeURIComponent(tId)}${syParam}`
+      : syParam;
     const fetchHeaders = {};
     if (tUser) fetchHeaders['X-Actor-Username'] = tUser;
     if (tRole) fetchHeaders['X-Actor-Role'] = tRole;
@@ -4167,7 +4469,10 @@ window.generateTeacherReport = async function(type) {
 
     // For Attendance & Hours Log, enrich any missing/0-hour completed shifts from synced DTR records
     if (type === 'attendance') {
-      const syncedDtr = (getAttendanceRecords(activeTeacher) || []).filter(r => !isDummyStudent(r.username, r.studentName));
+      const syncedDtr = (getAttendanceRecords(activeTeacher) || []).filter(r =>
+        !isDummyStudent(r.username, r.studentName) &&
+        matchesYearFilter(reportSy, r.schoolYear, r.date, studentProfiles[r.studentName]?.profile?.schoolYear)
+      );
       const byId = new Map();
       const byStuDate = new Map();
       const normStu = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -4491,6 +4796,10 @@ window.filterTeacherAttendanceTable = function() {
   const searchInput = document.getElementById('teacherAttendanceSearch');
   const clearBtn = document.getElementById('teacherAttendanceSearchClear');
   const tbody = document.getElementById('teacherAttendanceTableBody');
+  const yearEl = document.getElementById('teacherAttendanceYearFilter');
+  const yearFilter = (yearEl?.value || getTeacherSavedYear('attendance')).toLowerCase().trim();
+  if (yearEl) setTeacherSavedYear('attendance', yearEl.value);
+  const pillType = window.__teacherAttPillFilter || 'all';
   if (!tbody) return;
 
   const query = (searchInput?.value || '').toLowerCase().trim();
@@ -4506,13 +4815,30 @@ window.filterTeacherAttendanceTable = function() {
     const lrn = (row.dataset.lrn || '').toLowerCase();
     const track = (row.dataset.track || '').toLowerCase();
     const section = (row.dataset.section || '').toLowerCase();
+    const rowYear = (row.dataset.year || '').toLowerCase();
 
-    if (!query || rowText.includes(query) || studentName.includes(query) || company.includes(query) || lrn.includes(query) || track.includes(query) || section.includes(query)) {
+    const matchesQuery = !query || rowText.includes(query) || studentName.includes(query) || company.includes(query) || lrn.includes(query) || track.includes(query) || section.includes(query);
+    const matchesYear = matchesYearFilter(yearFilter, rowYear);
+    let matchesPill = true;
+    if (pillType === 'active') matchesPill = row.dataset.isActive === '1';
+    else if (pillType === 'completed') matchesPill = row.dataset.isCompleted === '1';
+    else if (pillType === 'flags') matchesPill = row.dataset.hasFlags === '1';
+
+    if (matchesQuery && matchesYear && matchesPill) {
       row.style.display = '';
       visibleCount++;
     } else {
       row.style.display = 'none';
     }
+  });
+
+  // Also filter Absence, Late & Make-Up Review rows by search & year
+  const reviewRows = Array.from(document.querySelectorAll('#teacherAbsenceReviewTbody tr.absence-review-row'));
+  reviewRows.forEach(row => {
+    const rowText = (row.textContent || '').toLowerCase();
+    const rowYear = (row.dataset.year || '').toLowerCase();
+    const ok = (!query || rowText.includes(query)) && matchesYearFilter(yearFilter, rowYear);
+    row.style.display = ok ? '' : 'none';
   });
 
   // Handle empty state row
@@ -4525,7 +4851,7 @@ window.filterTeacherAttendanceTable = function() {
         tbody.appendChild(emptyRow);
       }
       emptyRow.style.display = '';
-      emptyRow.innerHTML = `<td colspan="7" class="text-center text-slate-500" style="padding:24px; font-style:italic;"><i class="fa-solid fa-magnifying-glass" style="margin-right:6px; color:#94a3b8;"></i> No students found matching "${sanitizeHTML(query)}".</td>`;
+      emptyRow.innerHTML = `<td colspan="7" class="text-center text-slate-500" style="padding:24px; font-style:italic;"><i class="fa-solid fa-magnifying-glass" style="margin-right:6px; color:#94a3b8;"></i> No students found matching the selected filters.</td>`;
     } else if (emptyRow) {
       emptyRow.style.display = 'none';
     }
@@ -4533,6 +4859,7 @@ window.filterTeacherAttendanceTable = function() {
 };
 
 window.setTeacherAttendanceFilter = function(filterType) {
+  window.__teacherAttPillFilter = filterType || 'all';
   const pills = document.querySelectorAll('.teacher-filter-pill');
   pills.forEach(p => {
     p.style.background = '#ffffff';
@@ -4549,43 +4876,16 @@ window.setTeacherAttendanceFilter = function(filterType) {
     activePill.style.fontWeight = '600';
   }
 
-  const rows = document.querySelectorAll('#teacherAttendanceTableBody tr.attendance-row');
-  let visible = 0;
-  rows.forEach(row => {
-    let show = false;
-    if (filterType === 'all') {
-      show = true;
-    } else if (filterType === 'active') {
-      show = row.dataset.isActive === '1';
-    } else if (filterType === 'completed') {
-      show = row.dataset.isCompleted === '1';
-    } else if (filterType === 'flags') {
-      show = row.dataset.hasFlags === '1';
-    }
-    row.style.display = show ? '' : 'none';
-    if (show) visible++;
-  });
-
-  let emptyRow = document.querySelector('#teacherAttendanceTableBody .attendance-empty-row');
-  if (rows.length > 0) {
-    if (visible === 0) {
-      if (!emptyRow) {
-        emptyRow = document.createElement('tr');
-        emptyRow.className = 'attendance-empty-row';
-        document.getElementById('teacherAttendanceTableBody').appendChild(emptyRow);
-      }
-      emptyRow.style.display = '';
-      emptyRow.innerHTML = `<td colspan="7" class="text-center text-slate-500" style="padding:22px; font-style:italic;"><i class="fa-solid fa-filter" style="margin-right:6px; color:#94a3b8;"></i> No students match this filter criteria.</td>`;
-    } else if (emptyRow) {
-      emptyRow.style.display = 'none';
-    }
-  }
+  window.filterTeacherAttendanceTable();
 };
 
 window.filterTeacherMonitoringTable = function() {
   const query = (document.getElementById('teacherMonitoringSearch')?.value || '').toLowerCase().trim();
   const company = (document.getElementById('teacherMonitoringCompanyFilter')?.value || 'all').toLowerCase().trim();
   const status = (document.getElementById('teacherMonitoringStatusFilter')?.value || 'all').toLowerCase().trim();
+  const yearEl = document.getElementById('teacherMonitoringYearFilter');
+  const yearFilter = (yearEl?.value || getTeacherSavedYear('monitoring')).toLowerCase().trim();
+  if (yearEl) setTeacherSavedYear('monitoring', yearEl.value);
 
   const clearBtn = document.getElementById('teacherMonitoringSearchClear');
   if (clearBtn) clearBtn.style.display = query ? '' : 'none';
@@ -4598,12 +4898,14 @@ window.filterTeacherMonitoringTable = function() {
     const text = row.textContent.toLowerCase();
     const rowCompany = (row.cells[3]?.textContent || '').toLowerCase().trim();
     const rowStatus = (row.cells[5]?.textContent || '').toLowerCase().trim();
+    const rowYear = (row.getAttribute('data-year') || '').toLowerCase();
 
     const matchesQuery = !query || text.includes(query);
     const matchesCompany = company === 'all' || rowCompany.includes(company);
     const matchesStatus = status === 'all' || rowStatus.includes(status);
+    const matchesYear = matchesYearFilter(yearFilter, rowYear);
 
-    const show = matchesQuery && matchesCompany && matchesStatus;
+    const show = matchesQuery && matchesCompany && matchesStatus && matchesYear;
     row.style.display = show ? '' : 'none';
     if (show) visibleTable++;
   });
@@ -4615,12 +4917,14 @@ window.filterTeacherMonitoringTable = function() {
     const text = card.textContent.toLowerCase();
     const cardCompany = (card.getAttribute('data-company') || '').toLowerCase().trim();
     const cardStatus = (card.getAttribute('data-status') || '').toLowerCase().trim();
+    const cardYear = (card.getAttribute('data-year') || '').toLowerCase();
 
     const matchesQuery = !query || text.includes(query);
     const matchesCompany = company === 'all' || cardCompany.includes(company);
     const matchesStatus = status === 'all' || cardStatus.includes(status);
+    const matchesYear = matchesYearFilter(yearFilter, cardYear);
 
-    const show = matchesQuery && matchesCompany && matchesStatus;
+    const show = matchesQuery && matchesCompany && matchesStatus && matchesYear;
     card.style.display = show ? 'flex' : 'none';
     if (show) visibleCards++;
   });
@@ -4712,10 +5016,13 @@ window.filterTeacherJournals = function() {
   const searchInput = document.getElementById('teacherJournalSearch');
   const studentFilter = document.getElementById('teacherJournalStudentFilter');
   const statusFilter = document.getElementById('teacherJournalStatusFilter');
+  const yearEl = document.getElementById('teacherJournalYearFilter');
 
   const query = (searchInput?.value || '').toLowerCase().trim();
   const selectedStudent = studentFilter?.value || 'all';
   const selectedStatus = statusFilter?.value || 'all';
+  const selectedYear = (yearEl?.value || getTeacherSavedYear('journals')).toLowerCase().trim();
+  if (yearEl) setTeacherSavedYear('journals', yearEl.value);
 
   // 1. Filter Grouped Cards
   const cards = document.querySelectorAll('.student-journal-card[data-student]');
@@ -4730,12 +5037,14 @@ window.filterTeacherJournals = function() {
     let matchingRowCount = 0;
     rows.forEach(row => {
       const rowStatus = row.getAttribute('data-status') || '';
+      const rowYear = row.getAttribute('data-year') || '';
       const rowSearch = (row.getAttribute('data-search') || row.textContent).toLowerCase();
 
       const matchesStatus = selectedStatus === 'all' || rowStatus === selectedStatus;
+      const matchesYear = matchesYearFilter(selectedYear, rowYear);
       const matchesQuery = !query || rowSearch.includes(query);
 
-      if (matchesStatus && matchesQuery) {
+      if (matchesStatus && matchesYear && matchesQuery) {
         row.style.display = '';
         matchingRowCount++;
       } else {
@@ -4761,13 +5070,15 @@ window.filterTeacherJournals = function() {
   masterRows.forEach(row => {
     const rowStudent = row.getAttribute('data-student') || '';
     const rowStatus = row.getAttribute('data-status') || '';
+    const rowYear = row.getAttribute('data-year') || '';
     const rowSearch = (row.getAttribute('data-search') || row.textContent).toLowerCase();
 
     const matchesStudent = selectedStudent === 'all' || rowStudent === selectedStudent;
     const matchesStatus = selectedStatus === 'all' || rowStatus === selectedStatus;
+    const matchesYear = matchesYearFilter(selectedYear, rowYear);
     const matchesQuery = !query || rowSearch.includes(query);
 
-    if (matchesStudent && matchesStatus && matchesQuery) {
+    if (matchesStudent && matchesStatus && matchesYear && matchesQuery) {
       row.dataset.filtered = 'true';
     } else {
       row.dataset.filtered = 'false';
@@ -10559,22 +10870,38 @@ window.saveTeacherPreferences = function(isAuto = false) {
 // TEACHER / MONITOR MOA MANAGEMENT HANDLERS
 // ==========================================
 
+window.teacherFilterMoaSubmissions = function() {
+  const yearEl = document.getElementById('teacherMoaSubYearFilter');
+  const yearFilter = (yearEl?.value || getTeacherSavedYear('moa_submissions')).toLowerCase().trim();
+  if (yearEl) setTeacherSavedYear('moa_submissions', yearEl.value);
+  const rows = document.querySelectorAll('#teacherMoaSubmissionsTbody tr[data-moa-sub-row]');
+  rows.forEach(row => {
+    const rowYear = (row.getAttribute('data-year') || '').toLowerCase();
+    row.style.display = matchesYearFilter(yearFilter, rowYear) ? '' : 'none';
+  });
+};
+
 window.teacherFilterMoa = function() {
   const query = (document.getElementById('teacherMoaSearchInput')?.value || '').toLowerCase().trim();
   const statusFilter = (document.getElementById('teacherMoaStatusFilter')?.value || 'all').toLowerCase().trim();
+  const yearEl = document.getElementById('teacherMoaYearFilter');
+  const yearFilter = (yearEl?.value || getTeacherSavedYear('moa_directory')).toLowerCase().trim();
+  if (yearEl) setTeacherSavedYear('moa_directory', yearEl.value);
   const rows = document.querySelectorAll('#teacherMoaTableBody tr[data-moa-row]');
   
   rows.forEach(row => {
     const text = row.textContent.toLowerCase();
     const rowStatus = (row.getAttribute('data-status') || '').toLowerCase();
+    const rowYear = (row.getAttribute('data-year') || '').toLowerCase();
     
     const matchesQuery = !query || text.includes(query);
     const matchesStatus = statusFilter === 'all' || 
       (statusFilter === 'active' && (rowStatus === 'active' || rowStatus === 'compliant')) ||
       (statusFilter === 'pending' && rowStatus.includes('pending')) ||
       (statusFilter === 'expired' && rowStatus.includes('expired'));
+    const matchesYear = matchesYearFilter(yearFilter, rowYear);
       
-    row.style.display = (matchesQuery && matchesStatus) ? '' : 'none';
+    row.style.display = (matchesQuery && matchesStatus && matchesYear) ? '' : 'none';
   });
 };
 

@@ -52,6 +52,7 @@ export async function getAllEvaluations() {
           teacherRating: Number(r.teacherScore) || 0,
           finalGrade: Number(r.finalGrade) || 0,
           status: r.status === 'completed' ? 'evaluated-sealed' : 'pending-supervisor',
+          schoolYear: r.schoolYear || r.school_year || '',
           sealedAt: r.updatedAt ? r.updatedAt.split(' ')[0] : null,
           documentsComplete: true,
           clearedForGraduation: true

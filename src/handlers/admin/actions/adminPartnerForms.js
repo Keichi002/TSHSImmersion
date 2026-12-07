@@ -5,7 +5,7 @@ import { getAllUsers } from '../../../storage/userStorage.js';
 import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord } from '../../../storage/academicStorage.js';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer } from '../../../storage/transferStorage.js';
 import { logAction } from '../../../storage/auditStorage.js';
-import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261206_v16';
+import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261207_v23';
 import { showToast, openInteractiveModal, clearFormErrors, showFormErrors } from '../adminModals.js?v=20261206_v16';
 
 function getUser() { return window.currentUser || null; }

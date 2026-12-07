@@ -1,15 +1,15 @@
 import { openModal, closeModal } from '../../utils/security.js?v=20261205_v2';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../utils/icons.js';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261206_v16';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261207_v23';
 import { getAllUsers } from '../../storage/userStorage.js?v=20261206_v12';
 import { getAllPartners } from '../../storage/partnerStorage.js?v=20261206_v16';
 import { getAllTracks } from '../../storage/trackStorage.js';
 import { getAllAuditLogs } from '../../storage/auditStorage.js';
 import { getAllAcademicRecords } from '../../storage/academicStorage.js?v=20261206_v6';
 import { getAllTransfers } from '../../storage/transferStorage.js';
-import { getAllDtrRecords } from '../../storage/dtrStorage.js';
-import { getAllEvaluations } from '../../storage/evaluationStorage.js';
+import { getAllDtrRecords } from '../../storage/dtrStorage.js?v=20261207_v23';
+import { getAllEvaluations } from '../../storage/evaluationStorage.js?v=20261207_v23';
 import { getAllAnnouncements } from '../../storage/announcementStorage.js?v=20260921_v2';
 import { getSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
@@ -615,8 +615,10 @@ export function renderAdminWorkspace(currentUser, section) {
                 <span class="admin-report-filter-label"><i class="fa-solid fa-calendar-days"></i> School Year</span>
                 <div class="admin-report-select-wrap">
                   <select id="adminReportSy" class="admin-report-control" onchange="window.adminGenerateSelectedReport && window.adminGenerateSelectedReport()">
-                    <option value="2026-2027" selected>2026-2027</option>
-                    <option value="2025-2026">2025-2026</option>
+                    <option value="all" selected>All Years</option>
+                    <option value="2026-2027">SY 2026-2027</option>
+                    <option value="2025-2026">SY 2025-2026</option>
+                    <option value="2024-2025">SY 2024-2025</option>
                   </select>
                 </div>
               </label>

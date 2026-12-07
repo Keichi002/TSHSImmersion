@@ -1,7 +1,8 @@
 import { sanitizeHTML, openModal, closeModal, showToast } from '../../utils/security.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
-import { supervisorState } from './supervisorState.js?v=20261205_v7';
-import { getStudentById, getAppraisalForStudent, renderSectionShell, renderStatusBadge } from './supervisorSections.js?v=20261207_v8';
+import { supervisorState } from './supervisorState.js?v=20261207_v23';
+import { getStudentById, getAppraisalForStudent, renderSectionShell, renderStatusBadge } from './supervisorSections.js?v=20261207_v23';
+import { collectSchoolYearOptions, resolveRecordSchoolYear, matchesYearFilter, renderYearOptionsHtml } from '../../utils/yearFilter.js?v=20261207_v23';
 
 const SUPERVISOR_COMPETENCY_DOMAINS = [
   'Nature of the Business',
@@ -108,7 +109,16 @@ export function getAppraisalStatus(student, appraisal) {
 function renderSupervisorAppraisals(currentUser) {
   if (!currentUser || currentUser.role !== 'supervisor') return '';
 
-  const students = supervisorState.students || [];
+  const allStudents = supervisorState.students || [];
+  const evalYearFilter = String(window.__supervisorEvalYear || supervisorState.appraisalYearFilter || 'all').trim();
+  const evalYears = collectSchoolYearOptions(allStudents, s => {
+    const ap = getAppraisalForStudent(s.id);
+    return [s.schoolYear, ap?.schoolYear, ap?.sealedAt];
+  });
+  const students = allStudents.filter(s => {
+    const ap = getAppraisalForStudent(s.id);
+    return matchesYearFilter(evalYearFilter, s.schoolYear, ap?.schoolYear, ap?.sealedAt, '2026-2027');
+  });
   const completedAppraisals = students.filter(s => {
     const ap = getAppraisalForStudent(s.id);
     return getAppraisalStatus(s, ap) === 'Completed';
@@ -175,7 +185,12 @@ function renderSupervisorAppraisals(currentUser) {
               Evaluate assigned trainees across 12 DepEd competency domains. Click "Evaluate" to open the official evaluation sheet.
             </p>
           </div>
-          <span class="supervisor-badge supervisor-badge-primary">${students.length} Trainees</span>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <select id="supervisorEvalYearFilter" class="form-input supervisor-select" onchange="window.supervisorSetEvalYear && window.supervisorSetEvalYear(this.value)" title="Filter by School Year" style="min-width:140px; font-weight:600;">
+              ${renderYearOptionsHtml(evalYears, evalYearFilter, { allLabel: 'All Years', prefix: 'SY ' })}
+            </select>
+            <span class="supervisor-badge supervisor-badge-primary">${students.length} Trainees</span>
+          </div>
         </div>
 
         <div class="supervisor-table-wrap" style="overflow-x: auto; -webkit-overflow-scrolling: touch; width: 100%;">

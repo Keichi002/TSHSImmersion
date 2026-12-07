@@ -1,5 +1,5 @@
 /**
- * teacherPortfolio.js
+ * teacherPortfolio.js?v=20261207_v23
  * Teacher / Work Immersion Coordinator: Digital Portfolio Progress & Clearance Handler
  * 
  * Capabilities:
@@ -24,7 +24,7 @@ import {
   getTeacherAdvisoryStudentNames,
   getTeacherAdvisoryStudentsWithAccounts,
   getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261207_v18';
+} from './teacherData.js?v=20261207_v23';
 import { BRIDGE_EVENTS, emitBridgeEvent } from '../../storage/connectivityBridge.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 

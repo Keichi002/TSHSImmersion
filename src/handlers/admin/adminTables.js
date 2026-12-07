@@ -6,8 +6,8 @@ import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStor
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../storage/auditStorage.js';
 import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../storage/academicStorage.js?v=20261206_v6';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../storage/transferStorage.js';
-import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js';
-import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../storage/evaluationStorage.js';
+import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js?v=20261207_v23';
+import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../storage/evaluationStorage.js?v=20261207_v23';
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20260921_v2';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
@@ -15,6 +15,50 @@ import { faIcon, resolveIconKey, avatarDataUri } from '../../utils/icons.js';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261123_v2';
 import { purgeLocalStudentCaches } from '../../utils/studentBulkCleanup.js';
 import { BRIDGE_EVENTS, emitBridgeEvent } from '../../storage/connectivityBridge.js';
+import {
+  collectSchoolYearOptions,
+  resolveRecordSchoolYear,
+  matchesYearFilter,
+  renderYearOptionsHtml
+} from '../../utils/yearFilter.js?v=20261207_v23';
+
+function extractAdminRowSchoolYear(row, entityType = 'generic') {
+  if (!row) return '';
+  const candidates = [];
+  if (row._academic) {
+    candidates.push(row._academic.schoolYear, row._academic.school_year, row._academic.createdAt);
+  }
+  if (row._user) {
+    candidates.push(row._user.schoolYear, row._user.school_year, row._user.createdAt, row._user.created_at);
+  }
+  if (row._evaluation) {
+    candidates.push(row._evaluation.schoolYear, row._evaluation.school_year, row._evaluation.sealedAt, row._evaluation.updatedAt, row._evaluation.createdAt);
+  }
+  if (row._partner) {
+    candidates.push(row._partner.schoolYear, row._partner.school_year, row._partner.dateSigned, row._partner.date_signed, row._partner.createdAt, row._partner.created_at, row._partner.updatedAt);
+  }
+  if (row._transfer) {
+    candidates.push(row._transfer.schoolYear, row._transfer.school_year, row._transfer.dateSubmitted, row._transfer.createdAt, row._transfer.created_at);
+  }
+  if (row._announcement) {
+    candidates.push(row._announcement.schoolYear, row._announcement.school_year, row._announcement.createdAt, row._announcement.created_at);
+  }
+  if (row._log) {
+    candidates.push(row._log.schoolYear, row._log.createdAt, row._log.created_at);
+  }
+  if (Array.isArray(row)) {
+    row.forEach((cell) => {
+      if (typeof cell === 'string' && /\b20\d{2}\b/.test(cell)) {
+        candidates.push(cell);
+      }
+    });
+  }
+  const resolved = resolveRecordSchoolYear(...candidates);
+  if (resolved) return resolved;
+  const rRole = String(row._user?.role || '').toLowerCase().trim();
+  if (entityType === 'user' && rRole === 'student') return '2026-2027';
+  return '';
+}
 
 function escapeHtml(value) {
   const AMP = '&' + 'amp;';
@@ -196,16 +240,17 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
   adminTableSeq += 1;
   const tableId = 'adminTable' + adminTableSeq;
 
-  const availableSchoolYears = new Set(['2026-2027', '2025-2026', '2024-2025']);
-  if (entityType === 'user') {
-    rows.forEach(r => {
-      const sy = r._user?.schoolYear || r._user?.school_year;
-      if (sy && typeof sy === 'string' && sy.trim()) {
-        availableSchoolYears.add(sy.trim());
-      }
-    });
+  const syScopeKey = `${entityType}:${String(sectionName || '').toLowerCase().trim()}`;
+  if (typeof window !== 'undefined') {
+    window.__adminActiveSyBySection = window.__adminActiveSyBySection || {};
   }
-  const sortedSchoolYears = Array.from(availableSchoolYears).sort().reverse();
+  const activeSyFilter = String((typeof window !== 'undefined' ? window.__adminActiveSyBySection[syScopeKey] : '') || 'all').trim();
+
+  const sortedSchoolYears = collectSchoolYearOptions(rows, (r) => {
+    const rowSy = extractAdminRowSchoolYear(r, entityType);
+    return rowSy ? [rowSy] : [];
+  });
+  const syOptionsHtml = renderYearOptionsHtml(sortedSchoolYears, activeSyFilter, { allLabel: 'All Years', prefix: 'SY ' });
 
   const getActionButtons = (type, rowData = null) => {
     switch (type) {
@@ -390,11 +435,12 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
       </div>
       <div class="admin-toolbar">
         <input type="text" id="${tableId}-search" placeholder="${entityType === 'academic' ? 'Search strand or section...' : 'Search entries...'}" oninput="${entityType === 'academic' ? `window.adminAcademicTableSearch ? window.adminAcademicTableSearch('${tableId}', this.value) : window.adminTableRefresh('${tableId}')` : `window.adminTableRefresh('${tableId}')`}" />
-        ${entityType === 'user' ? `
-          <select id="${tableId}-school-year-filter" class="admin-role-select" onchange="window.adminTableFilterSchoolYear('${tableId}', this.value)" title="Select School Year" style="min-width: 140px; font-weight: 600;">
-            <option value="all">All School Years</option>
-            ${sortedSchoolYears.map(sy => `<option value="${escapeHtml(sy)}">SY ${escapeHtml(sy)}</option>`).join('')}
+        ${entityType !== 'report' ? `
+          <select id="${tableId}-school-year-filter" class="admin-role-select admin-year-select" data-sy-scope="${escapeHtml(syScopeKey)}" onchange="window.adminTableFilterSchoolYear('${tableId}', this.value)" title="Filter by School Year" style="min-width: 145px; font-weight: 600;">
+            ${syOptionsHtml}
           </select>
+        ` : ''}
+        ${entityType === 'user' ? `
           <select id="${tableId}-role-filter" class="admin-role-select" onchange="window.adminTableFilterRole('${tableId}', this.value)" title="Select Role" style="min-width: 115px;">
             <option value="all" ${activeUserRole === 'all' ? 'selected' : ''}>All Roles</option>
             <option value="student" ${activeUserRole === 'student' ? 'selected' : ''}>Student</option>
@@ -534,7 +580,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
                 const childRowsHtml = g.sections.map(s => {
                   const isActive = s.status.toLowerCase() === 'active';
                   return `
-                    <tr class="section-row" data-parent="${escapeHtml(g.code)}" data-section-name="${escapeHtml(s.sectionName)}" data-status="${escapeHtml(s.status.toLowerCase())}" data-teacher="${escapeHtml(s.teacherName)}" ${isOpen ? '' : 'hidden'}>
+                    <tr class="section-row" data-parent="${escapeHtml(g.code)}" data-section-name="${escapeHtml(s.sectionName)}" data-status="${escapeHtml(s.status.toLowerCase())}" data-teacher="${escapeHtml(s.teacherName)}" data-sy="${escapeHtml(String(s.schoolYear || '').toLowerCase())}" ${isOpen ? '' : 'hidden'}>
                       <td>
                         <span class="acad-section-badge"><i class="fa-solid fa-users-rectangle"></i> ${escapeHtml(s.sectionName)}</span>
                       </td>
@@ -571,7 +617,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
               const uUsername = row[3] || '';
               const rowRole = String(row._user?.sub_role === 'monitor' || row._user?.role === 'monitor' ? 'monitor' : (row[1] || row._user?.role || '')).toLowerCase().trim();
               const rowRoleKey = String(row._user?.sub_role === 'monitor' || row._user?.role === 'monitor' ? 'monitor' : (row._user?.role || row[1] || '')).replace(/<[^>]+>/g, '').toLowerCase().trim();
-              const rowSchoolYear = String(row._user?.schoolYear || row._user?.school_year || (rowRole === 'student' ? '2026-2027' : '')).toLowerCase();
+              const rowSchoolYear = extractAdminRowSchoolYear(row, entityType).toLowerCase();
               let isVisible = page === 1;
               if (entityType === 'user' && activeUserRole !== 'all') {
                 const matchesRole = rowRole ? (rowRole === activeUserRole || rowRole.startsWith(activeUserRole) || activeUserRole.startsWith(rowRole)) : false;
@@ -579,7 +625,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
                 if (matchesRole) matchedRoleCount++;
               }
               return `
-                <tr data-admin-row="${rowIndex}" data-row-id="${escapeHtml(String(uId))}" data-admin-status="${escapeHtml(rowStatusValue(row))}"${entityType === 'user' ? ` data-admin-role="${escapeHtml(rowRole)}"` : ''}${entityType === 'user' ? ` data-admin-school-year="${escapeHtml(rowSchoolYear)}"` : ''}${!isVisible ? ' style="display:none"' : ''}>
+                <tr data-admin-row="${rowIndex}" data-row-id="${escapeHtml(String(uId))}" data-admin-status="${escapeHtml(rowStatusValue(row))}"${entityType === 'user' ? ` data-admin-role="${escapeHtml(rowRole)}"` : ''} data-admin-school-year="${escapeHtml(rowSchoolYear)}"${!isVisible ? ' style="display:none"' : ''}>
                   ${entityType === 'user' ? `<td style="width: 44px; text-align: center;"><input type="checkbox" class="admin-user-checkbox" data-user-id="${escapeHtml(String(uId))}" data-username="${escapeHtml(String(uUsername))}" data-name="${escapeHtml(String(row[0] || ''))}" data-email="${escapeHtml(String(row[2] || ''))}" data-role="${escapeHtml(String(row[1] || ''))}" data-role-key="${escapeHtml(rowRoleKey)}" onchange="window.adminUpdateSelectedUserCount('${tableId}')" /></td>` : ''}
                   ${row.map((cell, idx) => {
                     const isLast = idx === row.length - 1;
@@ -903,6 +949,8 @@ export function adminAcademicTableSearch(tableId, rawQuery = '') {
   const statusFilter = (statusFilterEl?.value || 'all').toLowerCase();
   const strandFilterEl = document.getElementById(`${tableId}-strand-filter`);
   const strandFilter = (strandFilterEl?.value || 'all').toLowerCase();
+  const syFilterEl = document.getElementById(`${tableId}-school-year-filter`);
+  const syFilter = (syFilterEl?.value || 'all').toLowerCase();
   window.__adminActiveStrandFilter = strandFilter;
   try {
     sessionStorage.setItem('capstone_admin_strand_filter', strandFilter);
@@ -930,11 +978,13 @@ export function adminAcademicTableSearch(tableId, rawQuery = '') {
       const secName = (cRow.dataset.sectionName || '').toLowerCase();
       const teacher = (cRow.dataset.teacher || '').toLowerCase();
       const status = (cRow.dataset.status || '').toLowerCase();
+      const cSy = (cRow.dataset.sy || '').toLowerCase();
 
       const matchStatus = statusFilter === 'all' || status === statusFilter;
-      const matchSearch = !q || strandCode.includes(q) || strandName.includes(q) || secName.includes(q) || teacher.includes(q);
+      const matchSy = syFilter === 'all' || matchesYearFilter(syFilter, cSy);
+      const matchSearch = !q || strandCode.includes(q) || strandName.includes(q) || secName.includes(q) || teacher.includes(q) || cSy.includes(q);
 
-      if (matchStatus && matchSearch) {
+      if (matchStatus && matchSy && matchSearch) {
         cRow.style.display = '';
         matchingChildren++;
       } else {
@@ -945,7 +995,7 @@ export function adminAcademicTableSearch(tableId, rawQuery = '') {
     const strandMatches = !q || strandCode.includes(q) || strandName.includes(q);
     const hasVisibleChildren = matchingChildren > 0;
 
-    if (hasVisibleChildren || (strandMatches && statusFilter === 'all')) {
+    if (hasVisibleChildren || (strandMatches && statusFilter === 'all' && syFilter === 'all')) {
       pRow.style.display = '';
       visibleGroups++;
       // If user is searching, auto-expand matching strand
@@ -1036,10 +1086,14 @@ export function adminTableRefresh(tableId, targetPage = null) {
 
     let okSy = true;
     if (sySelect && syVal !== 'all') {
-      if (ro === 'student') {
-        okSy = (!rowSy || rowSy === syVal || rowSy === 'all');
+      if (roleSelect) {
+        if (ro === 'student') {
+          okSy = matchesYearFilter(syVal, rowSy || '2026-2027');
+        } else {
+          okSy = (!rowSy || matchesYearFilter(syVal, rowSy));
+        }
       } else {
-        okSy = true;
+        okSy = matchesYearFilter(syVal, rowSy);
       }
     }
 
@@ -1124,6 +1178,16 @@ export function adminTableFilterSchoolYear(tableId, sy) {
   const select = document.getElementById(`${tableId}-school-year-filter`);
   if (select) {
     select.value = normSy;
+    const scopeKey = select.dataset.syScope;
+    if (scopeKey && typeof window !== 'undefined') {
+      window.__adminActiveSyBySection = window.__adminActiveSyBySection || {};
+      window.__adminActiveSyBySection[scopeKey] = normSy;
+    }
+  }
+  const table = document.getElementById(tableId);
+  if (table && table.querySelector('tr.strand-row') && typeof window.adminAcademicTableSearch === 'function') {
+    window.adminAcademicTableSearch(tableId);
+    return;
   }
   adminTablePages[tableId] = 1;
   adminTableRefresh(tableId, 1);
@@ -1532,11 +1596,16 @@ async function setupReportsAnalyticsListeners() {
   const typeSelect = document.getElementById('adminReportType');
   const searchInput = document.getElementById('adminReportSearch');
   const strandSelect = document.getElementById('adminReportStrand');
+  const sySelect = document.getElementById('adminReportSy');
   const companySelect = document.getElementById('adminReportCompany');
   const placementSelect = document.getElementById('adminReportPlacement');
 
   if (!typeSelect || typeSelect.dataset.reportsSetupDone === 'true') return;
   typeSelect.dataset.reportsSetupDone = 'true';
+
+  if (sySelect && typeof window !== 'undefined' && window.__adminReportSyFilter) {
+    sySelect.value = window.__adminReportSyFilter;
+  }
 
   // 1. Populate real partner companies from database into #adminReportCompany
   try {
@@ -1557,13 +1626,27 @@ async function setupReportsAnalyticsListeners() {
 
   // 2. Attach event listeners
   const onFilterChange = () => {
+    if (sySelect && typeof window !== 'undefined') {
+      window.__adminReportSyFilter = sySelect.value || 'all';
+    }
     refreshReportsTable();
   };
 
   typeSelect.onchange = onFilterChange;
   if (strandSelect) strandSelect.onchange = onFilterChange;
+  if (sySelect) sySelect.onchange = onFilterChange;
   if (companySelect) companySelect.onchange = onFilterChange;
   if (placementSelect) placementSelect.onchange = onFilterChange;
+  if (typeof window !== 'undefined') {
+    window.adminGenerateSelectedReport = onFilterChange;
+    window.adminOnReportTypeChange = onFilterChange;
+    window.adminFilterReportRows = () => {
+      clearTimeout(reportsDebounceTimer);
+      reportsDebounceTimer = setTimeout(() => {
+        refreshReportsTable();
+      }, 200);
+    };
+  }
 
   if (searchInput) {
     searchInput.oninput = () => {
@@ -1582,6 +1665,7 @@ async function refreshReportsTable() {
   const typeSelect = document.getElementById('adminReportType');
   const searchInput = document.getElementById('adminReportSearch');
   const strandSelect = document.getElementById('adminReportStrand');
+  const sySelect = document.getElementById('adminReportSy');
   const companySelect = document.getElementById('adminReportCompany');
   const placementSelect = document.getElementById('adminReportPlacement');
 
@@ -1590,6 +1674,7 @@ async function refreshReportsTable() {
   const reportType = typeSelect.value || 'roster';
   const searchQuery = (searchInput?.value || '').trim().toLowerCase();
   const strandFilter = (strandSelect?.value || 'all').toLowerCase();
+  const syFilter = (sySelect?.value || 'all').toLowerCase();
   const companyFilter = (companySelect?.value || 'all').toLowerCase();
   const placementFilter = (placementSelect?.value || 'all').toLowerCase();
 
@@ -1612,11 +1697,35 @@ async function refreshReportsTable() {
       getAllDtrRecords().catch(() => [])
     ]);
 
-    const students = Array.isArray(studentsRes?.data) ? studentsRes.data : (Array.isArray(studentsRes) ? studentsRes : []);
-    const partners = Array.isArray(partnersRes) ? partnersRes : [];
-    const evals = Array.isArray(evalsRes) ? evalsRes : [];
-    const files = Array.isArray(filesRes?.data) ? filesRes.data : (Array.isArray(filesRes) ? filesRes : []);
-    const dtrs = Array.isArray(dtrRes) ? dtrRes : [];
+    const rawStudents = Array.isArray(studentsRes?.data) ? studentsRes.data : (Array.isArray(studentsRes) ? studentsRes : []);
+    const rawPartners = Array.isArray(partnersRes) ? partnersRes : [];
+    const rawEvals = Array.isArray(evalsRes) ? evalsRes : [];
+    const rawFiles = Array.isArray(filesRes?.data) ? filesRes.data : (Array.isArray(filesRes) ? filesRes : []);
+    const rawDtrs = Array.isArray(dtrRes) ? dtrRes : [];
+
+    if (sySelect) {
+      const discoveredYears = collectSchoolYearOptions(
+        [...rawStudents, ...rawPartners, ...rawEvals, ...rawFiles, ...rawDtrs],
+        (item) => [item?.school_year, item?.schoolYear, item?.shiftDate, item?.date, item?.dateSigned, item?.uploaded_at, item?.uploadedAt, item?.sealedAt, item?.updatedAt, item?.created_at, item?.createdAt]
+      );
+      sySelect.innerHTML = renderYearOptionsHtml(discoveredYears, syFilter, { allLabel: 'All Years', prefix: 'SY ' });
+    }
+
+    const students = syFilter === 'all'
+      ? rawStudents
+      : rawStudents.filter(s => matchesYearFilter(syFilter, s.school_year, s.schoolYear, s.created_at, '2026-2027'));
+    const partners = syFilter === 'all'
+      ? rawPartners
+      : rawPartners.filter(p => matchesYearFilter(syFilter, p.schoolYear, p.school_year, p.dateSigned, p.createdAt));
+    const evals = syFilter === 'all'
+      ? rawEvals
+      : rawEvals.filter(e => matchesYearFilter(syFilter, e.schoolYear, e.school_year, e.sealedAt, e.updatedAt));
+    const files = syFilter === 'all'
+      ? rawFiles
+      : rawFiles.filter(f => matchesYearFilter(syFilter, f.schoolYear, f.school_year, f.uploaded_at, f.uploadedAt, f.createdAt));
+    const dtrs = syFilter === 'all'
+      ? rawDtrs
+      : rawDtrs.filter(d => matchesYearFilter(syFilter, d.schoolYear, d.school_year, d.shiftDate, d.date, d.createdAt));
 
     // Update Report Coverage counts dynamically
     const covRoster = document.getElementById('cov-roster') || document.querySelector('.admin-summary-list div:nth-child(1) strong');
@@ -2086,10 +2195,11 @@ async function refreshReportsTable() {
       tbody.innerHTML = rowsData.map((row, rowIndex) => {
         const statusVal = rowStatusValue(row);
         const meta = row._rowMeta || {};
+        const syAttrVal = syFilter !== 'all' ? syFilter : extractAdminRowSchoolYear(row, 'report');
         const titleAttr = meta.title ? `data-record-title="${escapeHtml(meta.title)}"` : '';
         const detailsAttr = meta.details ? `data-record-details="${escapeHtml(JSON.stringify(meta.details))}"` : '';
         return `
-          <tr data-admin-row="${rowIndex}" data-admin-status="${escapeHtml(statusVal)}" ${titleAttr} ${detailsAttr}>
+          <tr data-admin-row="${rowIndex}" data-admin-status="${escapeHtml(statusVal)}" data-admin-school-year="${escapeHtml(syAttrVal)}" ${titleAttr} ${detailsAttr}>
             ${row.map((cell, idx) => {
               if (cell && typeof cell === 'object' && cell.html) return `<td>${cell.html}</td>`;
               const isLast = idx === row.length - 1;

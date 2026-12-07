@@ -6,12 +6,12 @@ import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStor
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../storage/auditStorage.js';
 import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../storage/academicStorage.js?v=20261206_v6';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../storage/transferStorage.js';
-import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js';
-import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../storage/evaluationStorage.js';
+import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js?v=20261207_v23';
+import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../storage/evaluationStorage.js?v=20261207_v23';
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20260921_v2';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
-import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole } from './adminTables.js?v=20261206_v16';
+import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261207_v23';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261123_v2';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
@@ -36,18 +36,26 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
     window.dispatchEvent(new CustomEvent('admin:navigate-section', { detail: { section: sectionName } }));
   };
 
-  const roleSelect = workspace.querySelector('.admin-role-select[id$="-role-filter"]');
-  if (roleSelect) {
-    const tableId = roleSelect.id.replace('-role-filter', '');
+  workspace.querySelectorAll('.admin-table-card tbody[id]').forEach((tbodyEl) => {
+    const tId = tbodyEl.id;
+    const roleEl = document.getElementById(`${tId}-role-filter`);
+    const syEl = document.getElementById(`${tId}-school-year-filter`);
+    const strandEl = document.getElementById(`${tId}-strand-filter`);
     const activeRole = window.__adminActiveRoleFilter || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('capstone_admin_user_role_filter') : null);
-    if (activeRole && activeRole !== 'all') {
+    if (roleEl && activeRole && activeRole !== 'all') {
       if (typeof adminTableFilterRole === 'function') {
-        adminTableFilterRole(tableId, activeRole);
+        adminTableFilterRole(tId, activeRole);
       } else if (typeof window.adminTableFilterRole === 'function') {
-        window.adminTableFilterRole(tableId, activeRole);
+        window.adminTableFilterRole(tId, activeRole);
+      }
+    } else if ((syEl && syEl.value !== 'all') || (strandEl && strandEl.value !== 'all')) {
+      if (typeof adminTableInit === 'function') {
+        adminTableInit(tId);
+      } else if (typeof window.adminTableInit === 'function') {
+        window.adminTableInit(tId);
       }
     }
-  }
+  });
 
   workspace.querySelectorAll('[data-admin-action]').forEach((button) => {
     if (button.dataset.adminActionBound === 'true') return;
@@ -1757,7 +1765,7 @@ export async function ensureDatabaseReady(force = false) {
           const dDate = t.dateSubmitted || t.created_at || '—';
           const dStatus = t.status ? (t.status.charAt(0).toUpperCase() + t.status.slice(1)) : 'Pending';
           const initials = sName.split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() || 'ST';
-          return [
+          const trRow = [
             {
               html: `<div class="table-user-name-cell"><div class="table-user-avatar">${initials}</div><div><strong class="user-display-name">${escapeHtml(sName)}</strong><span class="user-subtext">${escapeHtml(sStrand)} &bull; ID: ${escapeHtml(sId)}</span></div></div>`
             },
@@ -1771,6 +1779,9 @@ export async function ensureDatabaseReady(force = false) {
             dStatus,
             'Manage'
           ];
+          trRow._transfer = t;
+          trRow._id = t.id;
+          return trRow;
         })
       };
       user.config.sections['Host Company Change Requests'].summaryCards = [
@@ -1815,16 +1826,21 @@ export async function ensureDatabaseReady(force = false) {
     if (user.config?.sections?.['Performance Evaluation']) {
       user.config.sections['Performance Evaluation'].table = {
         columns: ['Student Details', 'Strand', 'Host Company', 'Supervisor Rating', 'Teacher Rating', 'Final Grade', 'Status', 'Action'],
-        rows: (evaluations || []).map(e => [
-          e.studentName || e.student_name || 'Student',
-          e.strand || '—',
-          e.hostCompany || e.host_company || 'Unassigned',
-          e.supervisorRating ? `${e.supervisorRating} (60%)` : '—',
-          e.teacherRating ? `${e.teacherRating} (40%)` : '—',
-          String(e.finalGrade ?? e.final_grade ?? '—'),
-          e.status ? (e.status === 'evaluated-sealed' ? 'Sealed' : e.status.charAt(0).toUpperCase() + e.status.slice(1)) : 'Pending',
-          'Manage'
-        ])
+        rows: (evaluations || []).map(e => {
+          const evRow = [
+            e.studentName || e.student_name || 'Student',
+            e.strand || '—',
+            e.hostCompany || e.host_company || 'Unassigned',
+            e.supervisorRating ? `${e.supervisorRating} (60%)` : '—',
+            e.teacherRating ? `${e.teacherRating} (40%)` : '—',
+            String(e.finalGrade ?? e.final_grade ?? '—'),
+            e.status ? (e.status === 'evaluated-sealed' ? 'Sealed' : e.status.charAt(0).toUpperCase() + e.status.slice(1)) : 'Pending',
+            'Manage'
+          ];
+          evRow._evaluation = e;
+          evRow._id = e.id;
+          return evRow;
+        })
       };
       user.config.sections['Performance Evaluation'].summaryCards = [
         { icon: 'students', label: 'Total Students for Grading', value: String(evaluations.length || 1) },
@@ -1892,7 +1908,7 @@ export async function ensureDatabaseReady(force = false) {
           const description = l.details || `Executed ${actionTitle} on ${moduleName}`;
           const ipAddr = l.ipAddress || l.ip_address || '127.0.0.1 (Localhost)';
 
-          return [
+          const logRow = [
             timeFormatted,
             actorName,
             actorEmail,
@@ -1902,6 +1918,9 @@ export async function ensureDatabaseReady(force = false) {
             description,
             ipAddr
           ];
+          logRow._log = l;
+          logRow._id = l.id;
+          return logRow;
         })
       };
 

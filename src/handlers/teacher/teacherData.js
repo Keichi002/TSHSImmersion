@@ -602,6 +602,7 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
             prof.lrn || '',
             prof.track || '',
             prof.section || '',
+            prof.schoolYear || '',
             prof.company || '',
             prof.email || '',
             prof.photo || '',
@@ -749,7 +750,8 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           verified: isRecVerified,
           teacherStatus: dbRec.teacherStatus || dbRec.teacher_status || 'pending',
           reason: lateReason || dbRec.reason || null,
-          lateReason: lateReason
+          lateReason: lateReason,
+          schoolYear: dbRec.schoolYear || dbRec.school_year || ''
         };
         if (idx >= 0) {
           records[idx] = { ...records[idx], ...formatted };
@@ -795,6 +797,8 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           supervisorRemarks: dbJ.supervisorRemarks || dbJ.supervisor_remarks,
           teacherRemarks: dbJ.teacherRemarks || dbJ.teacher_remarks,
           status: dbJ.status || 'pending',
+          schoolYear: dbJ.schoolYear || dbJ.school_year || '',
+          createdAt: dbJ.createdAt || dbJ.created_at || '',
           syncedForTeacher: teacherUserLower
         };
         journals.push(formatted);
@@ -823,7 +827,9 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
             teacherScore: parseFloat(dbEv.teacherScore || 0),
             finalGrade: parseFloat(dbEv.finalGrade || 0),
             status: dbEv.status || 'completed',
-            remarks: dbEv.remarks || ''
+            remarks: dbEv.remarks || '',
+            schoolYear: dbEv.schoolYear || dbEv.school_year || '',
+            updatedAt: dbEv.updatedAt || dbEv.updated_at || ''
           };
         }
       });
@@ -848,6 +854,7 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           justification: dbTr.justification,
           status: dbTr.status ? (dbTr.status.charAt(0).toUpperCase() + dbTr.status.slice(1)) : 'Pending',
           remarks: dbTr.remarks || '',
+          schoolYear: dbTr.schoolYear || dbTr.school_year || '',
           createdAt: dbTr.createdAt || dbTr.created_at
         };
         if (idx >= 0) {

@@ -22,6 +22,7 @@ export async function getAllDtrRecords() {
           studentId: r.lrn || r.studentId || r.username || '',
           lrn: r.lrn || '',
           shiftDate: r.date || r.shift_date || r.shiftDate || '',
+          schoolYear: r.schoolYear || r.school_year || '',
           hostCompany: r.companyName || r.company_name || r.hostCompany || '',
           timeIn: r.timeIn || r.time_in || '08:00',
           timeOut: r.timeOut || r.time_out || '17:00',

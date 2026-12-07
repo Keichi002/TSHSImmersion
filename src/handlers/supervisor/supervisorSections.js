@@ -3,10 +3,11 @@ import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { getAnnouncementsForRole } from '../../storage/announcementStorage.js?v=20261128_v7';
-import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261207_v8';
-import { supervisorState } from './supervisorState.js?v=20261205_v7';
+import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261207_v23';
+import { supervisorState } from './supervisorState.js?v=20261207_v23';
 import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261206_v15';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
+import { collectSchoolYearOptions, resolveRecordSchoolYear, matchesYearFilter, renderYearOptionsHtml } from '../../utils/yearFilter.js?v=20261207_v23';
 
 function renderSectionShell(title, intro, content) {
   return `
@@ -351,6 +352,8 @@ function renderAssignedStudents(currentUser) {
   window.__supervisorSelectedDtrStudent = '';
   const query = String(window.__supervisorStudentSearch || supervisorState.studentSearch || '').trim().toLowerCase();
   const placementFilter = window.__supervisorPlacementFilter || supervisorState.studentPlacementFilter || 'all';
+  const studentYearFilter = String(window.__supervisorStudentYear || supervisorState.studentYearFilter || 'all').trim();
+  const studentYears = collectSchoolYearOptions(supervisorState.students, s => [s.schoolYear, '2026-2027']);
 
   const currentCompany = currentUser.companyAssignment || currentUser.company || 'your company';
 
@@ -372,7 +375,9 @@ function renderAssignedStudents(currentUser) {
       (placementFilter === 'completed' && effectiveStatus === 'completed') ||
       (placementFilter === 'assigned' && effectiveStatus === 'assigned');
 
-    return matchesQuery && matchesPlacement;
+    const matchesYear = matchesYearFilter(studentYearFilter, student.schoolYear, '2026-2027');
+
+    return matchesQuery && matchesPlacement && matchesYear;
   });
 
   const content = `
@@ -386,6 +391,9 @@ function renderAssignedStudents(currentUser) {
           ${faIcon('magnifying-glass', 'solid')}
           <input id="supervisorStudentSearch" class="form-input" type="text" placeholder="Search by name, LRN, strand, or teacher adviser..." value="${sanitizeHTML(window.__supervisorStudentSearch || supervisorState.studentSearch || '')}" />
         </div>
+        <select id="supervisorStudentYearFilter" class="form-input supervisor-select" title="Filter by School Year">
+          ${renderYearOptionsHtml(studentYears, studentYearFilter, { allLabel: 'All Years', prefix: 'SY ' })}
+        </select>
         <select id="supervisorPlacementFilter" class="form-input supervisor-select">
           <option value="all" ${placementFilter === 'all' ? 'selected' : ''}>All Placement States</option>
           <option value="active" ${placementFilter === 'active' ? 'selected' : ''}>Active / In Progress</option>
@@ -414,9 +422,10 @@ function renderAssignedStudents(currentUser) {
               const required = Number(student.requiredHours) || 80;
               const progressPct = Math.min(100, Math.round((rendered / required) * 100));
               const gpaVal = student.gpa || student.finalGrade || '—';
+              const stYear = resolveRecordSchoolYear(student.schoolYear, '2026-2027');
 
               return `
-              <tr>
+              <tr data-year="${sanitizeHTML(stYear).toLowerCase()}">
                 <td>
                   <div class="table-user-name-cell" style="display: flex; align-items: center; gap: 10px;">
                     <div class="table-user-avatar" style="width: 32px; height: 32px; border-radius: 50%; background: #2563eb; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 700; flex-shrink: 0;">${initials}</div>
@@ -489,6 +498,7 @@ function renderDtrVerification(currentUser) {
   const selectedStudent = String(window.__supervisorSelectedDtrStudent || supervisorState.selectedDtrStudent || '').trim();
   const query = selectedStudent ? '' : String(window.__supervisorDtrSearch || supervisorState.dtrSearch || '').trim().toLowerCase();
   const statusFilter = window.__supervisorDtrStatus || supervisorState.dtrStatusFilter || 'all';
+  const dtrYearFilter = String(window.__supervisorDtrYear || supervisorState.dtrYearFilter || 'all').trim();
 
   const scopedRecords = selectedStudent
     ? supervisorState.dtrRecords.filter((record) => {
@@ -498,10 +508,13 @@ function renderDtrVerification(currentUser) {
       })
     : supervisorState.dtrRecords;
 
+  const dtrYears = collectSchoolYearOptions(scopedRecords, r => [r.schoolYear, r.shiftDate]);
+
   const filtered = scopedRecords.filter((record) => {
     const matchesQuery = !query || String(record.studentName || '').toLowerCase().includes(query);
     const matchesStatus = statusFilter === 'all' || String(record.verificationStatus || '').toLowerCase() === statusFilter.toLowerCase();
-    return matchesQuery && matchesStatus;
+    const matchesYear = matchesYearFilter(dtrYearFilter, record.schoolYear, record.shiftDate);
+    return matchesQuery && matchesStatus && matchesYear;
   });
 
   const pendingCount = scopedRecords.filter((r) => String(r.verificationStatus || '').toLowerCase() === 'pending').length;
@@ -528,6 +541,9 @@ function renderDtrVerification(currentUser) {
             <input id="supervisorDtrSearch" class="form-input" type="text" placeholder="Search by student name..." value="${sanitizeHTML(window.__supervisorDtrSearch || supervisorState.dtrSearch || '')}" />
           </div>
         `}
+        <select id="supervisorDtrYear" class="form-input supervisor-select" title="Filter by School Year">
+          ${renderYearOptionsHtml(dtrYears, dtrYearFilter, { allLabel: 'All Years', prefix: 'SY ' })}
+        </select>
         <select id="supervisorDtrStatus" class="form-input supervisor-select">
           <option value="all" ${statusFilter === 'all' ? 'selected' : ''}>All Verification Statuses</option>
           <option value="pending" ${statusFilter === 'pending' ? 'selected' : ''}>Pending Verification</option>
@@ -555,9 +571,10 @@ function renderDtrVerification(currentUser) {
             ${filtered.length ? filtered.map((record) => {
               const isPending = String(record.verificationStatus || '').toLowerCase() === 'pending';
               const isFlagged = String(record.verificationStatus || '').toLowerCase() === 'flagged';
+              const recYear = resolveRecordSchoolYear(record.schoolYear, record.shiftDate);
 
               return `
-              <tr>
+              <tr data-year="${sanitizeHTML(recYear).toLowerCase()}">
                 <td><strong>${sanitizeHTML(formatDate(record.shiftDate))}</strong></td>
                 <td>
                   <strong style="color: #0f172a; font-size: 14.5px;">${sanitizeHTML(record.studentName)}</strong>
@@ -621,15 +638,31 @@ function renderDtrVerification(currentUser) {
 function renderJournalsAccomplishments(currentUser) {
   if (!currentUser || currentUser.role !== 'supervisor') return '';
   const tab = supervisorState.journalTab || 'daily';
+  const journalYearFilter = String(window.__supervisorJournalYear || supervisorState.journalYearFilter || 'all').trim();
+  const journalYears = collectSchoolYearOptions(
+    [...(supervisorState.journals || []), ...(supervisorState.milestones || [])],
+    item => [item?.schoolYear, item?.entryDate, item?.reportingPeriod]
+  );
+  const filteredJournals = (supervisorState.journals || []).filter(j =>
+    matchesYearFilter(journalYearFilter, j.schoolYear, j.entryDate)
+  );
+  const filteredMilestones = (supervisorState.milestones || []).filter(m =>
+    matchesYearFilter(journalYearFilter, m.schoolYear, m.reportingPeriod)
+  );
 
   const dailyTab = `
     <section class="supervisor-card">
-      <div class="supervisor-card-header">
+      <div class="supervisor-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <h4>${faIcon('book-open', 'solid')} Daily Learning Journals</h4>
-        <span class="supervisor-badge supervisor-badge-primary">${supervisorState.journals.length} Entries</span>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <select id="supervisorJournalYear" class="form-input supervisor-select" onchange="window.supervisorSetJournalYear && window.supervisorSetJournalYear(this.value)" title="Filter by School Year" style="min-width:140px; font-weight:600;">
+            ${renderYearOptionsHtml(journalYears, journalYearFilter, { allLabel: 'All Years', prefix: 'SY ' })}
+          </select>
+          <span class="supervisor-badge supervisor-badge-primary">${filteredJournals.length} Entries</span>
+        </div>
       </div>
       <div class="supervisor-journal-grid">
-        ${supervisorState.journals.length ? supervisorState.journals.map((journal) => `
+        ${filteredJournals.length ? filteredJournals.map((journal) => `
           <article class="supervisor-journal-card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
             <div class="supervisor-journal-head" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9;">
               <div>
@@ -677,9 +710,14 @@ function renderJournalsAccomplishments(currentUser) {
 
   const milestoneTab = `
     <section class="supervisor-card">
-      <div class="supervisor-card-header">
+      <div class="supervisor-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <h4>${faIcon('file-lines', 'solid')} Milestone Accomplishment Reports</h4>
-        <span class="supervisor-badge supervisor-badge-primary">${supervisorState.milestones.length} Reports</span>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <select id="supervisorMilestoneYear" class="form-input supervisor-select" onchange="window.supervisorSetJournalYear && window.supervisorSetJournalYear(this.value)" title="Filter by School Year" style="min-width:140px; font-weight:600;">
+            ${renderYearOptionsHtml(journalYears, journalYearFilter, { allLabel: 'All Years', prefix: 'SY ' })}
+          </select>
+          <span class="supervisor-badge supervisor-badge-primary">${filteredMilestones.length} Reports</span>
+        </div>
       </div>
       <div class="supervisor-table-wrap">
         <table class="supervisor-table">
@@ -693,7 +731,7 @@ function renderJournalsAccomplishments(currentUser) {
             </tr>
           </thead>
           <tbody>
-            ${supervisorState.milestones.length ? supervisorState.milestones.map((milestone) => `
+            ${filteredMilestones.length ? filteredMilestones.map((milestone) => `
               <tr>
                 <td><strong>${sanitizeHTML(milestone.studentName)}</strong></td>
                 <td>${sanitizeHTML(milestone.reportingPeriod)}</td>
@@ -815,7 +853,10 @@ function renderSupervisorMoa(currentUser) {
   const sectionData = currentUser.config?.sections?.MOA || {};
   const welcome = currentUser.config?.sections?.['Dashboard Overview']?.welcome || {};
   const currentCompany = currentUser.companyAssignment || currentUser.company || welcome.company || 'Your Host Company';
-  const submissions = Array.isArray(supervisorState.moaSubmissions) ? supervisorState.moaSubmissions : [];
+  const allSubmissions = Array.isArray(supervisorState.moaSubmissions) ? supervisorState.moaSubmissions : [];
+  const moaYearFilter = String(window.__supervisorMoaYear || supervisorState.moaYearFilter || 'all').trim();
+  const moaYears = collectSchoolYearOptions(allSubmissions, s => [s.schoolYear, s.createdAt]);
+  const submissions = allSubmissions.filter(s => matchesYearFilter(moaYearFilter, s.schoolYear, s.createdAt));
 
   const pendingCount = submissions.filter(s => String(s.status || '').toLowerCase() !== 'received').length;
   const receivedCount = submissions.filter(s => String(s.status || '').toLowerCase() === 'received').length;
@@ -839,9 +880,14 @@ function renderSupervisorMoa(currentUser) {
               Review MOA documents sent by Teachers or Teacher Monitors to your company and click <strong>Receive MOA</strong> to acknowledge receipt.
             </p>
           </div>
-          <button class="btn btn-secondary btn-small" type="button" onclick="window.supervisorRefreshMoa()" style="display:inline-flex; align-items:center; gap:6px; padding:7px 14px; font-size:14px;">
-            <i class="fa-solid fa-rotate" style="color:#2563eb;"></i> Refresh
-          </button>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <select id="supervisorMoaYear" class="form-input supervisor-select" onchange="window.supervisorSetMoaYear && window.supervisorSetMoaYear(this.value)" title="Filter by School Year" style="min-width:140px; font-weight:600;">
+              ${renderYearOptionsHtml(moaYears, moaYearFilter, { allLabel: 'All Years', prefix: 'SY ' })}
+            </select>
+            <button class="btn btn-secondary btn-small" type="button" onclick="window.supervisorRefreshMoa()" style="display:inline-flex; align-items:center; gap:6px; padding:7px 14px; font-size:14px;">
+              <i class="fa-solid fa-rotate" style="color:#2563eb;"></i> Refresh
+            </button>
+          </div>
         </div>
 
         <div class="supervisor-table-wrap" style="overflow-x:auto;">

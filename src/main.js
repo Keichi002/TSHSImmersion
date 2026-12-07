@@ -22,14 +22,14 @@ import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase
-} from './handlers/teacherHandler.js?v=20261207_v22';
+} from './handlers/teacherHandler.js?v=20261207_v23';
 
 import {
   handleSupervisorAction,
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261207_v8';
+} from './handlers/supervisorHandler.js?v=20261207_v23';
 
 import {
   handleAdminAction,
@@ -38,7 +38,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261206_v17';
+} from './handlers/adminHandler.js?v=20261207_v23';
 import './handlers/admin/adminExports.js?v=20261128_v4';
 
 import {

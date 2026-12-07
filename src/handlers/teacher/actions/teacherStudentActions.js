@@ -36,7 +36,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261207_v18';
+} from '../teacherData.js?v=20261207_v23';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,

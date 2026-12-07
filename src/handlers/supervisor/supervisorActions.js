@@ -16,8 +16,8 @@ import {
   sealAppraisal,
   getRecentActivity,
   getSupervisorKpis
-} from '../../storage/supervisorStorage.js?v=20261207_v8';
-import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261207_v8';
+} from '../../storage/supervisorStorage.js?v=20261207_v23';
+import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261207_v23';
 import {
   renderSectionShell,
   renderKpiCard,
@@ -28,9 +28,10 @@ import {
   getDtrForStudent,
   getJournalsForStudent,
   getMilestonesForStudent
-} from './supervisorSections.js?v=20261207_v8';
-import { supervisorState } from './supervisorState.js?v=20261205_v7';
-import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261207_v8';
+} from './supervisorSections.js?v=20261207_v23';
+import { supervisorState } from './supervisorState.js?v=20261207_v23';
+import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261207_v23';
+import { matchesYearFilter } from '../../utils/yearFilter.js?v=20261207_v23';
 import { getMoaSubmissions, receiveMoaSubmission } from '../../storage/moaStorage.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import {
@@ -864,10 +865,12 @@ function refreshSupervisorWorkspace(section) {
 export function bindSupervisorWorkspaceActions() {
   const studentSearch = document.getElementById('supervisorStudentSearch');
   const placementFilter = document.getElementById('supervisorPlacementFilter');
+  const studentYearFilter = document.getElementById('supervisorStudentYearFilter');
 
   const filterStudentsTable = () => {
     const query = (studentSearch?.value || '').trim().toLowerCase();
     const placement = (placementFilter?.value || 'all').toLowerCase();
+    const yearVal = (studentYearFilter?.value || window.__supervisorStudentYear || supervisorState.studentYearFilter || 'all').toLowerCase();
     const rows = Array.from(document.querySelectorAll('.supervisor-table tbody tr'));
     let visibleCount = 0;
 
@@ -875,11 +878,13 @@ export function bindSupervisorWorkspaceActions() {
       if (tr.querySelector('.supervisor-empty-cell')) return;
       const text = tr.textContent.toLowerCase();
       const statusBadge = tr.querySelector('.supervisor-badge')?.textContent.toLowerCase() || '';
+      const rowYear = (tr.getAttribute('data-year') || '').toLowerCase();
 
       const matchesQuery = !query || text.includes(query);
       const matchesPlacement = placement === 'all' || statusBadge.includes(placement);
+      const matchesYear = matchesYearFilter(yearVal, rowYear);
 
-      if (matchesQuery && matchesPlacement) {
+      if (matchesQuery && matchesPlacement && matchesYear) {
         tr.style.display = '';
         visibleCount++;
       } else {
@@ -892,7 +897,7 @@ export function bindSupervisorWorkspaceActions() {
       if (!totalBadge.dataset.origTotal) {
         totalBadge.dataset.origTotal = totalBadge.textContent;
       }
-      totalBadge.textContent = (query || placement !== 'all') ? (visibleCount + ' Found') : (totalBadge.dataset.origTotal || (rows.length + ' Total'));
+      totalBadge.textContent = (query || placement !== 'all' || yearVal !== 'all') ? (visibleCount + ' Found') : (totalBadge.dataset.origTotal || (rows.length + ' Total'));
     }
   };
 
@@ -916,23 +921,38 @@ export function bindSupervisorWorkspaceActions() {
     });
   }
 
+  if (studentYearFilter) {
+    if (window.__supervisorStudentYear) {
+      studentYearFilter.value = window.__supervisorStudentYear;
+    }
+    studentYearFilter.addEventListener('change', (event) => {
+      window.__supervisorStudentYear = event.target.value;
+      supervisorState.studentYearFilter = event.target.value;
+      refreshSupervisorWorkspace(window.__supervisorActiveSection || 'Assigned Student');
+    });
+  }
+
   const dtrSearch = document.getElementById('supervisorDtrSearch');
   const dtrStatus = document.getElementById('supervisorDtrStatus');
+  const dtrYear = document.getElementById('supervisorDtrYear');
 
   const filterDtrTable = () => {
     const query = (dtrSearch?.value || '').trim().toLowerCase();
     const status = (dtrStatus?.value || 'all').toLowerCase();
+    const yearVal = (dtrYear?.value || window.__supervisorDtrYear || supervisorState.dtrYearFilter || 'all').toLowerCase();
     const rows = Array.from(document.querySelectorAll('.supervisor-table tbody tr'));
 
     rows.forEach(tr => {
       if (tr.querySelector('.supervisor-empty-cell')) return;
       const text = tr.textContent.toLowerCase();
       const badges = Array.from(tr.querySelectorAll('.supervisor-badge')).map(b => b.textContent.toLowerCase());
+      const rowYear = (tr.getAttribute('data-year') || '').toLowerCase();
 
       const matchesQuery = !query || text.includes(query);
       const matchesStatus = status === 'all' || badges.some(b => b.includes(status));
+      const matchesYear = matchesYearFilter(yearVal, rowYear);
 
-      if (matchesQuery && matchesStatus) {
+      if (matchesQuery && matchesStatus && matchesYear) {
         tr.style.display = '';
       } else {
         tr.style.display = 'none';
@@ -959,7 +979,36 @@ export function bindSupervisorWorkspaceActions() {
       filterDtrTable();
     });
   }
+
+  if (dtrYear) {
+    if (window.__supervisorDtrYear) {
+      dtrYear.value = window.__supervisorDtrYear;
+    }
+    dtrYear.addEventListener('change', (event) => {
+      window.__supervisorDtrYear = event.target.value;
+      supervisorState.dtrYearFilter = event.target.value;
+      refreshSupervisorWorkspace(window.__supervisorActiveSection || 'Attendance DTR Verification');
+    });
+  }
 }
+
+window.supervisorSetJournalYear = function (yearVal) {
+  window.__supervisorJournalYear = yearVal || 'all';
+  supervisorState.journalYearFilter = yearVal || 'all';
+  refreshSupervisorWorkspace(window.__supervisorActiveSection || 'Accomplishment Report');
+};
+
+window.supervisorSetEvalYear = function (yearVal) {
+  window.__supervisorEvalYear = yearVal || 'all';
+  supervisorState.appraisalYearFilter = yearVal || 'all';
+  refreshSupervisorWorkspace(window.__supervisorActiveSection || 'Evaluation & Feedback');
+};
+
+window.supervisorSetMoaYear = function (yearVal) {
+  window.__supervisorMoaYear = yearVal || 'all';
+  supervisorState.moaYearFilter = yearVal || 'all';
+  refreshSupervisorWorkspace(window.__supervisorActiveSection || 'MOA');
+};
 window.__supervisorBindActions = bindSupervisorWorkspaceActions;
 
 window.supervisorViewStudentActivities = async function (studentId, studentName = 'Student Intern') {
