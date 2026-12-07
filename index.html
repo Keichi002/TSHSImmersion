@@ -71,7 +71,9 @@
             document.body.appendChild(card);
             var reloadBtn = document.getElementById('capstoneRecoveryReloadBtn');
             var loginBtn = document.getElementById('capstoneRecoveryLoginBtn');
-            if (reloadBtn) reloadBtn.onclick = function () { window.location.reload(); };
+            if (reloadBtn) reloadBtn.onclick = function () {
+              window.location.replace(window.location.pathname + '?_r=' + Date.now() + window.location.hash);
+            };
             if (loginBtn) loginBtn.onclick = function () {
               try { sessionStorage.removeItem('user'); } catch (e) {}
               document.documentElement.classList.remove('has-active-session');
@@ -194,7 +196,7 @@
   <script defer src="libs/pdf-lib.min.js"></script>
 
   <link rel="modulepreload" href="src/auth.js?v=20261207_v1" />
-  <link rel="modulepreload" href="src/main.js?v=20261207_v4" />
+  <link rel="modulepreload" href="src/main.js?v=20261207_v5" />
 
   <link rel="stylesheet" href="src/styles/main.css?v=20261206_v13" />
 
@@ -400,6 +402,6 @@
 
   <script src="config.js?v=20261201_v2"></script>
   <script type="module" src="src/auth.js?v=20261207_v1"></script>
-  <script type="module" src="src/main.js?v=20261207_v4"></script>
+  <script type="module" src="src/main.js?v=20261207_v5"></script>
 </body>
 </html>
