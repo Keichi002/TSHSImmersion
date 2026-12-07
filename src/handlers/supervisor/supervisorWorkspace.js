@@ -7,8 +7,8 @@ import {
   renderJournalsAccomplishments,
   renderSupervisorProfile,
   renderSupervisorSettings
-} from './supervisorSections.js?v=20261207_v5';
-import { renderSupervisorAppraisals } from './supervisorAppraisals.js?v=20261207_v5';
+} from './supervisorSections.js?v=20261207_v7';
+import { renderSupervisorAppraisals } from './supervisorAppraisals.js?v=20261207_v7';
 
 export function renderSupervisorWorkspace(currentUser, currentSection) {
   if (!currentUser || currentUser.role !== 'supervisor') return '';

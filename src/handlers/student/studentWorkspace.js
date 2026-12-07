@@ -3,7 +3,7 @@ import { getHoursFromRange, areAllRequirementsApproved, areAllRequirementsSubmit
 import { sanitizeHTML, showToast } from '../../utils/security.js?v=20261205_v2';
 import { avatarDataUri } from '../../utils/icons.js?v=20260922_v1';
 import { getFilesByUser } from '../../storage/fileStorage.js?v=20260922_v1';
-import { checkStudentLateStatus } from './studentActions.js?v=20261207_v4';
+import { checkStudentLateStatus } from './studentActions.js?v=20261207_v7';
 import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20261207_v2';
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20261205_v5';
 

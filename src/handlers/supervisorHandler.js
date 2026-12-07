@@ -5,7 +5,7 @@ export {
   ENDORSEMENT_OPTIONS,
   renderSupervisorAppraisals,
   renderAppraisalForm
-} from './supervisor/supervisorAppraisals.js?v=20261207_v5';
+} from './supervisor/supervisorAppraisals.js?v=20261207_v7';
 
 export {
   renderSectionShell,
@@ -18,15 +18,15 @@ export {
   renderJournalsAccomplishments,
   renderSupervisorProfile,
   renderSupervisorSettings
-} from './supervisor/supervisorSections.js?v=20261207_v5';
+} from './supervisor/supervisorSections.js?v=20261207_v7';
 
 export {
   handleSupervisorAction,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './supervisor/supervisorActions.js?v=20261207_v5';
+} from './supervisor/supervisorActions.js?v=20261207_v7';
 
 export {
   renderSupervisorWorkspace
-} from './supervisor/supervisorWorkspace.js?v=20261207_v5';
+} from './supervisor/supervisorWorkspace.js?v=20261207_v7';
 

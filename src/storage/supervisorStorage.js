@@ -236,8 +236,15 @@ export async function getAllDtrRecords(force = false) {
       if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
         const qParams = new URLSearchParams();
         if (company) qParams.set('company', company);
-        if (supId) qParams.set('supervisor_id', supId);
-        if (supUser) qParams.set('supervisor_username', supUser);
+        if (supId) {
+          qParams.set('supervisor_id', supId);
+          qParams.set('actorId', supId);
+        }
+        if (supUser) {
+          qParams.set('supervisor_username', supUser);
+          qParams.set('actorUsername', supUser);
+        }
+        qParams.set('actorRole', 'supervisor');
         const json = await apiRequest(`api/dtr.php?${qParams.toString()}`);
         if (json && json.success && Array.isArray(json.data?.records || json.data)) {
           const rawList = json.data.records || json.data;

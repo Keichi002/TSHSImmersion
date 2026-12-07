@@ -1604,7 +1604,6 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         attendanceRecords
           .map(r => r.studentName)
           .filter(Boolean)
-          .filter(name => isAdvisoryStudent(name))
       )).sort();
 
       const todayStr = new Date().toISOString().split('T')[0];
