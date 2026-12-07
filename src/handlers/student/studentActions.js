@@ -985,7 +985,9 @@ window.handleStudentTimeOut = async function(earlyLeaveReason = null) {
     currentUser,
     onSuccess: async (faceResult) => {
       const nowOut = getPhilippinesTime();
-      const dateStr = nowOut.toISOString().split('T')[0];
+      const dateStr = (typeof getPhilippinesDateString === 'function')
+        ? getPhilippinesDateString(nowOut)
+        : `${nowOut.getFullYear()}-${String(nowOut.getMonth() + 1).padStart(2, '0')}-${String(nowOut.getDate()).padStart(2, '0')}`;
       const timeOutIso = nowOut.toISOString();
       const timeOutSql = `${String(nowOut.getHours()).padStart(2, '0')}:${String(nowOut.getMinutes()).padStart(2, '0')}:${String(nowOut.getSeconds()).padStart(2, '0')}`;
       const studentName = currentUser.displayName || currentUser.fullName || currentUser.username || 'Student';
@@ -1086,7 +1088,11 @@ window.handleStudentTimeOut = async function(earlyLeaveReason = null) {
             remarks: earlyLeaveReason ? ('Early Leave: ' + earlyLeaveReason) : (isEarlyLeave ? 'Early Leave' : '')
           })
         });
-        const json = await res.json();
+        const json = await res.json().catch(() => null);
+        if (!res.ok || (json && json.success === false)) {
+          showToast(json?.error || json?.message || `Unable to record Time Out (HTTP ${res.status}).`, 'warning');
+          return;
+        }
         if (json?.data?.totalDuration) {
           durationMsg = json.data.totalDuration;
         }
@@ -1094,6 +1100,11 @@ window.handleStudentTimeOut = async function(earlyLeaveReason = null) {
           const sHrs = Number(json.data.hoursRendered);
           completedAttendance.hours = sHrs;
           completedAttendance.hoursRendered = sHrs;
+          studentAttendanceRecords = (studentAttendanceRecords || []).map(r =>
+            (r.id === completedAttendance.id || r.date === dateStr) ? { ...r, hours: sHrs, hoursRendered: sHrs, timeOut: completedAttendance.timeOut } : r
+          );
+          studentState.attendanceRecords = studentAttendanceRecords;
+          saveStudentState();
           syncSharedAttendanceRecord(completedAttendance);
         }
       } catch (e) {

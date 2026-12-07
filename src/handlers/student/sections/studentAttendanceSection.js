@@ -279,7 +279,33 @@ export function renderStudentAttendance(ctx = {}) {
                     `;
                   })()}
                 </div>
-              ` : `
+              ` : alreadyCompletedToday ? (() => {
+                const todayRec = (studentAttendanceRecords || []).find(r => isTodayAttRec(r) && !!r.timeOut) || (studentAttendanceRecords || []).find(isTodayAttRec);
+                const todayStatus = todayRec?.status || 'Present';
+                const todayHrs = todayRec ? getHoursFromRecord(todayRec) : 0;
+                return `
+                  <div style="display:flex;flex-direction:column;gap:8px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span style="color:var(--text-muted, #64748b);font-size:15px;">Status:</span>
+                      <strong style="color:${(todayStatus === 'Late' || todayStatus === 'Flagged') ? '#d97706' : '#16a34a'};display:inline-flex;align-items:center;gap:6px;">
+                        <i class="fa-solid ${(todayStatus === 'Late' || todayStatus === 'Flagged') ? 'fa-triangle-exclamation' : 'fa-circle-check'}"></i> ${sanitizeHTML(todayStatus)} (Completed)
+                      </strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span style="color:var(--text-muted, #64748b);font-size:15px;">Time In:</span>
+                      <strong style="color:var(--text-main, #0f172a);">${todayRec?.timeIn ? sanitizeHTML(formatTime(todayRec.timeIn)) : '—'}</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span style="color:var(--text-muted, #64748b);font-size:15px;">Time Out:</span>
+                      <strong style="color:var(--text-main, #0f172a);">${todayRec?.timeOut ? sanitizeHTML(formatTime(todayRec.timeOut)) : '—'}</strong>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span style="color:var(--text-muted, #64748b);font-size:15px;">Hours Rendered:</span>
+                      <strong style="color:#16a34a;">${sanitizeHTML(String(todayHrs))}h</strong>
+                    </div>
+                  </div>
+                `;
+              })() : `
                 <div style="display:flex;flex-direction:column;gap:8px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;">
                     <span style="color:var(--text-muted, #64748b);font-size:15px;">Status:</span>
