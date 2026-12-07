@@ -4144,24 +4144,75 @@ window.generateTeacherReport = async function(type) {
     }
     const tUser = String(activeTeacher?.username || '').trim();
     const tId = activeTeacher?.id || '';
-    const authParams = tUser || tId
-      ? `&actorUsername=${encodeURIComponent(tUser)}&actorId=${encodeURIComponent(tId)}&teacher_username=${encodeURIComponent(tUser)}&teacher_id=${encodeURIComponent(tId)}`
+    const tRole = String(activeTeacher?.role || 'teacher').trim().toLowerCase();
+    const authParams = (tUser || tId)
+      ? `&actorUsername=${encodeURIComponent(tUser)}&actorRole=${encodeURIComponent(tRole)}&actorId=${encodeURIComponent(tId)}&teacher_username=${encodeURIComponent(tUser)}&teacher_id=${encodeURIComponent(tId)}`
       : '';
     const fetchHeaders = {};
     if (tUser) fetchHeaders['X-Actor-Username'] = tUser;
+    if (tRole) fetchHeaders['X-Actor-Role'] = tRole;
     if (tId) fetchHeaders['X-Actor-Id'] = String(tId);
 
     const res = await fetch(getApiEndpoint(`api/reports.php?type=${encodeURIComponent(type)}${authParams}`), {
       headers: fetchHeaders,
-      credentials: 'same-origin'
+      credentials: 'include'
     });
     const json = await res.json().catch(() => null);
     if (!res.ok || !json || !json.success) {
       throw new Error(json?.error || `Failed to load report data from server (HTTP ${res.status}).`);
     }
-    const data = Array.isArray(json.data)
+    let data = Array.isArray(json.data)
       ? json.data
       : (Array.isArray(json.data?.data) ? json.data.data : []);
+
+    // For Attendance & Hours Log, enrich any missing/0-hour completed shifts from synced DTR records
+    if (type === 'attendance') {
+      const syncedDtr = (getAttendanceRecords(activeTeacher) || []).filter(r => !isDummyStudent(r.username, r.studentName));
+      const byId = new Map();
+      const byStuDate = new Map();
+      const normStu = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+      data.forEach((row) => {
+        if (row.id) byId.set(String(row.id), row);
+        const key = `${normStu(row.student_name || row.studentName)}|${String(row.shift_date || row.date || '').slice(0, 10)}`;
+        if (key !== '|') byStuDate.set(key, row);
+      });
+
+      syncedDtr.forEach((loc) => {
+        const locDate = String(loc.date || loc.shiftDate || '').slice(0, 10);
+        const key = `${normStu(loc.studentName || loc.username)}|${locDate}`;
+        const existing = (loc.id && byId.get(String(loc.id))) || byStuDate.get(key);
+        const locHrs = Number(loc.hoursRendered ?? loc.hours ?? 0);
+        if (existing) {
+          if (Number(existing.hours_rendered ?? existing.hoursRendered ?? 0) <= 0 && locHrs > 0) {
+            existing.hours_rendered = locHrs.toFixed(2);
+            existing.hoursRendered = locHrs;
+          }
+          if (!existing.time_in && loc.timeIn) existing.time_in = loc.timeIn;
+          if (!existing.time_out && loc.timeOut) existing.time_out = loc.timeOut;
+          if (!existing.total_duration && loc.totalDuration) existing.total_duration = loc.totalDuration;
+        } else {
+          const prof = studentProfiles[loc.studentName]?.profile || {};
+          data.push({
+            id: loc.id,
+            student_name: loc.studentName || loc.username || 'Student',
+            username: loc.username || '',
+            section: prof.section || '—',
+            company_name: loc.companyName || prof.company || '—',
+            shift_date: locDate,
+            time_in: loc.timeIn || null,
+            time_out: loc.timeOut || null,
+            total_duration: loc.totalDuration || null,
+            hours_rendered: locHrs.toFixed(2),
+            hoursRendered: locHrs,
+            status: loc.status || 'Present'
+          });
+        }
+      });
+
+      data.sort((a, b) => String(b.shift_date || '').localeCompare(String(a.shift_date || '')));
+    }
+
     window.__currentTeacherReport = { type, title, data };
 
     if (!data.length) {
@@ -4186,6 +4237,7 @@ window.generateTeacherReport = async function(type) {
     let columns = [];
     let rowsHtml = '';
 
+    let attendanceTotalHours = 0;
     if (type === 'student_assignment') {
       columns = ['Learner Name', 'Strand / Track', 'Section', 'Host Partner Company', 'Coordinator / Teacher', 'Status'];
       rowsHtml = data.map((r, i) => {
@@ -4208,21 +4260,58 @@ window.generateTeacherReport = async function(type) {
       `;
       }).join('');
     } else if (type === 'attendance') {
+      const parseDurationHours = (durText) => {
+        const m = String(durText || '').match(/(\d+)\s*h(?:\s*(\d+)\s*m)?/i);
+        if (!m) return 0;
+        return Math.round((Number(m[1] || 0) + Number(m[2] || 0) / 60) * 100) / 100;
+      };
+      const computeRowHours = (r) => {
+        let hrs = Number(r.hours_rendered ?? r.hoursRendered ?? r.hours ?? 0);
+        if ((!isFinite(hrs) || hrs <= 0) && r.total_duration) {
+          hrs = parseDurationHours(r.total_duration);
+        }
+        if ((!isFinite(hrs) || hrs <= 0) && r.time_in && r.time_out && r.shift_date) {
+          const st = new Date(`${String(r.shift_date).slice(0, 10)}T${r.time_in}`);
+          const et = new Date(`${String(r.shift_date).slice(0, 10)}T${r.time_out}`);
+          if (!isNaN(st.getTime()) && !isNaN(et.getTime()) && et > st) {
+            let secs = (et.getTime() - st.getTime()) / 1000;
+            const dStr = String(r.shift_date).slice(0, 10);
+            const lStart = new Date(`${dStr}T12:00:00`);
+            const lEnd = new Date(`${dStr}T13:00:00`);
+            if (st < lStart && et >= lEnd) secs = Math.max(0, secs - 3600);
+            hrs = Math.min(8, Math.round((secs / 3600) * 100) / 100);
+          }
+        }
+        return isFinite(hrs) && hrs > 0 ? hrs : 0;
+      };
+
       columns = ['Date', 'Learner Name', 'Section', 'Host Company', 'Time In', 'Time Out', 'Hours Rendered', 'Status'];
       rowsHtml = data.map((r, i) => {
         const isAbsent = String(r.status || '').toLowerCase().includes('absent');
         const tIn = (!r.time_in || (isAbsent && r.time_in === '00:00:00')) ? '—' : formatAttendanceTime(r.time_in);
         const tOut = (!r.time_out || (isAbsent && Number(r.hours_rendered || 0) === 0)) ? '—' : formatAttendanceTime(r.time_out);
+        const hrsVal = computeRowHours(r);
+        r.hours_rendered = hrsVal.toFixed(2);
+        attendanceTotalHours += hrsVal;
+        const hrsDisplay = (!isAbsent && r.time_in && !r.time_out && hrsVal === 0)
+          ? '<span style="color:var(--c-warning, #d97706); font-weight:600;">In Progress</span>'
+          : `${hrsVal.toFixed(2)} hrs`;
+        const statusLower = String(r.status || '').toLowerCase();
+        const badgeCls = statusLower.includes('present') || statusLower.includes('approved')
+          ? 'badge-success'
+          : statusLower.includes('late')
+            ? 'badge-warning'
+            : 'badge-danger';
         return `
-        <tr style="border-bottom:1px solid #f1f5f9; background:${i % 2 === 1 ? '#f8fafc' : '#fff'}; font-size:14px;">
-          <td style="padding:10px 12px; color:#475569;">${sanitizeHTML(r.shift_date || '—')}</td>
-          <td style="padding:10px 12px; font-weight:600; color:#0f172a;">${sanitizeHTML(r.student_name || '—')}</td>
-          <td style="padding:10px 12px; color:#475569;">${sanitizeHTML(r.section || '—')}</td>
-          <td style="padding:10px 12px; color:#475569;">${sanitizeHTML(r.company_name || '—')}</td>
-          <td style="padding:10px 12px; color:#059669; font-weight:600;">${sanitizeHTML(tIn)}</td>
-          <td style="padding:10px 12px; color:#d97706; font-weight:600;">${sanitizeHTML(tOut)}</td>
-          <td style="padding:10px 12px; font-weight:700; color:#1e293b;">${sanitizeHTML(String(r.hours_rendered ?? '0.00'))} hrs</td>
-          <td style="padding:10px 12px;"><span class="badge ${String(r.status).toLowerCase().includes('present') ? 'badge-success' : String(r.status).toLowerCase().includes('late') ? 'badge-warning' : 'badge-danger'}">${sanitizeHTML(r.status || 'Present')}</span></td>
+        <tr style="border-bottom:1px solid var(--c-border-subtle, #f1f5f9); font-size:14px;">
+          <td style="padding:10px 12px; color:var(--c-text-muted, #475569); white-space:nowrap;">${sanitizeHTML(r.shift_date || '—')}</td>
+          <td style="padding:10px 12px; font-weight:600; color:var(--c-text, #0f172a);">${sanitizeHTML(r.student_name || '—')}</td>
+          <td style="padding:10px 12px; color:var(--c-text-muted, #475569);">${sanitizeHTML(r.section || '—')}</td>
+          <td style="padding:10px 12px; color:var(--c-text-muted, #475569);">${sanitizeHTML(r.company_name || '—')}</td>
+          <td style="padding:10px 12px; color:#059669; font-weight:600; white-space:nowrap;">${sanitizeHTML(tIn)}</td>
+          <td style="padding:10px 12px; color:#d97706; font-weight:600; white-space:nowrap;">${sanitizeHTML(tOut)}</td>
+          <td style="padding:10px 12px; font-weight:700; color:var(--c-text, #1e293b); white-space:nowrap;">${hrsDisplay}</td>
+          <td style="padding:10px 12px;"><span class="badge ${badgeCls}">${sanitizeHTML(r.status || 'Present')}</span></td>
         </tr>
       `;
       }).join('');
@@ -4288,9 +4377,10 @@ window.generateTeacherReport = async function(type) {
       <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:10px; padding:20px; box-shadow:0 2px 8px rgba(0,0,0,0.06); margin-top:10px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1.5px solid #f1f5f9; padding-bottom:12px; flex-wrap:wrap; gap:10px;">
           <div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <h4 style="margin:0; font-size:16px; font-weight:700; color:#1e293b;">${sanitizeHTML(title)}</h4>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <h4 style="margin:0; font-size:16px; font-weight:700; color:var(--c-text, #1e293b);">${sanitizeHTML(title)}</h4>
               <span class="badge badge-primary">${data.length} records</span>
+              ${type === 'attendance' ? `<span class="badge badge-success">${attendanceTotalHours.toFixed(2)} hrs total</span>` : ''}
             </div>
             <p style="margin:2px 0 0 0; font-size:13.5px; color:#64748b;">Official DepEd Work Immersion Portal Live Record</p>
           </div>
