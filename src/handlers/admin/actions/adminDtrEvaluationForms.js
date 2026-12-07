@@ -1,9 +1,9 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal } from '../../../utils/security.js?v=20260921_v2';
-import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord } from '../../../storage/dtrStorage.js?v=20261207_v23';
-import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation } from '../../../storage/evaluationStorage.js?v=20261207_v23';
+import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord } from '../../../storage/dtrStorage.js?v=20261207_v24';
+import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation } from '../../../storage/evaluationStorage.js?v=20261207_v24';
 import { logAction } from '../../../storage/auditStorage.js';
-import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261207_v23';
+import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261207_v24';
 import { showToast, openInteractiveModal } from '../adminModals.js?v=20261206_v16';
 
 function getUser() { return window.currentUser || null; }

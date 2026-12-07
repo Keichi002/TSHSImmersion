@@ -6,10 +6,10 @@
 .sv-wrapper {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 16px;
   width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
+  max-width: 100%;
+  margin: 0;
   font-family: inherit;
   color: var(--c-text, #1e293b);
   -webkit-font-smoothing: antialiased;

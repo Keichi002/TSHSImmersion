@@ -2,7 +2,7 @@ import { openModal, closeModal, sanitizeHTML, showToast } from '../../../utils/s
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../../storage/connectivityMonitor.js?v=20260921_v2';
-import { syncTeacherDataFromDatabase } from '../teacherData.js?v=20261207_v23';
+import { syncTeacherDataFromDatabase } from '../teacherData.js?v=20261207_v24';
 import { purgeLocalStudentCaches } from '../../../utils/studentBulkCleanup.js';
 
 export function collectCheckedStudents(selector) {

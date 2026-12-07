@@ -1,5 +1,5 @@
 /**
- * teacherPortfolio.js?v=20261207_v23
+ * teacherPortfolio.js?v=20261207_v24
  * Teacher / Work Immersion Coordinator: Digital Portfolio Progress & Clearance Handler
  * 
  * Capabilities:
@@ -24,7 +24,7 @@ import {
   getTeacherAdvisoryStudentNames,
   getTeacherAdvisoryStudentsWithAccounts,
   getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261207_v23';
+} from './teacherData.js?v=20261207_v24';
 import { BRIDGE_EVENTS, emitBridgeEvent } from '../../storage/connectivityBridge.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 
@@ -345,7 +345,7 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
   // -----------------------------------------------------------
   return `
     <div class="teacher-shell">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:18px; flex-wrap:wrap; gap:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
         <div>
           <h2 style="font-size:20px; font-weight:700; color:#0f172a; margin:0 0 4px 0;">Digital Portfolio Progress & Clearance</h2>
           <p style="font-size:14.5px; color:#64748b; margin:0;">Monitor student portfolio readiness, review Teacher Activities, audit Appendix A DTR, and grant graduation clearance.</p>
@@ -358,7 +358,7 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
       </div>
 
       <!-- Top Student Selection & Actions Card -->
-      <section class="teacher-card" style="margin-bottom:20px; padding:16px 20px;">
+      <section class="teacher-card" style="padding:16px 20px;">
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px;">
           
           <!-- Left: Searchable Student Selector & Selected Chip -->
@@ -410,7 +410,7 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
       </section>
 
       <!-- 4 Summary Metric Cards in One Row -->
-      <div class="teacher-dashboard-metrics" style="margin-bottom:24px;">
+      <div class="teacher-dashboard-metrics">
         
         <!-- Card 1: Portfolio Completed -->
         <article class="teacher-metric primary">
@@ -463,7 +463,7 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
       </div>
 
       <!-- Tab Navigation Pills -->
-      <div class="portfolio-tab-nav" style="display:flex; align-items:center; gap:10px; margin-bottom:20px; flex-wrap:wrap;">
+      <div class="portfolio-tab-nav" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
         <button type="button" class="portfolio-tab-btn" id="pTabBtn-teacher" onclick="window.switchTeacherPortfolioTab('teacher')" style="padding:8px 16px; font-weight:600; font-size:15px; border:none; cursor:pointer; border-radius:6px; display:inline-flex; align-items:center; gap:8px; background:${activeTab === 'teacher' ? '#182f4c' : 'transparent'}; color:${activeTab === 'teacher' ? '#ffffff' : '#1e293b'};">
           ${faIcon('pen-to-square')} Teacher Activities
         </button>
@@ -1782,7 +1782,7 @@ export function renderTeacherActivityBankSection(currentUser, sectionData = {}) 
   return `
     <div class="teacher-shell">
       <!-- Activity Bank Header -->
-      <section class="teacher-card" style="margin-bottom:20px; background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:20px 24px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+      <section class="teacher-card" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:20px 24px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
           <div>
             <p class="section-eyebrow" style="margin:0 0 4px 0; font-size:13.5px; font-weight:700; color:#2563eb; text-transform:uppercase; letter-spacing:0.5px;">Central Assessment & Advisory Tasks</p>
@@ -1804,7 +1804,7 @@ export function renderTeacherActivityBankSection(currentUser, sectionData = {}) 
       </section>
 
       <!-- KPI Summary Metrics (4 Cards) -->
-      <div class="teacher-dashboard-metrics" style="margin-bottom:24px;">
+      <div class="teacher-dashboard-metrics">
         <article class="teacher-metric primary">
           <div class="teacher-metric-header">
             <span class="teacher-metric-label">TOTAL ACTIVITIES</span>
@@ -1851,7 +1851,7 @@ export function renderTeacherActivityBankSection(currentUser, sectionData = {}) 
       </div>
 
       <!-- Filter Toolbar -->
-      <section class="teacher-card" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:14px 18px; margin-bottom:20px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+      <section class="teacher-card" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:14px 18px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
         <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
           <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; flex:1; min-width:280px;">
             <div style="position:relative; flex:1; min-width:220px; max-width:380px;">

@@ -6,7 +6,7 @@ import {
   getDocumentTypes,
   getTeacherAdvisoryStudentNames,
   getTeacherAdvisoryStudentsWithAccounts
-} from '../teacherData.js?v=20261207_v23';
+} from '../teacherData.js?v=20261207_v24';
 import { updateFileStatus } from '../../../storage/fileStorage.js?v=20260921_v2';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 

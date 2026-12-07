@@ -6,7 +6,7 @@ import {
   getAttendanceRecords,
   getStudentEvaluations,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261207_v23';
+} from '../teacherData.js?v=20261207_v24';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherExecutiveOverview(currentUser, sectionData) {
@@ -124,7 +124,7 @@ export function renderTeacherDashboard(currentUser, sectionData) {
   const teacherAvatar = teacherPhoto || avatarDataUri(currentUser.displayName || welcome.name || 'Mrs. Maria dela Cruz', 120);
 
   const content = `
-    <section class="teacher-grid teacher-dashboard-grid" style="gap: 20px;">
+    <section class="teacher-grid teacher-dashboard-grid" style="gap: 16px;">
       <!-- 1. Hero Welcome Card -->
       <article class="teacher-card full-width teacher-welcome-card" style="padding: 0; overflow: hidden; border-radius: 14px; grid-column: span 12;">
         <div class="teacher-welcome-inner" style="padding: 26px 30px; position: relative;">

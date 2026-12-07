@@ -3,7 +3,7 @@
 .admin-dashboard-grid {
   display: grid;
   grid-template-columns: repeat(12, 1fr);
-  gap: 20px;
+  gap: 16px;
   align-items: stretch;
 }
 .admin-dashboard-grid > * {
@@ -93,7 +93,7 @@
 .admin-card-grid,
 .admin-grid-two {
   display: grid;
-  gap: 20px;
+  gap: 16px;
 }
 .admin-card-grid {
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));

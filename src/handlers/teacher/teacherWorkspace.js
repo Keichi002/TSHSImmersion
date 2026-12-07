@@ -40,8 +40,8 @@ import {
   hasStudentCompletedDocs,
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261207_v23';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261207_v23';
+} from './teacherData.js?v=20261207_v24';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261207_v24';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
@@ -63,7 +63,7 @@ import {
   resolveRecordSchoolYear,
   matchesYearFilter,
   renderYearOptionsHtml
-} from '../../utils/yearFilter.js?v=20261207_v23';
+} from '../../utils/yearFilter.js?v=20261207_v24';
 
 if (typeof window !== 'undefined') {
   window.showBulkCreateStudentAccountsModal = showBulkCreateStudentAccountsModal;
@@ -513,7 +513,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const displayActivities = recentActivities.slice(0, 15);
 
       const content = `
-        <section class="teacher-grid teacher-dashboard-grid" style="gap: 20px;">
+        <section class="teacher-grid teacher-dashboard-grid" style="gap: 16px;">
           <!-- 1. Hero Welcome Card -->
           <article class="teacher-card full-width teacher-welcome-card" style="padding: 0; overflow: hidden; border-radius: 14px; grid-column: span 12;">
             <div class="teacher-welcome-inner" style="padding: 26px 30px; position: relative;">
@@ -748,7 +748,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const undeployedWithAccountCount = students.filter(s => s.hasAccount && !s.isDeployed).length;
 
       const content = `
-        <section class="teacher-grid" style="gap:20px;">
+        <section class="teacher-grid" style="gap:16px;">
           <!-- Top Header & Primary Actions -->
           <article class="teacher-card full-width">
             <div class="teacher-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
@@ -1517,7 +1517,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const needingDocs = studentGroups.filter(g => g.approved < 8).length;
 
       const content = `
-        <section class="teacher-grid" style="gap:20px;">
+        <section class="teacher-grid" style="gap:16px;">
           <!-- Summary Metric Cards -->
           <div class="teacher-dashboard-metrics">
             ${renderMetricCard({ label: 'Assigned Interns', value: String(totalStudents), detail: 'Enrolled learners', icon: 'users', tone: 'primary' })}
@@ -2107,7 +2107,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         </div>
 
         <!-- Organization Toolbar -->
-        <div class="teacher-journal-toolbar" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:14px 18px; margin-bottom:20px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; box-shadow:0 1px 3px rgba(15,23,42,0.04);">
+        <div class="teacher-journal-toolbar" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:14px 18px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; box-shadow:0 1px 3px rgba(15,23,42,0.04);">
           <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; flex:1; min-width:280px;">
             <div style="position:relative; flex:1; min-width:220px; max-width:380px;">
               <input type="text" id="teacherJournalSearch" placeholder="Search student, tasks, skills, reflection..." oninput="window.filterTeacherJournals()" style="width:100%; padding:8px 12px 8px 34px; border-radius:8px; border:1px solid #cbd5e1; font-size:14.5px; outline:none; transition:border-color 0.15s;" />

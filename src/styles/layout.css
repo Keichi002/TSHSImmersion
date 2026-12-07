@@ -485,7 +485,7 @@
   margin-left: var(--sidebar-width, 305px);
   width: calc(100% - var(--sidebar-width, 305px));
   min-height: calc(100vh - 64px);
-  padding: 26px 30px 48px;
+  padding: 20px 24px 36px;
   box-sizing: border-box;
 }
 #workspaceContent > .dashboard-card,
@@ -494,11 +494,7 @@
 #workspaceContent > .student-shell,
 #workspaceContent > .dashboard-grid,
 #workspaceContent > .module-shell,
-#workspaceContent > .journal-shell {
-  max-width: 1240px;
-  margin: 0 auto;
-}
-
+#workspaceContent > .journal-shell,
 #workspaceContent > .admin-dashboard-shell {
   width: 100%;
   max-width: 100%;
@@ -532,13 +528,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  margin-bottom: 22px;
+  margin-bottom: 16px;
 }
 .main-content:has(#workspaceContent > .teacher-shell, #workspaceContent > .student-shell, #workspaceContent > .supervisor-shell, #workspaceContent > .module-shell, #workspaceContent > .journal-shell) > .page-head {
-  max-width: 1240px;
+  max-width: 100%;
   width: 100%;
-  margin-left: auto;
-  margin-right: auto;
+  margin-left: 0;
+  margin-right: 0;
 }
 .page-head.hidden,
 .main-content:has(.teacher-dashboard-grid) > .page-head,

@@ -3,11 +3,11 @@ import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { getAnnouncementsForRole } from '../../storage/announcementStorage.js?v=20261128_v7';
-import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261207_v23';
-import { supervisorState } from './supervisorState.js?v=20261207_v23';
+import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261207_v24';
+import { supervisorState } from './supervisorState.js?v=20261207_v24';
 import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261206_v15';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
-import { collectSchoolYearOptions, resolveRecordSchoolYear, matchesYearFilter, renderYearOptionsHtml } from '../../utils/yearFilter.js?v=20261207_v23';
+import { collectSchoolYearOptions, resolveRecordSchoolYear, matchesYearFilter, renderYearOptionsHtml } from '../../utils/yearFilter.js?v=20261207_v24';
 
 function renderSectionShell(title, intro, content) {
   return `
@@ -188,7 +188,7 @@ function renderDashboardOverview(currentUser) {
   });
 
   const content = `
-    <section class="supervisor-grid supervisor-dashboard-grid" style="gap: 20px;">
+    <section class="supervisor-grid supervisor-dashboard-grid" style="gap: 16px;">
       <!-- 1. Company Header Card -->
       <article class="supervisor-card full-width" style="padding: 24px 28px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12); border-left: 5px solid #3b82f6; background: linear-gradient(180deg, #182f4c 0%, #152a45 100%); box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.2); color: #ffffff; grid-column: span 12;">
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
@@ -862,7 +862,7 @@ function renderSupervisorMoa(currentUser) {
   const receivedCount = submissions.filter(s => String(s.status || '').toLowerCase() === 'received').length;
 
   const content = `
-    <section class="supervisor-grid" style="gap: 20px;">
+    <section class="supervisor-grid" style="gap: 16px;">
       <div class="supervisor-kpi-grid">
         ${renderKpiCard('building', 'Assigned Company', sanitizeHTML(currentCompany), 'Your registered partner host establishment', 'primary')}
         ${renderKpiCard('clock', 'Pending Receipt', pendingCount, 'MOAs awaiting your confirmation', pendingCount > 0 ? 'warning' : 'success')}

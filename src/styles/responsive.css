@@ -352,15 +352,15 @@
 
 @media (min-width: 1440px) {
   .main-content {
-    max-width: 1600px;
-    padding: 28px 36px 56px;
+    max-width: 100%;
+    padding: 20px 24px 36px;
   }
 }
 
  
 @media (min-width: 1025px) and (max-width: 1439px) {
   .main-content {
-    padding: 24px 28px 48px;
+    padding: 20px 22px 36px;
   }
 }
 
@@ -1648,8 +1648,8 @@
 
 @media (min-width: 1440px) {
   .main-content {
-    padding-left: clamp(30px, 2.5vw, 48px);
-    padding-right: clamp(30px, 2.5vw, 48px);
+    padding-left: 24px;
+    padding-right: 24px;
   }
 }
 
@@ -2080,11 +2080,11 @@
   #workspaceContent > .dashboard-grid,
   #workspaceContent > .module-shell,
   #workspaceContent > .journal-shell {
-    max-width: 1400px;
+    max-width: 100%;
   }
   .main-content {
-    padding-left: clamp(36px, 3vw, 56px);
-    padding-right: clamp(36px, 3vw, 56px);
+    padding-left: 24px;
+    padding-right: 24px;
   }
 }
 
