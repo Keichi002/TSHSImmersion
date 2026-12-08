@@ -1,12 +1,12 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
-import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, computeAutoMoaStatus, isPartnerMoaExpired } from '../../../storage/partnerStorage.js?v=20261205_v15';
+import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, computeAutoMoaStatus, isPartnerMoaExpired, invalidatePartnersCache } from '../../../storage/partnerStorage.js?v=20261205_v15';
 import { getAllUsers } from '../../../storage/userStorage.js';
 import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord } from '../../../storage/academicStorage.js?v=20261208_v4';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer } from '../../../storage/transferStorage.js';
 import { logAction } from '../../../storage/auditStorage.js';
-import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v4';
-import { showToast, openInteractiveModal, clearFormErrors, showFormErrors } from '../adminModals.js?v=20261208_v6';
+import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v12';
+import { showToast, openInteractiveModal, clearFormErrors, showFormErrors } from '../adminModals.js?v=20261208_v12';
 
 function getUser() { return window.currentUser || null; }
 
@@ -152,6 +152,12 @@ export const openIndustryForm = (mode = 'create', initialValues = {}) => {
                 <i class="fa-solid fa-calendar-xmark input-icon"></i>
               </div>
               <span class="user-field-hint">Status automatically turns Expired after this date</span>
+            </div>
+
+            <div class="user-field-group full-width">
+              <label for="partnerMoaFile">MOA Contract Document (Optional &bull; PDF, DOCX, XLSX, or Image)</label>
+              <input type="file" id="partnerMoaFile" name="moaFile" class="user-input-field" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp" style="padding:7px 12px; height:auto;" />
+              <span class="user-field-hint">Upload the signed MOA document (PDF, Word, Excel, or scanned image) to view anytime in MOA Overview.${initialValues.moaFileName ? ` Current file: <strong>${escapeHtml(initialValues.moaFileName)}</strong>` : ''}</span>
             </div>
 
             <div class="user-field-group full-width">
@@ -313,10 +319,36 @@ export const openIndustryForm = (mode = 'create', initialValues = {}) => {
           isActive: true
         };
 
+        let savedPartner = null;
         if (mode === 'edit' && editingId) {
-          await updatePartner(editingId, partnerData, currentUser);
+          savedPartner = await updatePartner(editingId, partnerData, currentUser);
         } else {
-          await createPartner(partnerData, currentUser);
+          savedPartner = await createPartner(partnerData, currentUser);
+        }
+
+        const moaFileInput = document.getElementById('partnerMoaFile');
+        const resolvedPartnerId = savedPartner?.id || editingId;
+        if (moaFileInput && moaFileInput.files && moaFileInput.files[0] && resolvedPartnerId) {
+          const moaFd = new FormData();
+          moaFd.append('partner_id', String(resolvedPartnerId));
+          moaFd.append('company_name', rawCompanyName);
+          moaFd.append('moa_file', moaFileInput.files[0]);
+          if (currentUser?.username) moaFd.append('actorUsername', currentUser.username);
+          if (currentUser?.role) moaFd.append('actorRole', currentUser.role);
+          if (currentUser?.id) moaFd.append('actorId', String(currentUser.id));
+          const upRes = await fetch(getApiEndpoint('api/moa.php?action=upload_partner_moa'), {
+            method: 'POST',
+            credentials: 'include',
+            body: moaFd
+          });
+          const upJson = await upRes.json().catch(() => null);
+          if (!upRes.ok || !upJson || !upJson.success) {
+            throw new Error(upJson?.error || 'Partner saved, but MOA document upload failed.');
+          }
+          if (upJson.data?.partner) {
+            savedPartner = upJson.data.partner;
+          }
+          invalidatePartnersCache();
         }
 
         updateAdminSection(currentUser, 'Partner Industries & MOA', (sectionData) => {
@@ -332,6 +364,8 @@ export const openIndustryForm = (mode = 'create', initialValues = {}) => {
             formatMoaStatus(partnerData.moaStatus),
             'Edit'
           ];
+          nextRow._id = savedPartner?.id || editingId || null;
+          nextRow._partner = savedPartner || partnerData;
           if (mode === 'edit') {
             sectionData.table.rows = rows.map((row) => (String(row[0]).trim().toLowerCase() === editingOrigName ? nextRow : row));
           } else {

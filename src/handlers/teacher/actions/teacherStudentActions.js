@@ -7,7 +7,7 @@ import { purgeLocalStudentCaches } from '../../../utils/studentBulkCleanup.js';
 import { validateTeacherStudentPayload } from '../../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260921_v2';
-import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20261208_v6';
+import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20261208_v12';
 import { addFlaggedAttendanceNotification, getFlaggedAttendanceCache } from '../../../storage/flaggedAttendanceStorage.js?v=20260921_v2';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../../storage/connectivityMonitor.js?v=20260921_v2';
@@ -36,7 +36,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261208_v7';
+} from '../teacherData.js?v=20261208_v12';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -47,16 +47,16 @@ import {
 import {
   collectCheckedStudents,
   openTeacherBulkDeleteStudentsModal,
-} from './teacherStudentBulkDelete.js?v=20261208_v1';
+} from './teacherStudentBulkDelete.js?v=20261208_v12';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261208_v2';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261208_v12';
 import {
   showBulkDeployStudentsModal,
   normalizeCompanyMatchKey,
   parseCompanyAssignmentsList,
   syncMonitorSelectForCompany
-} from './teacherStudentBulkDeploy.js?v=20261208_v5';
+} from './teacherStudentBulkDeploy.js?v=20261208_v12';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {
@@ -142,89 +142,103 @@ window.showTeacherCreateStudent = function() {
   const modalHtml = `
     <form id="teacherAddStudentForm" class="teacher-form teacher-add-student-modal" novalidate autocomplete="off">
       <div class="tas-info-banner">
-        <i class="fa-solid fa-circle-info"></i>
-        <span>
-          Type a student's name to autocomplete from your uploaded advisory roster. Selecting a match will automatically fill their name fields, LRN, and Email.
-        </span>
+        <div class="tas-info-icon" aria-hidden="true">
+          <i class="fa-solid fa-circle-info"></i>
+        </div>
+        <div class="tas-info-copy">
+          <strong>Advisory Roster Quick-Fill</strong>
+          <span>Type a learner's name below to match your uploaded advisory roster and auto-fill their full name, LRN, Gender, and Email.</span>
+        </div>
       </div>
 
-      <!-- Separated Learner Name Fields with Autocomplete -->
-      <div class="tas-autocomplete-wrap">
-        <div class="tas-grid-2">
-          <div class="tas-field">
-            <label for="tAddFirstName" class="tas-label">First Name <span class="tas-required">*</span></label>
-            <div class="tas-input-spinner-wrap">
-              <input type="text" id="tAddFirstName" name="firstName" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Juan" autocomplete="off" required />
-              <i id="tAddNameSpinner" class="fa-solid fa-spinner fa-spin tas-spinner-icon"></i>
+      <!-- Section 1: Separated Learner Name Fields with Autocomplete -->
+      <div class="tas-section-card">
+        <div class="tas-section-head">
+          <span class="tas-section-title"><i class="fa-solid fa-id-card-clip" aria-hidden="true"></i> Learner Name</span>
+          <span class="tas-section-badge">Roster Search</span>
+        </div>
+        <div class="tas-autocomplete-wrap">
+          <div class="tas-grid-2">
+            <div class="tas-field">
+              <label for="tAddFirstName" class="tas-label">First Name <span class="tas-required">*</span></label>
+              <div class="tas-input-spinner-wrap">
+                <input type="text" id="tAddFirstName" name="firstName" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Juan" autocomplete="off" required />
+                <i id="tAddNameSpinner" class="fa-solid fa-spinner fa-spin tas-spinner-icon" aria-hidden="true"></i>
+              </div>
+            </div>
+            <div class="tas-field">
+              <label for="tAddMiddleName" class="tas-label">Middle Name <span class="tas-optional-tag">Optional</span></label>
+              <input type="text" id="tAddMiddleName" name="middleName" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Santos" autocomplete="off" />
+            </div>
+            <div class="tas-field">
+              <label for="tAddLastName" class="tas-label">Last Name <span class="tas-required">*</span></label>
+              <input type="text" id="tAddLastName" name="lastName" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Dela Cruz" autocomplete="off" required />
+            </div>
+            <div class="tas-field">
+              <label for="tAddSuffix" class="tas-label">Suffix <span class="tas-optional-tag">Optional</span></label>
+              <input type="text" id="tAddSuffix" name="suffix" list="tAddSuffixOptions" class="form-input" pattern="[A-Za-z0-9\\.\\s]*" placeholder="e.g. Jr., III" autocomplete="off" />
+              <datalist id="tAddSuffixOptions">
+                <option value="Jr."></option>
+                <option value="Sr."></option>
+                <option value="II"></option>
+                <option value="III"></option>
+                <option value="IV"></option>
+              </datalist>
             </div>
           </div>
-          <div class="tas-field">
-            <label for="tAddMiddleName" class="tas-label">Middle Name</label>
-            <input type="text" id="tAddMiddleName" name="middleName" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Santos (Optional)" autocomplete="off" />
-          </div>
-          <div class="tas-field">
-            <label for="tAddLastName" class="tas-label">Last Name <span class="tas-required">*</span></label>
-            <input type="text" id="tAddLastName" name="lastName" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Dela Cruz" autocomplete="off" required />
-          </div>
-          <div class="tas-field">
-            <label for="tAddSuffix" class="tas-label">Suffix (Optional)</label>
-            <input type="text" id="tAddSuffix" name="suffix" list="tAddSuffixOptions" class="form-input" pattern="[A-Za-z0-9\\.\\s]*" placeholder="e.g. Jr., III" autocomplete="off" />
-            <datalist id="tAddSuffixOptions">
-              <option value="Jr."></option>
-              <option value="Sr."></option>
-              <option value="II"></option>
-              <option value="III"></option>
-              <option value="IV"></option>
-            </datalist>
-          </div>
-        </div>
-        <!-- Scrollable Autocomplete Dropdown List -->
-        <div id="tAddNameDropdown" class="tas-dropdown"></div>
-      </div>
-
-      <div class="tas-grid-2">
-        <div class="tas-field">
-          <label for="tAddLrn" class="tas-label">LRN (Learner Ref No.) <span class="tas-required">*</span></label>
-          <input type="text" id="tAddLrn" class="form-input" data-type="lrn" inputmode="numeric" maxlength="12" pattern="[0-9]{12}" title="12-digit LRN (numbers only)" placeholder="12-digit LRN" required />
-        </div>
-        <div class="tas-field">
-          <label for="tAddGender" class="tas-label">Gender <span class="tas-required">*</span></label>
-          <select id="tAddGender" name="gender" class="form-input" required>
-            <option value="">Select gender...</option>
-            <option value="Male">Male</option>
-            <option value="Female">Female</option>
-            <option value="Prefer not to say">Prefer not to say</option>
-          </select>
+          <!-- Scrollable Autocomplete Dropdown List -->
+          <div id="tAddNameDropdown" class="tas-dropdown"></div>
         </div>
       </div>
 
-      <div class="tas-field">
-        <label for="tAddEmail" class="tas-label">Contact Email</label>
-        <input type="email" id="tAddEmail" class="form-input" placeholder="student@gmail.com" />
-      </div>
-
-      <div class="tas-locked-card">
+      <!-- Section 2: Academic Identification & Contact -->
+      <div class="tas-section-card">
+        <div class="tas-section-head">
+          <span class="tas-section-title"><i class="fa-solid fa-address-card" aria-hidden="true"></i> Identification &amp; Contact</span>
+        </div>
         <div class="tas-grid-2">
           <div class="tas-field">
-            <label for="tAddTrack" class="tas-label">
-              <span>Track &amp; Strand</span>
-              <span class="tas-locked-pill"><i class="fa-solid fa-lock"></i> Locked</span>
-            </label>
+            <label for="tAddLrn" class="tas-label">LRN (Learner Ref No.) <span class="tas-required">*</span></label>
+            <input type="text" id="tAddLrn" class="form-input" data-type="lrn" inputmode="numeric" maxlength="12" pattern="[0-9]{12}" title="12-digit LRN (numbers only)" placeholder="12-digit LRN (e.g. 123456789012)" required />
+          </div>
+          <div class="tas-field">
+            <label for="tAddGender" class="tas-label">Gender <span class="tas-required">*</span></label>
+            <select id="tAddGender" name="gender" class="form-input" required>
+              <option value="">Select gender...</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Prefer not to say">Prefer not to say</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="tas-field">
+          <label for="tAddEmail" class="tas-label">Contact Email <span class="tas-optional-tag">Optional</span></label>
+          <input type="email" id="tAddEmail" class="form-input" placeholder="student@gmail.com" />
+        </div>
+      </div>
+
+      <!-- Section 3: Locked Advisory Class Assignment -->
+      <div class="tas-locked-card">
+        <div class="tas-section-head">
+          <span class="tas-section-title"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> Advisory Assignment</span>
+          <span class="tas-locked-pill"><i class="fa-solid fa-lock" aria-hidden="true"></i> Advisory Locked</span>
+        </div>
+        <div class="tas-grid-2">
+          <div class="tas-field">
+            <label for="tAddTrack" class="tas-label">Track &amp; Strand</label>
             <input type="text" id="tAddTrack" class="form-input" value="${sanitizeHTML(teacherStrand)}" readonly tabindex="-1" title="Assigned track/strand of your advisory class (locked)" />
           </div>
           <div class="tas-field">
-            <label for="tAddSection" class="tas-label">
-              <span>Section</span>
-              <span class="tas-locked-pill"><i class="fa-solid fa-lock"></i> Locked</span>
-            </label>
+            <label for="tAddSection" class="tas-label">Section</label>
             <input type="text" id="tAddSection" class="form-input" value="${sanitizeHTML(teacherSection)}" readonly tabindex="-1" title="Assigned section of your advisory class (locked)" />
           </div>
         </div>
       </div>
 
       <div class="tas-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-        <button type="submit" class="btn btn-primary" id="tAddSubmitBtn"><i class="fa-solid fa-user-plus"></i> Add to Roster</button>
+        <button type="button" class="btn btn-secondary tas-btn-cancel" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary tas-btn-submit" id="tAddSubmitBtn"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Add to Roster</button>
       </div>
     </form>
   `;

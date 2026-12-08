@@ -1,7 +1,7 @@
 import { openModal, closeModal } from '../../utils/security.js?v=20261208_v1';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../utils/icons.js';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261208_v4';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261208_v12';
 import { getAllUsers } from '../../storage/userStorage.js?v=20261206_v12';
 import { getAllPartners } from '../../storage/partnerStorage.js?v=20261206_v16';
 import { getAllTracks } from '../../storage/trackStorage.js';
@@ -10,7 +10,7 @@ import { getAllAcademicRecords } from '../../storage/academicStorage.js?v=202612
 import { getAllTransfers } from '../../storage/transferStorage.js';
 import { getAllDtrRecords } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations } from '../../storage/evaluationStorage.js?v=20261207_v24';
-import { getAllAnnouncements } from '../../storage/announcementStorage.js?v=20261208_v6';
+import { getAllAnnouncements } from '../../storage/announcementStorage.js?v=20261208_v12';
 import { getSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261208_v1';
 import { renderAdminSupervisorVerificationShell } from './adminSupervisorVerification.js?v=20261206_v15';

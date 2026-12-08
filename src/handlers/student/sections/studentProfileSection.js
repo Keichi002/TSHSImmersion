@@ -1,4 +1,4 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261208_v6';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261208_v12';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,
@@ -21,10 +21,10 @@ import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/s
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
-import { getAnnouncementsForRole, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20261208_v6';
+import { getAnnouncementsForRole, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20261208_v12';
 import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
-import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261208_v7';
+import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261208_v12';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
 import { renderUnifiedProfilePage } from '../../../components/profileEditor.js?v=20261208_v1';
@@ -37,15 +37,18 @@ import { renderUnifiedProfilePage } from '../../../components/profileEditor.js?v
  * - Student Information Sheet remains an onboarding action item.
  */
 export function renderStudentProfile(ctx = {}) {
-  const currentUser = ctx.currentUser || window.currentUser || {};
+  const currentUser = ctx.currentUser || (ctx.username ? ctx : null) || window.currentUser || {};
   let html = '';
   const profile = currentUser.config?.sections?.Profile || {};
   const uname = String(currentUser.username || '').trim().toLowerCase();
+  const fullNameLower = String(currentUser.fullName || currentUser.full_name || currentUser.displayName || '').trim().toLowerCase();
   const liveProfMatches = window.__studentLiveProfile && (
     (window.__studentLiveProfile.portal_username && String(window.__studentLiveProfile.portal_username).toLowerCase() === uname) ||
-    (window.__studentLiveProfile.user_id && Number(window.__studentLiveProfile.user_id) === Number(currentUser.id)) ||
-    (window.__studentLiveProfile.id && Number(window.__studentLiveProfile.id) === Number(currentUser.studentProfileId)) ||
-    (window.__studentLiveProfile.email && currentUser.email && String(window.__studentLiveProfile.email).toLowerCase() === String(currentUser.email).toLowerCase())
+    (window.__studentLiveProfile.username && String(window.__studentLiveProfile.username).toLowerCase() === uname) ||
+    (window.__studentLiveProfile.user_id && currentUser.id != null && Number(window.__studentLiveProfile.user_id) === Number(currentUser.id)) ||
+    (window.__studentLiveProfile.id && currentUser.studentProfileId != null && Number(window.__studentLiveProfile.id) === Number(currentUser.studentProfileId)) ||
+    (window.__studentLiveProfile.email && currentUser.email && String(window.__studentLiveProfile.email).toLowerCase() === String(currentUser.email).toLowerCase()) ||
+    (window.__studentLiveProfile.full_name && fullNameLower && String(window.__studentLiveProfile.full_name).trim().toLowerCase() === fullNameLower)
   );
 
   let customPhoto = '';
@@ -157,23 +160,25 @@ export function renderStudentProfile(ctx = {}) {
 
       <!-- Assigned Partner / Workplace Deployment -->
       ${(() => {
-        const liveSp = (typeof window !== 'undefined' && window.__studentLiveProfile) ? window.__studentLiveProfile : {};
-        const compName = profile.company || liveSp.company_assignment || liveSp.companyAssignment || currentUser.companyAssignment || '';
+        const liveSp = (liveProfMatches && typeof window !== 'undefined' && window.__studentLiveProfile) ? window.__studentLiveProfile : {};
+        const compName = liveSp.company_assignment || liveSp.companyAssignment || liveSp.company_name || profile.company || currentUser.companyAssignment || '';
         const hasComp = Boolean(compName && !['not assigned', 'unassigned', 'none', 'null'].includes(String(compName).trim().toLowerCase()));
-        const compAddress = profile.companyAddress || liveSp.company_address || liveSp.companyAddress || '';
-        const compSector = profile.industrySector || liveSp.industry_sector || liveSp.industrySector || liveSp.sector || '';
-        const compSupervisor = profile.workplaceSupervisor || liveSp.workplace_supervisor || liveSp.workplaceSupervisor || liveSp.supervisor_name || liveSp.supervisorName || liveSp.company_contact_person || '';
-        const compSupContact = profile.supervisorContact || liveSp.supervisor_contact || liveSp.supervisorContact || liveSp.supervisor_email || liveSp.company_contact || '';
-        const compEmailContact = profile.companyContact || liveSp.company_contact || liveSp.company_email || '';
-        const compCoordinator = profile.coordinator || profile.teacherAdviser || liveSp.teacher_name || liveSp.teacherName || '';
-        const compTrack = profile.track || profile.strand || liveSp.track || liveSp.strand || '';
-        const jobTitle = profile.jobTitle || liveSp.job_title || liveSp.jobTitle || '';
-        const jobDesc = profile.jobDescription || liveSp.job_description || liveSp.jobDescription || '';
-        const shiftStartRaw = profile.shiftStartTime || liveSp.shift_start_time || '08:00:00';
-        const shiftEndRaw = profile.shiftEndTime || currentUser.shiftEndTime || '17:00:00';
+        const compAddress = liveSp.company_address || liveSp.companyAddress || liveSp.address || profile.companyAddress || '';
+        const compSector = liveSp.industry_sector || liveSp.industrySector || liveSp.industry_type || liveSp.sector || profile.industrySector || '';
+        const compSupervisor = liveSp.workplace_supervisor || liveSp.workplaceSupervisor || liveSp.supervisor_name || liveSp.supervisorName || liveSp.company_contact_person || profile.workplaceSupervisor || '';
+        const compSupContact = liveSp.supervisor_contact || liveSp.supervisorContact || liveSp.supervisor_email || liveSp.company_contact || profile.supervisorContact || '';
+        const compEmailContact = liveSp.company_contact || liveSp.company_email || profile.companyContact || '';
+        const compCoordinator = liveSp.teacher_name || liveSp.teacherName || profile.coordinator || profile.teacherAdviser || '';
+        const compTrack = liveSp.track || liveSp.strand || profile.track || profile.strand || '';
+        const jobTitle = liveSp.job_title || liveSp.jobTitle || profile.jobTitle || '';
+        const jobDesc = liveSp.job_description || liveSp.jobDescription || profile.jobDescription || '';
+        const shiftStartRaw = liveSp.shift_start_time || liveSp.shiftStartTime || profile.shiftStartTime || currentUser.shiftStartTime || '08:00:00';
+        const shiftEndRaw = liveSp.shift_end_time || liveSp.shiftEndTime || profile.shiftEndTime || currentUser.shiftEndTime || '17:00:00';
         const fmtShift = (t) => {
-          const m = String(t || '').match(/^(\d{1,2}):(\d{2})/);
-          if (!m) return t;
+          const raw = String(t || '').trim();
+          if (/\b(?:am|pm)\b/i.test(raw)) return raw;
+          const m = raw.match(/^(\d{1,2}):(\d{2})/);
+          if (!m) return raw;
           const h24 = parseInt(m[1], 10);
           const ampm = h24 >= 12 ? 'PM' : 'AM';
           const h12 = h24 % 12 || 12;

@@ -17,21 +17,21 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261208_v8';
+} from './handlers/studentHandler.js?v=20261208_v13';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase,
   clearTeacherInMemoryCache
-} from './handlers/teacherHandler.js?v=20261208_v8';
+} from './handlers/teacherHandler.js?v=20261208_v12';
 
 import {
   handleSupervisorAction,
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261208_v7';
+} from './handlers/supervisorHandler.js?v=20261208_v12';
 
 import {
   handleAdminAction,
@@ -40,7 +40,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261208_v6';
+} from './handlers/adminHandler.js?v=20261208_v12';
 import './handlers/admin/adminExports.js?v=20261208_v6';
 
 import {
@@ -64,7 +64,7 @@ import {
   toggleNotificationDropdown,
   markAllNotificationsRead,
   setNotificationUser
-} from './components/notifications.js?v=20261207_v21';
+} from './components/notifications.js?v=20261208_v12';
 
 import {
   initProfileMenu,

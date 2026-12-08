@@ -210,8 +210,14 @@ export async function syncStudentDataFromDatabase(currentUser, force = false) {
     const pProf = fetch(profUrl).then(r => (r.ok ? r.json() : null)).then((profJson) => {
       if (profJson && profJson.success && Array.isArray(profJson.data) && profJson.data.length > 0) {
         const sp = profJson.data[0];
-        const comp = sp.company_assignment || sp.companyAssignment || '';
+        const comp = sp.company_assignment || sp.companyAssignment || sp.company_name || '';
         const hasComp = Boolean(comp && !['not assigned', 'unassigned', 'none', 'null', ''].includes(comp.toLowerCase()));
+        if (sp.shift_start_time || sp.shiftStartTime) {
+          user.shiftStartTime = sp.shift_start_time || sp.shiftStartTime;
+        }
+        if (sp.shift_end_time || sp.shiftEndTime) {
+          user.shiftEndTime = sp.shift_end_time || sp.shiftEndTime;
+        }
         if (hasComp) {
           user.companyAssignment = comp;
           user.company = comp;
@@ -230,6 +236,7 @@ export async function syncStudentDataFromDatabase(currentUser, force = false) {
             pSec.jobTitle = sp.job_title || sp.jobTitle || pSec.jobTitle || '';
             pSec.jobDescription = sp.job_description || sp.jobDescription || pSec.jobDescription || '';
             pSec.shiftStartTime = sp.shift_start_time || sp.shiftStartTime || pSec.shiftStartTime || '';
+            pSec.shiftEndTime = sp.shift_end_time || sp.shiftEndTime || pSec.shiftEndTime || '';
           }
           if (user.config?.sections?.Dashboard) {
             user.config.sections.Dashboard.assignedIndustry = comp;

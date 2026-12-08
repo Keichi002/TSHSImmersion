@@ -1,18 +1,18 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal, openAppConfirm } from '../../../utils/security.js?v=20261208_v1';
 import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js';
-import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, isPartnerMoaExpired } from '../../../storage/partnerStorage.js?v=20261205_v15';
+import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, isPartnerMoaExpired, invalidatePartnersCache } from '../../../storage/partnerStorage.js?v=20261205_v15';
 import { getAllTracks, getTrackById, createTrack } from '../../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../../storage/auditStorage.js';
 import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../../storage/academicStorage.js?v=20261208_v4';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../../storage/transferStorage.js';
 import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../../storage/evaluationStorage.js?v=20261207_v24';
-import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../../storage/announcementStorage.js?v=20261208_v6';
+import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../../storage/announcementStorage.js?v=20261208_v12';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
 import { renderThemeSettingsCard } from '../../../utils/theme.js';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
-import { escapeHtml } from '../adminTables.js?v=20261208_v4';
+import { escapeHtml } from '../adminTables.js?v=20261208_v12';
 import {
   showToast,
   clearFormErrors,
@@ -20,7 +20,7 @@ import {
   openInteractiveModal,
   openConfirmModal,
   openFormModal
-} from './adminBaseModals.js';
+} from './adminBaseModals.js?v=20261208_v12';
 
 const esc = escapeHtml;
 
@@ -261,7 +261,13 @@ window.adminDeleteMoaSignatory = async function(id, partnerId) {
 };
 
 function buildAdminMoaQuery(url) {
-  const u = getUser() || window.__adminActiveUser || window.__capstoneCurrentUser || {};
+  let u = getUser() || window.__adminActiveUser || window.__capstoneCurrentUser || null;
+  if (!u || !u.username) {
+    try {
+      u = JSON.parse(sessionStorage.getItem('user') || 'null') || u;
+    } catch (e) {}
+  }
+  u = u || {};
   const sep = url.includes('?') ? '&' : '?';
   const qs = new URLSearchParams();
   if (u.username) qs.set('actorUsername', u.username);
@@ -269,6 +275,15 @@ function buildAdminMoaQuery(url) {
   if (u.id || u.userId) qs.set('actorId', String(u.id || u.userId));
   const q = qs.toString();
   return getApiEndpoint(q ? `${url}${sep}${q}` : url);
+}
+
+function normalizeMoaCompanyKey(name = '') {
+  return String(name || '')
+    .replace(/&amp;/gi, '&')
+    .replace(/&#39;|&#x27;|&apos;/gi, "'")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
 }
 
 function getMoaFileExt(name = '') {
@@ -304,9 +319,16 @@ function getMoaViewButtonInfo(fileName = '') {
 window.adminPreviewMoaFile = async function(submissionId, fileName = 'MOA File', fileUrl = '', backPartnerId = '', backCompanyName = '') {
   const displayName = String(fileName || 'Submitted MOA File');
   const ext = getMoaFileExt(displayName);
-  const directUrl = fileUrl
-    ? buildAdminMoaQuery(fileUrl)
-    : (submissionId ? buildAdminMoaQuery(`api/moa.php?action=download&submission_id=${encodeURIComponent(submissionId)}`) : '');
+  const rawSub = String(submissionId || '').trim();
+  const isPartnerFileRef = rawSub.startsWith('partner:');
+  const resolvedPartnerFileId = isPartnerFileRef ? rawSub.slice(8) : '';
+  const previewEndpoint = resolvedPartnerFileId
+    ? `api/moa.php?action=preview&partner_id=${encodeURIComponent(resolvedPartnerFileId)}`
+    : (rawSub ? `api/moa.php?action=preview&submission_id=${encodeURIComponent(rawSub)}` : '');
+  const fallbackDownload = resolvedPartnerFileId
+    ? `api/moa.php?action=download&partner_id=${encodeURIComponent(resolvedPartnerFileId)}`
+    : (rawSub ? `api/moa.php?action=download&submission_id=${encodeURIComponent(rawSub)}` : '');
+  const directUrl = fileUrl ? buildAdminMoaQuery(fileUrl) : (fallbackDownload ? buildAdminMoaQuery(fallbackDownload) : '');
 
   const backBtnHtml = backPartnerId || backCompanyName
     ? `<button type="button" class="admin-btn admin-btn-secondary" onclick="window.adminViewMoaModal('${esc(String(backPartnerId || ''))}', '${esc(String(backCompanyName || ''))}')"><i class="fa-solid fa-arrow-left"></i> Back to MOA Overview</button>`
@@ -337,7 +359,7 @@ window.adminPreviewMoaFile = async function(submissionId, fileName = 'MOA File',
   const stage = document.getElementById('adminMoaPreviewStage');
   if (!stage) return;
 
-  if (!submissionId) {
+  if (!previewEndpoint) {
     if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) && directUrl) {
       stage.innerHTML = `<img src="${esc(directUrl)}" alt="${esc(displayName)}" class="admin-moa-preview-img" />`;
     } else if (ext === 'pdf' && directUrl) {
@@ -349,7 +371,7 @@ window.adminPreviewMoaFile = async function(submissionId, fileName = 'MOA File',
   }
 
   try {
-    const res = await fetch(buildAdminMoaQuery(`api/moa.php?action=preview&submission_id=${encodeURIComponent(submissionId)}`), {
+    const res = await fetch(buildAdminMoaQuery(previewEndpoint), {
       credentials: 'include'
     });
     const json = await res.json().catch(() => null);
@@ -358,7 +380,7 @@ window.adminPreviewMoaFile = async function(submissionId, fileName = 'MOA File',
     }
 
     const d = json.data;
-    const previewFileUrl = buildAdminMoaQuery(d.fileUrl || fileUrl || `api/moa.php?action=download&submission_id=${encodeURIComponent(submissionId)}`);
+    const previewFileUrl = buildAdminMoaQuery(d.fileUrl || fileUrl || fallbackDownload);
     if (d.kind === 'image') {
       stage.innerHTML = `<img src="${esc(previewFileUrl)}" alt="${esc(displayName)}" class="admin-moa-preview-img" />`;
       return;
@@ -463,8 +485,9 @@ window.adminViewMoaModal = async function(partnerId, companyName) {
 
   if (!partner) {
     try {
-      const all = await getAllPartners();
-      partner = all.find(p => String(p.id) === String(partnerId) || (p.companyName && companyName && p.companyName.toLowerCase() === companyName.toLowerCase()));
+      const all = await getAllPartners(null, true);
+      const normTarget = normalizeMoaCompanyKey(companyName);
+      partner = all.find(p => String(p.id) === String(partnerId) || (p.companyName && normTarget && normalizeMoaCompanyKey(p.companyName) === normTarget));
     } catch (e) {}
   }
 
@@ -488,31 +511,59 @@ window.adminViewMoaModal = async function(partnerId, companyName) {
     const subRes = await fetch(buildAdminMoaQuery('api/moa.php?action=submissions'), { credentials: 'include' });
     const subJson = await subRes.json().catch(() => null);
     const allSubs = Array.isArray(subJson?.data?.submissions) ? subJson.data.submissions : [];
+    const availComps = Array.isArray(subJson?.data?.availableCompanies) ? subJson.data.availableCompanies : [];
     const targetPid = Number(partner?.id || partnerId || 0);
-    const targetNameNorm = String(name || '').trim().toLowerCase();
+    const targetNameNorm = normalizeMoaCompanyKey(name);
+    if ((!partner || !partner.moaFileUrl) && availComps.length > 0) {
+      const matchedPartner = availComps.find((c) => {
+        const cPid = Number(c.id || 0);
+        const cComp = normalizeMoaCompanyKey(c.companyName || c.name || '');
+        return (targetPid > 0 && cPid === targetPid) || (targetNameNorm && cComp === targetNameNorm);
+      });
+      if (matchedPartner) {
+        partner = { ...(partner || {}), ...matchedPartner };
+      }
+    }
+    const resolvedTargetPid = Number(partner?.id || targetPid || 0);
     partnerSubmissions = allSubs.filter((sub) => {
       const sPid = Number(sub.partnerId || 0);
-      const sComp = String(sub.companyName || '').trim().toLowerCase();
-      return (targetPid > 0 && sPid === targetPid) || (targetNameNorm && sComp === targetNameNorm);
+      const sComp = normalizeMoaCompanyKey(sub.companyName || '');
+      return (resolvedTargetPid > 0 && sPid === resolvedTargetPid) || (targetNameNorm && sComp === targetNameNorm);
     });
   } catch (e) {
     partnerSubmissions = [];
   }
 
   const uploadedDocsHtml = (() => {
-    const items = [...partnerSubmissions];
-    if (!items.length && partner?.moaFileUrl) {
+    const items = [];
+    const resolvedPid = Number(partner?.id || partnerId || 0);
+    if (partner?.moaFileUrl) {
       items.push({
-        id: null,
-        title: 'Uploaded MOA Document',
+        id: resolvedPid > 0 ? `partner:${resolvedPid}` : null,
+        title: 'Partner Contract Document (MOA)',
         fileName: partner.moaFileName || 'Contract.pdf',
         fileUrl: partner.moaFileUrl,
-        fileSize: 0,
-        senderName: contactPerson,
+        fileSize: Number(partner.moaFileSize || 0),
+        senderName: 'Administrator / Partner Record',
         status: statusLabel,
         createdAt: dateSigned
       });
     }
+    partnerSubmissions.forEach((sub) => {
+      items.push(sub);
+    });
+
+    const uploadControlHtml = resolvedPid > 0 ? `
+      <div style="margin-top:12px; padding-top:12px; border-top:1px dashed var(--c-border, #cbd5e1); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+        <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:210px;">
+          <input type="file" id="adminDirectMoaUploadInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp" style="font-size:13px; max-width:100%;" />
+        </div>
+        <button type="button" id="adminDirectMoaUploadBtn" class="admin-btn admin-btn-secondary" style="display:inline-flex; align-items:center; gap:6px;">
+          <i class="fa-solid fa-upload"></i> ${partner?.moaFileUrl ? 'Replace MOA File' : 'Upload MOA File'}
+        </button>
+      </div>
+    ` : '';
+
     if (!items.length) {
       return `
         <div class="admin-moa-docs-card">
@@ -523,6 +574,7 @@ window.adminViewMoaModal = async function(partnerId, companyName) {
           <p style="margin:0; font-size:13.5px; color:var(--c-text-muted, #64748b); font-style:italic;">
             No uploaded MOA file submitted for this partner company yet.
           </p>
+          ${uploadControlHtml}
         </div>
       `;
     }
@@ -530,7 +582,7 @@ window.adminViewMoaModal = async function(partnerId, companyName) {
       <div class="admin-moa-docs-card">
         <div class="admin-panel-head" style="margin-bottom:10px;">
           <strong>Submitted MOA Documents</strong>
-          <span class="admin-pill">${items.length} ${items.length === 1 ? 'submission' : 'submissions'}</span>
+          <span class="admin-pill">${items.length} ${items.length === 1 ? 'document' : 'documents'}</span>
         </div>
         <div class="admin-moa-docs-list">
           ${items.map((sub) => {
@@ -545,7 +597,9 @@ window.adminViewMoaModal = async function(partnerId, companyName) {
             const safeBackPid = esc(String(partner?.id || partnerId || '')).replace(/'/g, '&#39;');
             const safeBackName = esc(String(name || '')).replace(/'/g, '&#39;');
             const subDate = sub.createdAt ? String(sub.createdAt).split(' ')[0] : '';
-            const isReceived = String(sub.status || '').toLowerCase() === 'received';
+            const stLower = String(sub.status || '').toLowerCase();
+            const isReceivedOrActive = stLower === 'received' || stLower === 'active';
+            const badgeText = stLower === 'received' ? 'Received' : (stLower === 'active' ? 'On File' : (stLower === 'expired' ? 'Expired' : 'Sent'));
             return `
               <div class="admin-moa-doc-item">
                 <div class="admin-moa-doc-info">
@@ -555,7 +609,7 @@ window.adminViewMoaModal = async function(partnerId, companyName) {
                     <div style="font-size:12.5px; color:var(--c-text-muted, #64748b); margin-top:2px;">
                       <span>From: <strong>${esc(sub.senderName || sub.senderUsername || 'Coordinator')}</strong></span>
                       ${subDate ? ` &bull; <span>${esc(subDate)}</span>` : ''}
-                      &bull; <span class="admin-badge ${isReceived ? 'admin-badge-success' : 'admin-badge-info'}" style="font-size:11.5px; padding:2px 7px;">${esc(isReceived ? 'Received' : 'Sent')}</span>
+                      &bull; <span class="admin-badge ${isReceivedOrActive ? 'admin-badge-success' : 'admin-badge-info'}" style="font-size:11.5px; padding:2px 7px;">${esc(badgeText)}</span>
                     </div>
                     ${hasFile ? `
                       <div style="font-size:12.5px; color:var(--c-info, #2563eb); margin-top:4px; overflow-wrap:anywhere;">
@@ -576,6 +630,7 @@ window.adminViewMoaModal = async function(partnerId, companyName) {
             `;
           }).join('')}
         </div>
+        ${uploadControlHtml}
       </div>
     `;
   })();
@@ -655,6 +710,62 @@ window.adminViewMoaModal = async function(partnerId, companyName) {
 
   openInteractiveModal(`MOA Overview — ${name}`, content, () => {
     document.querySelectorAll('[data-admin-cancel-modal]').forEach(b => b.addEventListener('click', closeModal));
+    const uploadBtn = document.getElementById('adminDirectMoaUploadBtn');
+    const fileInput = document.getElementById('adminDirectMoaUploadInput');
+    if (uploadBtn && fileInput) {
+      uploadBtn.addEventListener('click', async () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) {
+          showToast('Please select a MOA document file to upload.', 'warning');
+          return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+          showToast('MOA document file must be 10 MB or smaller.', 'warning');
+          return;
+        }
+        const resolvedPid = Number(partner?.id || partnerId || 0);
+        if (resolvedPid <= 0) {
+          showToast('Unable to identify partner company record for upload.', 'error');
+          return;
+        }
+        let u = getUser() || window.__adminActiveUser || window.__capstoneCurrentUser || null;
+        if (!u || !u.username) {
+          try {
+            u = JSON.parse(sessionStorage.getItem('user') || 'null') || u;
+          } catch (e) {}
+        }
+        const originalHtml = uploadBtn.innerHTML;
+        uploadBtn.disabled = true;
+        uploadBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading...';
+        try {
+          const fd = new FormData();
+          fd.append('partner_id', String(resolvedPid));
+          fd.append('company_name', name);
+          fd.append('moa_file', file);
+          if (u?.username) fd.append('actorUsername', u.username);
+          if (u?.role) fd.append('actorRole', u.role);
+          if (u?.id || u?.userId) fd.append('actorId', String(u.id || u.userId));
+
+          const upRes = await fetch(buildAdminMoaQuery('api/moa.php?action=upload_partner_moa'), {
+            method: 'POST',
+            credentials: 'include',
+            body: fd
+          });
+          const upJson = await upRes.json().catch(() => null);
+          if (!upRes.ok || !upJson || !upJson.success) {
+            throw new Error(upJson?.error || 'Failed to upload MOA contract document.');
+          }
+          invalidatePartnersCache();
+          showToast('MOA contract document uploaded successfully.', 'success');
+          refreshDashboard();
+          window.adminViewMoaModal(resolvedPid, name);
+        } catch (err) {
+          uploadBtn.disabled = false;
+          uploadBtn.innerHTML = originalHtml;
+          showToast(err?.message || 'Failed to upload MOA contract document.', 'error');
+        }
+      });
+    }
   });
 };
 

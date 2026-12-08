@@ -6,8 +6,10 @@ import {
   getAnnouncementsForRole,
   getAnnouncementById,
   markAnnouncementAsRead,
-  getAnnouncementPriorityMeta
-} from '../storage/announcementStorage.js?v=20261208_v6';
+  getAnnouncementPriorityMeta,
+  isTeacherAuthoredAnnouncement,
+  findRawAnnouncementById
+} from '../storage/announcementStorage.js?v=20261208_v12';
 import { getFlaggedAttendanceForStudentCached, getFlaggedAttendanceCache } from '../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { navigateToSection } from './navigation.js?v=20260922_v1';
 
@@ -28,7 +30,13 @@ function formatDate(val) {
 }
 
 let currentUser = null;
-export function setNotificationUser(u) { currentUser = u; }
+export function setNotificationUser(u) {
+  currentUser = u;
+  if (typeof window !== 'undefined') {
+    window.__studentInboxAnnouncements = [];
+    window.__liveNotifications = [];
+  }
+}
 
 export function getUserReadNotificationKey(username = null) {
   const user = username || currentUser?.username || 'guest';
@@ -173,24 +181,29 @@ export async function fetchLiveNotifications() {
     }
 
     
-    try {
-      const inboxRes = await getInboxAnnouncements(currentUser);
-      if (Array.isArray(inboxRes)) {
-        const prevLen = Array.isArray(window.__studentInboxAnnouncements) ? window.__studentInboxAnnouncements.length : 0;
-        window.__studentInboxAnnouncements = inboxRes;
-        if (typeof window.syncNotificationBell === 'function') {
-          window.syncNotificationBell();
+    const activeRole = String(currentUser.role || '').toLowerCase().trim();
+    if (activeRole === 'admin') {
+      window.__studentInboxAnnouncements = [];
+    } else {
+      try {
+        const inboxRes = await getInboxAnnouncements(currentUser);
+        if (Array.isArray(inboxRes)) {
+          const prevLen = Array.isArray(window.__studentInboxAnnouncements) ? window.__studentInboxAnnouncements.length : 0;
+          window.__studentInboxAnnouncements = inboxRes;
+          if (typeof window.syncNotificationBell === 'function') {
+            window.syncNotificationBell();
+          }
+          if (
+            inboxRes.length !== prevLen &&
+            activeRole === 'student' &&
+            typeof window.renderWorkspace === 'function' &&
+            (window.currentSection === 'Dashboard' || window.currentSection === 'Announcements')
+          ) {
+            window.renderWorkspace();
+          }
         }
-        if (
-          inboxRes.length !== prevLen &&
-          String(currentUser.role || '').toLowerCase() === 'student' &&
-          typeof window.renderWorkspace === 'function' &&
-          (window.currentSection === 'Dashboard' || window.currentSection === 'Announcements')
-        ) {
-          window.renderWorkspace();
-        }
-      }
-    } catch (ie) {}
+      } catch (ie) {}
+    }
   } catch (e) {
     
   } finally {
@@ -199,13 +212,62 @@ export async function fetchLiveNotifications() {
 }
 window.fetchLiveNotifications = fetchLiveNotifications;
 
+const SUPERVISOR_EXCLUDED_DOC_NOTIF_TYPES = new Set([
+  'document_submitted',
+  'student_info_sheet_submitted',
+  'portfolio_activity_submitted',
+  'reflection_submitted',
+  'requirement_submitted',
+  'file_submitted',
+  'file_uploaded'
+]);
+
+function shouldExcludeNotificationForRole(role, rawItem = {}) {
+  const normRole = String(role || '').toLowerCase().trim();
+  const rawType = String(rawItem.rawType || rawItem.type || '').toLowerCase().trim();
+  const title = String(rawItem.title || '').toLowerCase().trim();
+  const relatedId = rawItem.announcementId ?? rawItem.relatedId ?? rawItem.related_id ?? null;
+
+  if (normRole === 'admin') {
+    if (rawType.includes('announcement') || String(rawItem.category || '').toLowerCase() === 'announcements') {
+      if (isTeacherAuthoredAnnouncement(rawItem)) {
+        return true;
+      }
+      if (relatedId != null) {
+        const rawAnn = findRawAnnouncementById(relatedId);
+        if (rawAnn && isTeacherAuthoredAnnouncement(rawAnn)) {
+          return true;
+        }
+      }
+    }
+  }
+
+  if (normRole === 'supervisor') {
+    if (SUPERVISOR_EXCLUDED_DOC_NOTIF_TYPES.has(rawType)) {
+      return true;
+    }
+    if (
+      title.includes('information sheet')
+      || title.includes('document submitted')
+      || (title.includes('submitted') && title.includes('document'))
+      || title.includes('reflection submitted')
+      || title.includes('portfolio activity')
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function getStoredNotifications() {
   if (!currentUser) return DEFAULT_NOTIFICATIONS.map((item) => ({ ...item }));
 
   const readIds = getUserReadNotificationIds(currentUser.username);
   
   
-  const liveNotifs = Array.isArray(window.__liveNotifications) ? window.__liveNotifications : [];
+  const liveNotifs = (Array.isArray(window.__liveNotifications) ? window.__liveNotifications : [])
+    .filter((n) => !shouldExcludeNotificationForRole(currentUser.role, n));
   const mappedLive = liveNotifs.map(n => {
     const type = String(n.type || '').toLowerCase();
     const title = String(n.title || '').toLowerCase();

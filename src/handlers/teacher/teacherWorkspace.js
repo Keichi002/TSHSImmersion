@@ -6,7 +6,7 @@ import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261205_
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
-import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements, prepareAnnouncementImageFile } from '../../storage/announcementStorage.js?v=20261208_v6';
+import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements, prepareAnnouncementImageFile } from '../../storage/announcementStorage.js?v=20261208_v12';
 import { addFlaggedAttendanceNotification, getFlaggedAttendanceCache } from '../../storage/flaggedAttendanceStorage.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260921_v2';
@@ -42,8 +42,8 @@ import {
   getTeacherAdvisoryClearedInterns,
   getTeacherMonitoringStudentNames,
   getTeacherStudentRenderedHours
-} from './teacherData.js?v=20261208_v7';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261208_v4';
+} from './teacherData.js?v=20261208_v12';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261208_v12';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261208_v1';
@@ -57,9 +57,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261208_v1';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261208_v2';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261208_v5';
+} from './actions/teacherStudentBulkDelete.js?v=20261208_v12';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261208_v12';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261208_v12';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,
@@ -10815,10 +10815,7 @@ window.showTeacherAnnouncementComposer = function() {
         <div class="tac-section-card">
           <div class="tac-field">
             <label for="annTitle" class="tac-label">Announcement Title <span class="tac-required">*</span></label>
-            <div class="tac-input-wrap">
-              <i class="fa-solid fa-heading tac-input-icon" aria-hidden="true"></i>
-              <input type="text" id="annTitle" class="form-input" placeholder="e.g. Immersion Portfolio Submission Schedule" required />
-            </div>
+            <input type="text" id="annTitle" class="form-input tac-input-plain" placeholder="e.g. Immersion Portfolio Submission Schedule" required />
           </div>
 
           <div class="tac-grid-2">

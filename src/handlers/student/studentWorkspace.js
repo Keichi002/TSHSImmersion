@@ -1,22 +1,22 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from './studentState.js?v=20261208_v6';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from './studentState.js?v=20261208_v12';
 import { getHoursFromRange, areAllRequirementsApproved, areAllRequirementsSubmitted, getCurrentImmersionDay, getDocumentSummary, resolveAttendanceShiftInfo, formatTime, getLocalDateYYYYMMDD } from './studentHelpers.js?v=20261128_v11';
 import { sanitizeHTML, showToast } from '../../utils/security.js?v=20261208_v1';
 import { avatarDataUri } from '../../utils/icons.js?v=20260922_v1';
 import { getFilesByUser } from '../../storage/fileStorage.js?v=20260922_v1';
-import { checkStudentLateStatus } from './studentActions.js?v=20261208_v3';
+import { checkStudentLateStatus } from './studentActions.js?v=20261208_v12';
 import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20261207_v2';
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20261205_v5';
 
-import { renderStudentDashboard, renderStudentExecutiveOverview } from './sections/studentDashboardSection.js?v=20261208_v3';
-import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261208_v6';
-import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261205_v8';
-import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261208_v3';
-import { renderStudentReports } from './sections/studentJournalSection.js?v=20261208_v4';
-import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261208_v5';
-import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261205_v8';
-import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261205_v8';
-import { renderStudentSettings } from './sections/studentSettingsSection.js?v=20261208_v1';
-import { renderStudentHelp } from './sections/studentHelpSection.js?v=20261128_v4';
+import { renderStudentDashboard, renderStudentExecutiveOverview } from './sections/studentDashboardSection.js?v=20261208_v12';
+import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261208_v13';
+import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261208_v12';
+import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261208_v12';
+import { renderStudentReports } from './sections/studentJournalSection.js?v=20261208_v12';
+import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261208_v12';
+import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261208_v12';
+import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261208_v12';
+import { renderStudentSettings } from './sections/studentSettingsSection.js?v=20261208_v12';
+import { renderStudentHelp } from './sections/studentHelpSection.js?v=20261208_v12';
 
 let currentUser = window.currentUser || null;
 let currentSection = window.currentSection || 'Dashboard';
@@ -112,11 +112,23 @@ function renderStudentWorkspace(user = null, sec = null, shouldFetch = false) {
       if (studentRes?.success && Array.isArray(studentRes.data) && studentRes.data.length > 0) {
         const sp = studentRes.data[0];
         currentUser.studentProfileId = sp.id ? Number(sp.id) : (currentUser.studentProfileId || null);
-        const shiftStart = sp.shift_start_time || sp.shiftStartTime || '08:00:00';
+        const shiftStart = sp.shift_start_time || sp.shiftStartTime || currentUser.shiftStartTime || '08:00:00';
+        const shiftEnd = sp.shift_end_time || sp.shiftEndTime || currentUser.shiftEndTime || '17:00:00';
         currentUser.shiftStartTime = shiftStart;
+        currentUser.shiftEndTime = shiftEnd;
+        const resolvedComp = sp.company_assignment || sp.companyAssignment || sp.company_name || currentUser.companyAssignment || '';
+        const hasResolvedComp = Boolean(resolvedComp && !['not assigned', 'unassigned', 'none', 'null'].includes(String(resolvedComp).trim().toLowerCase()));
+        if (hasResolvedComp) {
+          currentUser.companyAssignment = resolvedComp;
+          currentUser.company = resolvedComp;
+          currentUser.placement_status = 'assigned';
+          currentUser.placementStatus = 'assigned';
+        }
         if (currentUser.config?.sections?.Profile) {
           const prof = currentUser.config.sections.Profile;
+          if (hasResolvedComp) prof.company = resolvedComp;
           prof.shiftStartTime = shiftStart;
+          prof.shiftEndTime = shiftEnd;
           prof.fullName = sp.full_name || sp.fullName || prof.fullName || currentUser.displayName || '';
           prof.lrn = sp.lrn || prof.lrn || '';
           prof.track = sp.track || prof.track || 'TVL-ICT';

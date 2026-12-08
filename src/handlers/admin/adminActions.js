@@ -8,20 +8,20 @@ import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, upd
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../storage/transferStorage.js';
 import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../storage/evaluationStorage.js?v=20261207_v24';
-import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20261208_v6';
+import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20261208_v12';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
-import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261208_v4';
+import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261208_v12';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261208_v6';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack,
   openAcademicStudentsModal, printAcademicAdvisoryList
-} from './adminModals.js?v=20261208_v6';
-import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261208_v1';
-import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261208_v4';
-import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261208_v3';
-import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261206_v16';
+} from './adminModals.js?v=20261208_v12';
+import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261208_v12';
+import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261208_v12';
+import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261208_v12';
+import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261208_v12';
 
 export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
   const workspace = document.getElementById('workspaceContent');
@@ -551,6 +551,7 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
               phone: match?.contactNumber || match?.contact_number || (cells[6] && cells[6] !== '—' ? cells[6] : ''),
               dateSigned: match?.dateSigned || '',
               expirationDate: match?.expirationDate || '',
+              moaFileName: match?.moaFileName || '',
               moaStatus: match?.moaStatus ? (match.moaStatus.charAt(0).toUpperCase() + match.moaStatus.slice(1)) : (cells[7] || 'Active')
             };
             openIndustryForm('edit', initialValues);
@@ -1814,7 +1815,7 @@ export async function ensureDatabaseReady(force = false) {
     // 9. Populate System Announcements (exclude teacher-authored announcements; those remain visible in Audit Logs only)
     if (user.config?.sections?.['System Announcements']) {
       const systemAnnouncements = (announcements || []).filter(
-        a => !['teacher', 'teacher_adviser', 'teacher_monitor', 'adviser', 'monitor'].includes(String(a?.authorRole || a?.author_role || '').toLowerCase())
+        a => !['teacher', 'teacher_adviser', 'teacher adviser', 'teacher_monitor', 'teacher monitor', 'adviser', 'monitor', 'coordinator'].includes(String(a?.authorRole || a?.author_role || '').toLowerCase().trim())
       );
       user.config.sections['System Announcements'].table = {
         columns: ['Title', 'Target Audience', 'Priority', 'Status', 'Created', 'Action'],
