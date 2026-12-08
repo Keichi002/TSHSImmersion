@@ -135,39 +135,17 @@ async function checkStudentLateStatus() {
   const shiftStartSec = (timeParts[0] || 8) * 3600 + (timeParts[1] || 0) * 60;
   const shiftEndSec = (endParts[0] || 17) * 3600 + (endParts[1] || 0) * 60;
 
-  // 5. If shift out time has passed, shift is ended for today (cannot time in; student is absent and flagged)
-  const autoTimeoutSec = shiftEndSec + (30 * 60);
-  if (studentOpenAttendance && currentTimeSec >= autoTimeoutSec) {
+  // 5. If shift out time has passed without an active shift, Time In is closed for today
+  if (!studentOpenAttendance && currentTimeSec >= shiftEndSec) {
     window.__studentLateReasonRequired = false;
     window.__studentShiftEnded = true;
-    if (typeof window.handleStudentAutoTimeOut === 'function') {
-      window.handleStudentAutoTimeOut();
-    }
+    window.__studentIsAbsentToday = false;
     return;
   }
-  if (currentTimeSec >= shiftEndSec) {
+  if (studentOpenAttendance && currentTimeSec >= shiftEndSec) {
     window.__studentLateReasonRequired = false;
-    window.__studentShiftEnded = true;
-    window.__studentIsAbsentToday = true;
-
-    const absentNotifKey = `absent_flagged_sent_${currentUser.username}_${todayStr}`;
-    if (!sessionStorage.getItem(absentNotifKey)) {
-      sessionStorage.setItem(absentNotifKey, '1');
-      fetch('api/flagged_attendance.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          studentName: currentUser.name || currentUser.fullName || currentUser.username,
-          username: currentUser.username,
-          date: todayStr,
-          reason: 'Absent: Student did not time in for scheduled shift before 12:00 AM / shift end reset.',
-          timeIn: '—',
-          timeOut: '—',
-          hours: 0,
-          flaggedBy: 'system'
-        })
-      }).catch(() => {});
-    }
+    window.__studentShiftEnded = false;
+    window.__studentIsAbsentToday = false;
     return;
   }
   window.__studentShiftEnded = false;

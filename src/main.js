@@ -17,13 +17,13 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261208_v7';
+} from './handlers/studentHandler.js?v=20261208_v8';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase
-} from './handlers/teacherHandler.js?v=20261208_v6';
+} from './handlers/teacherHandler.js?v=20261208_v7';
 
 import {
   handleSupervisorAction,
@@ -428,18 +428,6 @@ async function startAppFromAuth(userData, isFreshLogin = false) {
     window.__studentComplianceMissing = [];
     if (user.role === 'admin') {
       logAction('Login', user, 'auth', null).catch(() => {});
-    }
-
-    if (isTeacherOrMonitor || user.role === 'admin') {
-      fetch('api/absence-detection.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'detect' })
-      }).then(r => r.json()).then(res => {
-        if (res?.success && res?.data?.detected > 0) {
-          console.log(`[AbsenceDetection] Detected ${res.data.detected} absences for today`);
-        }
-      }).catch(() => {});
     }
 
     await showApp();

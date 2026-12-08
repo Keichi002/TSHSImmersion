@@ -573,6 +573,10 @@ export function renderStudentExecutiveOverview(ctx = {}) {
               const hasCompany = Boolean(comp && !['not assigned', 'unassigned', 'none', 'null', ''].includes(comp.toLowerCase()));
               const isUndeployed = !hasCompany;
 
+              const absentTodayRec = (studentAttendanceRecords || []).find(r =>
+                (r.date === todayStr || r.shiftDate === todayStr || String(r.timeIn || '').startsWith(todayStr)) &&
+                String(r.status || '').trim().toLowerCase() === 'absent'
+              );
               const allReqsApproved = areAllRequirementsApproved(files);
               let clockInBtn = `<button class="btn btn-primary" type="button" onclick="window.handleStudentTimeIn()"><i class="fa-solid fa-camera mr-1"></i> Clock In Shift</button>`;
               
@@ -587,17 +591,19 @@ export function renderStudentExecutiveOverview(ctx = {}) {
                 if (isAutoTimedOutToday && !hasTimeoutReason) {
                   clockInBtn = `<button class="btn btn-warning" type="button" onclick="window.openForgotTimeoutModal(${todayRec.id || 0}, '${todayStr}')" style="background:#f59e0b;color:#fff;border:none;font-weight:700;"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Auto-Timed Out: Submit Reason</button>`;
                 } else if (todayRec && (todayRec.status === 'Absent' || todayRec.status === 'absent')) {
-                  clockInBtn = `<button class="btn btn-secondary" type="button" disabled style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;cursor:not-allowed;" title="You were automatically marked Absent for today's shift"><i class="fa-solid fa-user-xmark mr-1"></i> Marked Absent</button>`;
+                  clockInBtn = `<button class="btn btn-secondary" type="button" disabled style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;cursor:not-allowed;" title="Marked Absent for today's shift"><i class="fa-solid fa-user-xmark mr-1"></i> Marked Absent</button>`;
                 } else if (todayRec && (todayRec.earlyLeave || todayRec.early_leave || todayRec.earlyLeaveReason || /\bearly leave\b/i.test(String(todayRec.remarks || '')))) {
                   const earlyVer = Boolean(todayRec.verified || String(todayRec.teacherStatus || '').toLowerCase() === 'verified' || String(todayRec.supervisorStatus || '').toLowerCase() === 'approved' || String(todayRec.status || '').toLowerCase() === 'approved');
                   clockInBtn = `<button class="btn btn-secondary" type="button" disabled style="background:${earlyVer ? '#dcfce7' : '#fef3c7'};color:${earlyVer ? '#166534' : '#92400e'};border:1px solid ${earlyVer ? '#86efac' : '#fde68a'};cursor:not-allowed;" title="Early leave closed for today"><i class="fa-solid fa-person-walking-arrow-right mr-1"></i> Early Leave (${earlyVer ? 'Verified' : 'Pending Verification'})</button>`;
                 } else {
                   clockInBtn = `<button class="btn btn-secondary" type="button" disabled style="background:#cbd5e1;color:#475569;cursor:not-allowed;" title="Shift already completed today"><i class="fa-solid fa-lock mr-1"></i> Completed Today</button>`;
                 }
+              } else if (absentTodayRec) {
+                clockInBtn = `<button class="btn btn-secondary" type="button" disabled style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;cursor:not-allowed;" title="Marked Absent for today's shift"><i class="fa-solid fa-user-xmark mr-1"></i> Marked Absent</button>`;
               } else if (isWeekend) {
                 clockInBtn = `<button class="btn btn-secondary" type="button" disabled style="background:#cbd5e1;color:#475569;cursor:not-allowed;" title="Immersion shifts are Monday to Friday only"><i class="fa-solid fa-lock mr-1"></i> Shift Closed (Weekend)</button>`;
               } else if (isPastShiftEnd) {
-                clockInBtn = `<button class="btn btn-secondary" type="button" disabled style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;cursor:not-allowed;" title="Shift hours ended at 5:00 PM without time in"><i class="fa-solid fa-user-xmark mr-1"></i> Shift Ended (Absent)</button>`;
+                clockInBtn = `<button class="btn btn-secondary" type="button" disabled style="background:#cbd5e1;color:#475569;cursor:not-allowed;" title="Scheduled shift hours ended at 5:00 PM"><i class="fa-solid fa-lock mr-1"></i> Shift Closed (Ended 5 PM)</button>`;
               } else if (isBeforeShift) {
                 clockInBtn = `<button class="btn btn-secondary" type="button" disabled style="background:#cbd5e1;color:#475569;cursor:not-allowed;" title="Shift begins at 8:00 AM"><i class="fa-solid fa-lock mr-1"></i> Shift Closed (Starts 8 AM)</button>`;
               } else if (window.__studentLateReasonRequired) {

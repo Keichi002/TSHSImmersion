@@ -209,7 +209,8 @@ export function renderStudentAttendance(ctx = {}) {
             const openTodayFromList = (studentAttendanceRecords || []).find(r => isTodayAttRec(r) && !!r.timeIn && !r.timeOut);
             const activeShift = (current && isTodayAttRec(current)) ? current : (current || openTodayFromList || null);
             const alreadyCompletedToday = (studentAttendanceRecords || []).some(r => isTodayAttRec(r) && !!r.timeOut);
-            const isAbsentToday = !activeShift && !alreadyCompletedToday && isPastShiftEnd && !isWeekend && !isUndeployed;
+            const absentTodayRec = (studentAttendanceRecords || []).find(r => isTodayAttRec(r) && String(r.status || '').trim().toLowerCase() === 'absent') || null;
+            const isAbsentToday = !activeShift && !alreadyCompletedToday && Boolean(absentTodayRec);
             const uname = String(currentUser.username || '').trim().toLowerCase();
             const isFaceRegistered = Boolean(
               window.__studentFaceInfoCache?.[uname]?.registered ||
@@ -224,7 +225,7 @@ export function renderStudentAttendance(ctx = {}) {
                 <h4 style="margin:0;">Today's Attendance</h4>
                 <span class="student-badge student-badge-info" style="font-size:13px; font-weight:700;">Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} of 10</span>
               </div>
-              <span class="student-badge ${activeShift ? 'student-badge-warning' : (alreadyCompletedToday ? 'student-badge-success' : (isAbsentToday ? 'student-badge-danger' : 'student-badge-success'))}">${activeShift ? 'Active Shift' : (alreadyCompletedToday ? 'Completed' : (isAbsentToday ? 'Absent' : 'Ready'))}</span>
+              <span class="student-badge ${activeShift ? 'student-badge-warning' : (alreadyCompletedToday ? 'student-badge-success' : (isAbsentToday ? 'student-badge-danger' : (isPastShiftEnd && !isWeekend && !isUndeployed ? 'student-badge-secondary' : 'student-badge-success')))}">${activeShift ? 'Active Shift' : (alreadyCompletedToday ? 'Completed' : (isAbsentToday ? 'Absent' : (isPastShiftEnd && !isWeekend && !isUndeployed ? 'Shift Closed' : 'Ready')))}</span>
             </div>
             <p class="muted">Log your daily attendance securely for Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} with biometric Face Capture (80%–100% profile match).</p>
             
@@ -319,7 +320,9 @@ export function renderStudentAttendance(ctx = {}) {
                   <div style="display:flex;justify-content:space-between;align-items:center;">
                     <span style="color:var(--text-muted, #64748b);font-size:15px;">Status:</span>
                     ${isAbsentToday ? `
-                      <span class="student-badge student-badge-danger" style="font-weight:600;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Absent &amp; Flagged</span>
+                      <span class="student-badge student-badge-danger" style="font-weight:600;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Absent</span>
+                    ` : isPastShiftEnd && !isWeekend && !isUndeployed ? `
+                      <span class="student-badge student-badge-secondary" style="font-weight:600;">Shift Closed</span>
                     ` : `
                       ${(window.__studentIsLate || window.__studentLateReasonRequired) ? `
                       <span class="student-badge student-badge-warning" style="font-weight:700;background:#fef3c7;color:#b45309;border:1px solid #fde68a;"><i class="fa-solid fa-clock mr-1"></i> Late (${window.__studentMinutesLate || '15+'}m)</span>
@@ -423,27 +426,40 @@ export function renderStudentAttendance(ctx = {}) {
                       `;
                     }
 
-                    if (isPastShiftEnd) {
-                      const todayRec = (studentAttendanceRecords || []).find(r => (r.date === todayStr || String(r.timeIn || '').startsWith(todayStr)));
-                      const absentReason = todayRec ? (todayRec.lateReason || todayRec.late_reason || todayRec.reason || '').trim() : '';
+                    if (isAbsentToday) {
+                      const absentReason = absentTodayRec ? (absentTodayRec.absenceReason || absentTodayRec.absence_reason || absentTodayRec.lateReason || absentTodayRec.late_reason || absentTodayRec.reason || '').trim() : '';
                       return `
                         <div style="background:#fee2e2;border:1px solid #fca5a5;border-radius:8px;padding:12px 14px;margin-bottom:10px;font-size:14px;color:#92400e;display:flex;align-items:flex-start;gap:8px;">
                           <i class="fa-solid fa-triangle-exclamation" style="margin-top:2px;font-size:15.5px;color:#dc2626;"></i>
                           <div>
-                            <strong>Shift Ended — Marked Absent:</strong> The scheduled shift end time (${formatTime('1970-01-01T' + shiftEndTimeStr)}) has passed for today without a time-in. This shift is recorded as Absent (0 hours rendered) and flagged for review.
+                            <strong>Recorded Absent:</strong> Today's attendance record is marked Absent. You may submit an explanation for coordinator review.
                           </div>
                         </div>
                         <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px;color:#92400e;">
                           <div style="display:flex;justify-content:space-between;align-items:center;">
-                            <strong style="display:inline-flex;align-items:center;gap:5px;"><i class="fa-solid fa-triangle-exclamation" style="color:#d97706;"></i> Flagged Absent / Late Reason</strong>
-                            <button type="button" class="btn btn-warning btn-small" style="padding:2px 8px;font-size:13px;font-weight:600;" onclick="window.openLateReasonModalForRecord(${todayRec ? (todayRec.id || 0) : 0}, '${todayStr}')">
+                            <strong style="display:inline-flex;align-items:center;gap:5px;"><i class="fa-solid fa-triangle-exclamation" style="color:#d97706;"></i> Absence Reason</strong>
+                            <button type="button" class="btn btn-warning btn-small" style="padding:2px 8px;font-size:13px;font-weight:600;" onclick="window.openLateReasonModalForRecord(${absentTodayRec ? (absentTodayRec.id || 0) : 0}, '${todayStr}')">
                               ${absentReason ? '<i class=\"fa-solid fa-pen\"></i> Edit Reason' : '<i class=\"fa-solid fa-pen\"></i> Submit Reason'}
                             </button>
                           </div>
                           ${absentReason ? `<div style="margin-top:4px;"><strong>Reason:</strong> ${sanitizeHTML(absentReason)}</div>` : ''}
                         </div>
                         <button class="btn btn-secondary" type="button" disabled style="width:100%;justify-content:center;padding:12px;font-weight:700;display:inline-flex;align-items:center;gap:8px;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;cursor:not-allowed;">
-                          <i class="fa-solid fa-triangle-exclamation"></i> Shift Closed (Absent &amp; Flagged)
+                          <i class="fa-solid fa-user-xmark"></i> Marked Absent
+                        </button>
+                      `;
+                    }
+
+                    if (isPastShiftEnd) {
+                      return `
+                        <div style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:12px 14px;margin-bottom:10px;font-size:14px;color:#475569;display:flex;align-items:flex-start;gap:8px;">
+                          <i class="fa-solid fa-clock" style="margin-top:2px;font-size:15.5px;color:#64748b;"></i>
+                          <div>
+                            <strong>Shift Closed:</strong> Scheduled shift hours ended at ${formatTime('1970-01-01T' + shiftEndTimeStr)} for today. Time In is closed.
+                          </div>
+                        </div>
+                        <button class="btn btn-secondary" type="button" disabled style="width:100%;justify-content:center;padding:12px;font-weight:700;display:inline-flex;align-items:center;gap:8px;background:#cbd5e1;color:#475569;cursor:not-allowed;">
+                          <i class="fa-solid fa-lock"></i> Time In Closed (Shift Ended)
                         </button>
                       `;
                     }

@@ -158,19 +158,15 @@ async function checkStudentLateStatus() {
   const shiftStartSec = (timeParts[0] || 8) * 3600 + (timeParts[1] || 0) * 60;
   const shiftEndSec = (endParts[0] || 17) * 3600 + (endParts[1] || 0) * 60;
 
-  // 5. If shift out time has passed, shift is ended for today (cannot time in; not late)
-  const autoTimeoutSec = shiftEndSec + (30 * 60);
-  if (studentOpenAttendance && currentTimeSec >= autoTimeoutSec) {
+  // 5. If shift out time has passed without an active shift, Time In is closed for today
+  if (!studentOpenAttendance && currentTimeSec >= shiftEndSec) {
     window.__studentLateReasonRequired = false;
     window.__studentShiftEnded = true;
-    if (typeof window.handleStudentAutoTimeOut === 'function') {
-      window.handleStudentAutoTimeOut();
-    }
     return;
   }
-  if (currentTimeSec >= shiftEndSec) {
+  if (studentOpenAttendance && currentTimeSec >= shiftEndSec) {
     window.__studentLateReasonRequired = false;
-    window.__studentShiftEnded = true;
+    window.__studentShiftEnded = false;
     return;
   }
   window.__studentShiftEnded = false;
@@ -333,41 +329,8 @@ window.openLateReasonModal = function() {
 };
 
 window.handleStudentAutoTimeOut = async function() {
-  currentUser = window.currentUser || (typeof getUser === 'function' ? getUser() : null);
-  if (!currentUser || currentUser.role !== 'student') return;
-  if (!studentOpenAttendance && studentState.openAttendance) {
-    studentOpenAttendance = studentState.openAttendance;
-  }
-  const activeRecId = studentOpenAttendance ? (studentOpenAttendance.id || studentOpenAttendance.dbId || 0) : 0;
-  const phNow = (typeof getPhilippinesTime === 'function') ? getPhilippinesTime() : new Date();
-  const todayStr = (typeof getPhilippinesDateString === 'function') ? getPhilippinesDateString(phNow) : phNow.toISOString().split('T')[0];
-
-  studentOpenAttendance = null;
-  studentState.openAttendance = null;
-  saveStudentState();
-
-  try {
-    await fetch('api/dtr.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'timeout',
-        studentName: currentUser.displayName || currentUser.fullName || currentUser.username,
-        username: currentUser.username,
-        verificationMethod: 'auto_timeout'
-      })
-    });
-  } catch (e) {}
-
-  if (typeof renderStudentWorkspace === 'function') {
-    renderStudentWorkspace(currentUser, window.currentSection || 'Attendance', true);
-  }
-
-  setTimeout(() => {
-    if (typeof window.openForgotTimeoutModal === 'function') {
-      window.openForgotTimeoutModal(activeRecId, todayStr);
-    }
-  }, 600);
+  // Disabled: attendance shifts must only be closed by explicit user Time Out action.
+  return;
 };
 
 window.openForgotTimeoutModal = function(recordId = null, targetDate = null) {
@@ -685,15 +648,6 @@ window.handleStudentTimeIn = async function() {
       return;
     }
 
-    const autoTimeoutSec = shiftEndSec + (30 * 60);
-  if (studentOpenAttendance && currentTimeSec >= autoTimeoutSec) {
-    window.__studentLateReasonRequired = false;
-    window.__studentShiftEnded = true;
-    if (typeof window.handleStudentAutoTimeOut === 'function') {
-      window.handleStudentAutoTimeOut();
-    }
-    return;
-  }
   if (currentTimeSec >= shiftEndSec) {
       showToast('Shift Out Time Passed: Scheduled shift hours (8:00 AM – 5:00 PM) have ended. Time In is closed for today.', 'error');
       return;

@@ -295,7 +295,7 @@ window.runTeacherAbsenceDetection = function() {
   fetch(getApiEndpoint('api/absence-detection.php'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({})
+    body: JSON.stringify({ action: 'detect', manual: true })
   })
   .then(r => r.json())
   .then(res => {
