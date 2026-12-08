@@ -18,7 +18,57 @@ export function isMonitorRoleUser(user) {
   if (!user) return false;
   const role = String(user.role || '').trim().toLowerCase();
   const subRole = String(user.subRole || user.sub_role || '').trim().toLowerCase();
-  return role === 'monitor' || subRole === 'monitor';
+  return role === 'monitor' || role === 'teacher_monitor' || role === 'teacher monitor' || subRole === 'monitor';
+}
+
+export function normalizeCompanyCompareKey(raw) {
+  const decoded = String(raw || '')
+    .replace(/&amp;/gi, '&')
+    .replace(/&#x27;|&#39;|&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+  const alnum = decoded.replace(/[^a-z0-9]/g, '');
+  return alnum || decoded;
+}
+
+export function parseUserCompanyAssignments(user) {
+  if (!user || typeof user !== 'object') return [];
+  const rawList = [];
+  if (Array.isArray(user.companyAssignments)) {
+    rawList.push(...user.companyAssignments);
+  } else if (Array.isArray(user.company_assignments)) {
+    rawList.push(...user.company_assignments);
+  }
+  const single = String(user.companyAssignment || user.company_assignment || user.company || '').trim();
+  if (single) {
+    if (single.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(single);
+        if (Array.isArray(parsed)) rawList.push(...parsed);
+      } catch (e) {}
+    } else if (single.includes('||')) {
+      rawList.push(...single.split('||'));
+    } else if (/[\r\n;|]/.test(single)) {
+      rawList.push(...single.split(/[\r\n;|]+/));
+    } else {
+      rawList.push(single);
+    }
+  }
+  const skipSet = new Set(['', 'not assigned', 'unassigned', 'none', 'null', 'n/a', 'na', '-', '—']);
+  const seen = new Set();
+  const result = [];
+  rawList.forEach(item => {
+    const label = String(item || '').trim();
+    if (skipSet.has(label.toLowerCase())) return;
+    const key = normalizeCompanyCompareKey(label);
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      result.push(label);
+    }
+  });
+  return result;
 }
 
 export function hasAssignedMonitor(prof) {
@@ -42,7 +92,56 @@ export function doesStudentMatchMonitor(prof, user) {
   if (teacherId > 0 && mId > 0 && mId === teacherId) return true;
   if (teacherUser && mUser && mUser === teacherUser) return true;
   if (!mId && !mUser && teacherName && mName && mName === teacherName) return true;
+
+  if (!hasAssignedMonitor(prof)) {
+    const studentCompanyKey = normalizeCompanyCompareKey(prof.company || prof.companyAssignment || prof.company_assignment || '');
+    if (studentCompanyKey) {
+      const userCompanies = parseUserCompanyAssignments(user);
+      if (userCompanies.some(c => normalizeCompanyCompareKey(c) === studentCompanyKey)) {
+        return true;
+      }
+    }
+  }
   return false;
+}
+
+export function isStudentAssignedToOtherMonitor(prof, user, cachedUsers = null) {
+  if (!prof || !user) return false;
+  if (hasAssignedMonitor(prof)) {
+    return !doesStudentMatchMonitor(prof, user);
+  }
+  const studentCompanyKey = normalizeCompanyCompareKey(prof.company || prof.companyAssignment || prof.company_assignment || '');
+  if (!studentCompanyKey) return false;
+
+  let usersList = Array.isArray(cachedUsers) ? cachedUsers : null;
+  if (!usersList && typeof localStorage !== 'undefined') {
+    try {
+      usersList = JSON.parse(localStorage.getItem('capstone_users') || '[]');
+    } catch (e) {
+      usersList = [];
+    }
+  }
+  if (!Array.isArray(usersList) || !usersList.length) return false;
+
+  const selfId = Number(user.id || user.userId || user.dbId || 0);
+  const selfUser = String(user.username || '').trim().toLowerCase();
+
+  return usersList.some(u => {
+    if (!u || typeof u !== 'object') return false;
+    const st = String(u.status || 'active').trim().toLowerCase();
+    if (['inactive', 'deleted', 'suspended'].includes(st)) return false;
+    const r = String(u.role || '').trim().toLowerCase();
+    const sr = String(u.subRole || u.sub_role || '').trim().toLowerCase();
+    if (!['teacher', 'adviser', 'monitor', 'teacher_monitor', 'teacher monitor'].includes(r) && sr !== 'monitor') {
+      return false;
+    }
+    const uid = Number(u.id || u.userId || u.dbId || 0);
+    const uName = String(u.username || '').trim().toLowerCase();
+    if ((selfId > 0 && uid === selfId) || (selfUser && uName === selfUser)) {
+      return false;
+    }
+    return parseUserCompanyAssignments(u).some(c => normalizeCompanyCompareKey(c) === studentCompanyKey);
+  });
 }
 
 export function clearTeacherInMemoryCache() {
@@ -1266,16 +1365,27 @@ export function getTeacherAdvisoryClearedInterns(currentUser, submittedFiles = n
 export function getTeacherMonitoringStudentNames(currentUser, submittedFiles = null) {
   const activeUser = resolveTeacherUser(currentUser);
   const files = submittedFiles || getTeacherFiles(activeUser) || [];
+  const advisoryNames = getTeacherAdvisoryStudentNames(activeUser);
   if (isMonitorRoleUser(activeUser)) {
-    return getTeacherAdvisoryStudentNames(activeUser).filter(name => {
+    return advisoryNames.filter(name => {
       const prof = studentProfiles[name]?.profile || {};
       return doesStudentMatchMonitor(prof, activeUser);
     });
   }
-  return getTeacherAdvisoryClearedInterns(activeUser, files).filter(name => {
+  const clearedSet = new Set(getTeacherAdvisoryClearedInterns(activeUser, files));
+  let cachedUsers = [];
+  if (typeof localStorage !== 'undefined') {
+    try {
+      cachedUsers = JSON.parse(localStorage.getItem('capstone_users') || '[]');
+    } catch (e) {
+      cachedUsers = [];
+    }
+  }
+  return advisoryNames.filter(name => {
     const prof = studentProfiles[name]?.profile || {};
-    if (!hasAssignedMonitor(prof)) return true;
-    return doesStudentMatchMonitor(prof, activeUser);
+    if (doesStudentMatchMonitor(prof, activeUser)) return true;
+    if (isStudentAssignedToOtherMonitor(prof, activeUser, cachedUsers)) return false;
+    return clearedSet.has(name);
   });
 }
 

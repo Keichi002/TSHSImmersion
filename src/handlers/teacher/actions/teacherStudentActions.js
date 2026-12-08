@@ -36,7 +36,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261208_v14';
+} from '../teacherData.js?v=20261208_v16';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -47,16 +47,16 @@ import {
 import {
   collectCheckedStudents,
   openTeacherBulkDeleteStudentsModal,
-} from './teacherStudentBulkDelete.js?v=20261208_v14';
+} from './teacherStudentBulkDelete.js?v=20261208_v16';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261208_v14';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261208_v16';
 import {
   showBulkDeployStudentsModal,
   normalizeCompanyMatchKey,
   parseCompanyAssignmentsList,
   syncMonitorSelectForCompany
-} from './teacherStudentBulkDeploy.js?v=20261208_v14';
+} from './teacherStudentBulkDeploy.js?v=20261208_v16';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {
@@ -2607,7 +2607,11 @@ window.submitTeacherCompanyAssignment = async function(studentId, studentName) {
       });
 
       if (Array.isArray(window.__teacherLiveStudents)) {
-        const found = window.__teacherLiveStudents.find(s => (s.id && s.id === studentId) || (s.full_name || s.name) === studentName);
+        const normTarget = String(studentName || '').toLowerCase().trim();
+        const found = window.__teacherLiveStudents.find(s =>
+          (studentId && (Number(s.id) === Number(studentId) || Number(s.user_id) === Number(studentId)))
+          || (normTarget && String(s.full_name || s.name || '').toLowerCase().trim() === normTarget)
+        );
         if (found) {
           found.company_assignment = companyVal || '';
           found.companyAssignment = companyVal || '';
@@ -2686,7 +2690,7 @@ window.submitTeacherCompanyAssignment = async function(studentId, studentName) {
 
       window.dispatchEvent(new CustomEvent('teacher-data-updated'));
       if (typeof window.syncTeacherDataFromDatabase === 'function') {
-        window.syncTeacherDataFromDatabase(null, true);
+        window.syncTeacherDataFromDatabase(activeTeacher, true);
       }
       if (typeof window.renderTeacherRosterTable === 'function') {
         window.renderTeacherRosterTable();

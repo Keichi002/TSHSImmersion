@@ -24,7 +24,7 @@ import {
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase,
   clearTeacherInMemoryCache
-} from './handlers/teacherHandler.js?v=20261208_v15';
+} from './handlers/teacherHandler.js?v=20261208_v16';
 
 import {
   handleSupervisorAction,
@@ -150,6 +150,8 @@ initNavigation({
 
 async function loadTeacherStudentData() {
   if (!currentUser || !['teacher', 'adviser', 'monitor'].includes(currentUser.role)) return;
+  const subRole = String(currentUser.subRole || currentUser.sub_role || '').toLowerCase().trim();
+  if (currentUser.role === 'monitor' || subRole === 'monitor') return;
 
   try {
     const users = await getAllUsers();

@@ -41,9 +41,10 @@ import {
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns,
   getTeacherMonitoringStudentNames,
+  isStudentAssignedToOtherMonitor,
   getTeacherStudentRenderedHours
-} from './teacherData.js?v=20261208_v14';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261208_v14';
+} from './teacherData.js?v=20261208_v16';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261208_v16';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261208_v14';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261208_v1';
@@ -57,9 +58,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261208_v14';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261208_v14';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261208_v14';
+} from './actions/teacherStudentBulkDelete.js?v=20261208_v16';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261208_v16';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261208_v16';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,
@@ -1682,7 +1683,9 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         liveUsers = [];
       }
 
-      const advisoryStudentNames = getTeacherAdvisoryStudentsWithAccounts(currentUser);
+      const advisoryStudentNames = isMonitorUser(currentUser)
+        ? getTeacherMonitoringStudentNames(currentUser)
+        : getTeacherAdvisoryStudentsWithAccounts(currentUser);
       const advisoryNameSet = new Set(advisoryStudentNames.map(n => String(n).toLowerCase().trim()));
       const advisoryUsernameSet = new Set();
       advisoryStudentNames.forEach(n => {
@@ -2384,7 +2387,9 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
 
     case 'Submitted Accomplishment report':
     case 'Submitted Accomplishment Reports': {
-      const advisoryStudentNames = getTeacherAdvisoryStudentsWithAccounts(currentUser);
+      const advisoryStudentNames = isMonitorUser(currentUser)
+        ? getTeacherMonitoringStudentNames(currentUser)
+        : getTeacherAdvisoryStudentsWithAccounts(currentUser).filter(name => !isStudentAssignedToOtherMonitor(studentProfiles[name]?.profile || {}, currentUser));
       const advisoryNameSet = new Set(advisoryStudentNames.map(n => String(n).toLowerCase().trim()));
       const isAdvisoryStudent = (name) => Boolean(name && !isDummyStudent(null, name) && advisoryNameSet.has(String(name).toLowerCase().trim()));
 
@@ -2497,7 +2502,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
     case 'DepEd Final Immersion Evaluation & Grading':
     case 'Evaluation & Grading': {
       const evaluations = getStudentEvaluations();
-      const allStudentNames = getTeacherAdvisoryClearedInterns(currentUser);
+      const allStudentNames = getTeacherMonitoringStudentNames(currentUser);
       const students = allStudentNames.map(name => {
         const data = studentProfiles[name] || {};
         const eval_ = evaluations[name];
@@ -9666,7 +9671,7 @@ export function filterMonitorHandledStudents(studentList = [], monitorAccounts =
     if (!acc) return;
     const roleVal = String(acc.role || '').toLowerCase().trim();
     const subRoleVal = String(acc.sub_role || acc.subRole || '').toLowerCase().trim();
-    if (roleVal !== 'monitor' && subRoleVal !== 'monitor') return;
+    if (!['monitor', 'teacher_monitor', 'teacher monitor', 'teacher', 'adviser'].includes(roleVal) && subRoleVal !== 'monitor') return;
     const uid = Number(acc.id || 0);
     const uname = String(acc.username || '').toLowerCase().trim();
     const fullName = String(acc.full_name || acc.fullName || acc.displayName || uname || 'Teacher Monitor').trim();
@@ -10132,7 +10137,8 @@ window.reviseMonitoringAccomplishmentItem = function(reportKey) {
 };
 
 window.openTeacherEvaluationSelector = function() {
-  const students = getTeacherAdvisoryClearedInterns();
+  const activeEvalUser = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || null;
+  const students = getTeacherMonitoringStudentNames(activeEvalUser);
   if (!students || !students.length) {
     showToast('No cleared students available in your advisory roster for evaluation.', 'info');
     return;

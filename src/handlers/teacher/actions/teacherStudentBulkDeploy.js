@@ -1,6 +1,6 @@
 import { openModal, closeModal, sanitizeHTML, showToast } from '../../../utils/security.js?v=20261208_v1';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
-import { getTeacherAdvisoryStudentNames, isDummyStudent } from '../teacherData.js?v=20261208_v14';
+import { getTeacherAdvisoryStudentNames, isDummyStudent } from '../teacherData.js?v=20261208_v16';
 import { getAllPartners } from '../../../storage/partnerStorage.js?v=20261208_v14';
 
 let cachedPartnersList = [];
@@ -970,21 +970,67 @@ export async function executeBulkStudentDeployment() {
     const json = await res.json().catch(() => null);
 
     if (json && (json.success || res.ok)) {
-      // Update in-memory profiles
-      studentsToDeploy.forEach(s => {
-        const sName = s.fullName || s.name;
-        if (studentProfiles[sName]) {
-          if (!studentProfiles[sName].profile) studentProfiles[sName].profile = {};
-          studentProfiles[sName].profile.company = companyVal;
-          studentProfiles[sName].profile.supervisorId = supervisorId;
-          studentProfiles[sName].profile.supervisorName = supervisorName;
-          studentProfiles[sName].profile.supervisorUsername = supervisorUsername;
-          studentProfiles[sName].profile.monitorId = monitorId;
-          studentProfiles[sName].profile.monitorName = monitorName;
-          studentProfiles[sName].profile.monitorUsername = monitorUsername;
-          studentProfiles[sName].profile.placement_status = 'assigned';
+      const normName = (v) => String(v || '').toLowerCase().trim();
+      const deployedNameSet = new Set(studentsToDeploy.map(s => normName(s.fullName || s.name)).filter(Boolean));
+      const deployedProfileIdSet = new Set(studentsToDeploy.map(s => Number(s.profileId || s.id || 0)).filter(id => id > 0));
+      const deployedUserIdSet = new Set(studentsToDeploy.map(s => Number(s.userId || 0)).filter(id => id > 0));
+
+      const applyDeployToProfileObj = (prof) => {
+        if (!prof || typeof prof !== 'object') return;
+        prof.company = companyVal;
+        prof.companyAssignment = companyVal;
+        prof.supervisorId = supervisorId;
+        prof.supervisor_id = supervisorId;
+        prof.supervisorName = supervisorName;
+        prof.supervisor_name = supervisorName;
+        prof.supervisorUsername = supervisorUsername;
+        prof.supervisor_username = supervisorUsername;
+        prof.monitorId = monitorId;
+        prof.monitor_id = monitorId;
+        prof.monitorName = monitorName;
+        prof.monitor_name = monitorName;
+        prof.monitorUsername = monitorUsername;
+        prof.monitor_username = monitorUsername;
+        prof.placement_status = 'assigned';
+      };
+
+      // Update in-memory profiles (exact and normalized keys)
+      Object.keys(studentProfiles).forEach(k => {
+        const entry = studentProfiles[k];
+        const p = entry?.profile;
+        const pid = Number(p?.id || p?.studentProfileId || 0);
+        const uid = Number(p?.userId || 0);
+        if (deployedNameSet.has(normName(k)) || (pid > 0 && deployedProfileIdSet.has(pid)) || (uid > 0 && deployedUserIdSet.has(uid))) {
+          if (!entry.profile) entry.profile = {};
+          applyDeployToProfileObj(entry.profile);
+          entry.placementStatus = 'assigned';
         }
       });
+
+      if (typeof window !== 'undefined' && Array.isArray(window.__teacherLiveStudents)) {
+        window.__teacherLiveStudents.forEach(s => {
+          const sid = Number(s.id || 0);
+          const suid = Number(s.user_id || s.userId || 0);
+          const sname = normName(s.full_name || s.fullName || s.name);
+          if ((sid > 0 && deployedProfileIdSet.has(sid)) || (suid > 0 && deployedUserIdSet.has(suid)) || (sname && deployedNameSet.has(sname))) {
+            s.company_assignment = companyVal;
+            s.companyAssignment = companyVal;
+            s.supervisor_id = supervisorId;
+            s.supervisorId = supervisorId;
+            s.supervisor_name = supervisorName;
+            s.supervisorName = supervisorName;
+            s.supervisor_username = supervisorUsername;
+            s.supervisorUsername = supervisorUsername;
+            s.monitor_id = monitorId;
+            s.monitorId = monitorId;
+            s.monitor_name = monitorName;
+            s.monitorName = monitorName;
+            s.monitor_username = monitorUsername;
+            s.monitorUsername = monitorUsername;
+            s.placement_status = 'assigned';
+          }
+        });
+      }
 
       // Update localStorage users
       try {
@@ -994,15 +1040,25 @@ export async function executeBulkStudentDeployment() {
           if (String(u.role || '').toLowerCase() === 'student') {
             const matches = studentsToDeploy.some(s =>
               (s.userId && Number(s.userId) === Number(u.id)) ||
-              (s.fullName && String(s.fullName).toLowerCase().trim() === String(u.fullName || u.full_name || '').toLowerCase().trim())
+              (s.profileId && Number(s.profileId) === Number(u.student_id || u.studentProfileId)) ||
+              (s.fullName && normName(s.fullName) === normName(u.fullName || u.full_name))
             );
             if (matches) {
               u.companyAssignment = companyVal;
+              u.company_assignment = companyVal;
               u.company = companyVal;
               u.supervisorId = supervisorId;
+              u.supervisor_id = supervisorId;
               u.supervisorName = supervisorName;
+              u.supervisor_name = supervisorName;
+              u.supervisorUsername = supervisorUsername;
+              u.supervisor_username = supervisorUsername;
               u.monitorId = monitorId;
+              u.monitor_id = monitorId;
               u.monitorName = monitorName;
+              u.monitor_name = monitorName;
+              u.monitorUsername = monitorUsername;
+              u.monitor_username = monitorUsername;
               updatedUsers = true;
             }
           }
@@ -1012,6 +1068,14 @@ export async function executeBulkStudentDeployment() {
         }
       } catch (ue) {}
 
+      // Persist updated monitor assignment into synced students cache
+      try {
+        const teacherKey = String(teacherUser || '').trim().toLowerCase();
+        if (teacherKey) {
+          localStorage.setItem(`capstone_teacher_synced_students_${teacherKey}`, JSON.stringify(studentProfiles));
+        }
+      } catch (se) {}
+
       // Update cached teacher roster
       try {
         const rosterKey = `capstone_teacher_roster_${teacherUser.toLowerCase()}`;
@@ -1019,11 +1083,14 @@ export async function executeBulkStudentDeployment() {
         roster.forEach(r => {
           const matches = studentsToDeploy.some(s =>
             (s.lrn && String(s.lrn) === String(r.lrn)) ||
-            (s.fullName && String(s.fullName).toLowerCase().trim() === String(r.fullName || r.name || '').toLowerCase().trim())
+            (s.fullName && normName(s.fullName) === normName(r.fullName || r.name))
           );
           if (matches) {
             r.company = companyVal;
             r.companyAssignment = companyVal;
+            r.monitorId = monitorId;
+            r.monitorUsername = monitorUsername;
+            r.monitorName = monitorName;
           }
         });
         localStorage.setItem(rosterKey, JSON.stringify(roster));
@@ -1032,9 +1099,13 @@ export async function executeBulkStudentDeployment() {
       closeModal();
       showToast(`Successfully deployed ${studentsToDeploy.length} student intern(s) to ${companyVal}!`, 'success');
 
-      // Uncheck table selection and re-render workspace
+      // Uncheck table selection, refresh DB sync, and re-render workspace
       if (typeof window.clearTeacherMasterStudentSelection === 'function') {
         window.clearTeacherMasterStudentSelection();
+      }
+      window.dispatchEvent(new CustomEvent('teacher-data-updated'));
+      if (typeof window.syncTeacherDataFromDatabase === 'function') {
+        window.syncTeacherDataFromDatabase(activeTeacher, true);
       }
       if (typeof window.renderWorkspace === 'function') {
         window.renderWorkspace();
