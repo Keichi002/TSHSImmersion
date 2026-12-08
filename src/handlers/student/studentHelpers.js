@@ -412,14 +412,28 @@ function isPresentShiftRecord(r) {
   return hasRealIn || hasAmPmIn;
 }
 
+function isCreditedExcusedAbsence(r) {
+  if (!r) return false;
+  const st = String(r.status || '').trim().toLowerCase();
+  const isExcusedOrCompleted = st === 'excused' || st === 'make-up completed';
+  const isVerified = Boolean(r.verified || String(r.teacherStatus || r.teacher_status || '').trim().toLowerCase() === 'verified' || isExcusedOrCompleted);
+  const hrs = Number(r.hoursRendered ?? r.hours_rendered ?? r.hours ?? 0);
+  return isExcusedOrCompleted && isVerified && hrs > 0;
+}
+
+function isProgressionDayRecord(r) {
+  return isPresentShiftRecord(r) || isCreditedExcusedAbsence(r);
+}
+
 export function getCurrentImmersionDay(attendanceRecords, reports) {
   const records = Array.isArray(attendanceRecords) ? attendanceRecords : (studentState?.attendanceRecords || []);
   const repList = Array.isArray(reports) ? reports : (studentState?.reports || []);
 
-  // Only count actual present shift dates (absent/excused/make-up days never advance the unlocked activity day)
-  const presentRecords = records.filter(isPresentShiftRecord);
+  // Count present shift dates AND teacher-credited Excused absences (e.g. 8h credited).
+  // Uncredited absences / Make-up Duty (0h) do NOT advance the unlocked day.
+  const progressionRecords = records.filter(isProgressionDayRecord);
   const shiftDates = Array.from(new Set(
-    presentRecords.map(r => String(r.date || r.shiftDate || r.shift_date || '').trim().slice(0, 10)).filter(Boolean)
+    progressionRecords.map(r => String(r.date || r.shiftDate || r.shift_date || '').trim().slice(0, 10)).filter(Boolean)
   )).sort();
 
   // Journal report day numbers
@@ -430,37 +444,40 @@ export function getCurrentImmersionDay(attendanceRecords, reports) {
     ? window.getPhilippinesDateString()
     : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 
-  // If there are no present shift dates and no reports, it is Day 1
+  // If there are no progression shift dates and no reports, it is Day 1
   if (shiftDates.length === 0 && maxRepDay === 0) {
     return 1;
   }
 
-  // If today is a present shift date (student is currently working or worked today):
-  // Day N unlocks on the N-th present day (so an absent day shifts continuation to the next present day)
+  // If today is a present shift date, Day N unlocks on the N-th progression day
+  const isPresentToday = records.some(r => {
+    if (!r) return false;
+    const d = String(r.date || r.shiftDate || r.shift_date || '').trim().slice(0, 10);
+    return d === todayStr && isPresentShiftRecord(r);
+  });
   const todayIndex = shiftDates.indexOf(todayStr);
-  if (todayIndex !== -1) {
+  if (isPresentToday && todayIndex !== -1) {
     return Math.min(Math.max(todayIndex + 1, maxRepDay > todayIndex ? maxRepDay : (todayIndex + 1)), 10);
   }
 
-  // Only count completed present shifts (exclude absent/excused rows even if verified/credited)
-  const completedShifts = presentRecords.filter(r => Boolean(r.timeOut || r.time_out) || Number(r.hoursRendered || r.hours || 0) > 0);
+  // Count completed progression shifts (completed present shifts + teacher-credited excused absences)
+  const completedShifts = progressionRecords.filter(r => isCreditedExcusedAbsence(r) || Boolean(r.timeOut || r.time_out) || Number(r.hoursRendered || r.hours || 0) > 0);
   const completedDates = new Set(
     completedShifts.map(r => String(r.date || r.shiftDate || r.shift_date || '').trim().slice(0, 10)).filter(Boolean)
   );
   const completedCount = Math.max(completedDates.size, maxRepDay);
 
-  // If today is recorded as an absence (verified or pending), do not advance to the next day today;
-  // the student will continue on the next day they are actually present.
-  const isAbsentToday = records.some(r => {
+  // If today is an uncredited absence (Absent / Make-up Duty), do not unlock a new day today
+  const isUncreditedAbsentToday = records.some(r => {
     if (!r) return false;
     const d = String(r.date || r.shiftDate || r.shift_date || '').trim().slice(0, 10);
-    return d === todayStr && !isPresentShiftRecord(r);
+    return d === todayStr && !isProgressionDayRecord(r);
   });
-  if (isAbsentToday) {
+  if (isUncreditedAbsentToday) {
     return Math.min(Math.max(completedCount, 1), 10);
   }
 
-  // Today is a new day before timing in: upcoming day is completedCount + 1
+  // Today is a new day before timing in (or today itself was excused/credited): upcoming day is completedCount + 1
   return Math.min(Math.max(completedCount + 1, 1), 10);
 }
 window.getCurrentImmersionDay = getCurrentImmersionDay;
@@ -498,7 +515,7 @@ export function resolveJournalDayNumber(entry, attendanceRecords = [], existingR
   if (entryDate && Array.isArray(attendanceRecords) && attendanceRecords.length > 0) {
     const validShiftDates = Array.from(new Set(
       attendanceRecords
-        .filter(isPresentShiftRecord)
+        .filter(isProgressionDayRecord)
         .map(r => String(r.date || r.shiftDate || r.shift_date || '').trim().slice(0, 10))
         .filter(Boolean)
     )).sort();

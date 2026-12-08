@@ -9060,13 +9060,13 @@ window.verifyMakeUp = function(recordId) {
       : isClockedInReview
         ? 'Late Reason'
         : 'Absence Reason';
-  const submitLabel = isEarlyLeave ? 'Verify Early Leave' : (isClockedInReview ? 'Verify as Present' : 'Excuse &amp; Credit Hours');
+  const submitLabel = isEarlyLeave ? 'Verify Early Leave' : (isClockedInReview ? 'Verify as Present' : 'Save Absence Verification');
   const defaultRemarksPlaceholder = isEarlyLeave
     ? 'Early leave reviewed and verified by coordinator.'
-    : (isClockedInReview ? 'Late arrival reviewed and verified by teacher.' : 'Make-up hours verified and approved by teacher coordinator.');
+    : (isClockedInReview ? 'Late arrival reviewed and verified by teacher.' : 'Absence reviewed and verified by teacher coordinator.');
 
   openModal(modalTitle, `
-    <form id="verifyMakeUpForm" class="teacher-form space-y-4" style="padding:8px; width:100%; max-width:540px; box-sizing:border-box;">
+    <form id="verifyMakeUpForm" class="teacher-form space-y-4" style="padding:8px; width:100%; max-width:560px; box-sizing:border-box;">
       <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 14px; border-radius:8px; font-size:14.5px; line-height:1.5;">
         <p style="margin:0 0 4px 0;"><strong>Student:</strong> ${sanitizeHTML(studentName)}</p>
         ${isEarlyLeave ? `<p style="margin:0 0 4px 0;"><strong>Time Out:</strong> ${sanitizeHTML(record.timeOut ? formatAttendanceTime(record.timeOut) : '—')} &bull; <strong>Rendered:</strong> ${sanitizeHTML(String(record.hoursRendered || record.hours || 0))}h</p>` : ''}
@@ -9078,7 +9078,24 @@ window.verifyMakeUp = function(recordId) {
             : `<p style="margin:0;"><strong>Make-Up Duty Location:</strong> ${sanitizeHTML(makeUpLoc)}</p>`}
       </div>
       ${!isClockedInReview ? `
-        <div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <label style="display:block; font-weight:600; font-size:14px; color:#0f172a;">Absence Verification Action</label>
+          <label style="display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:8px; cursor:pointer; background:#ffffff;">
+            <input type="radio" name="absenceVerifyMode" value="makeup" checked style="margin-top:3px;" />
+            <span style="font-size:13.5px; line-height:1.4; color:#1e293b;">
+              <strong>Assign for Make-Up (0h credited)</strong><br />
+              <span style="color:#64748b;">Student stays on the missed day's activity on their next present day; the following day remains locked until after.</span>
+            </span>
+          </label>
+          <label style="display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:8px; cursor:pointer; background:#ffffff;">
+            <input type="radio" name="absenceVerifyMode" value="credited" style="margin-top:3px;" />
+            <span style="font-size:13.5px; line-height:1.4; color:#1e293b;">
+              <strong>Excuse &amp; Credit Hours (8h default)</strong><br />
+              <span style="color:#64748b;">Credits the absent day so the student can proceed to the next immersion day immediately on return.</span>
+            </span>
+          </label>
+        </div>
+        <div id="makeUpHoursWrap" style="display:none;">
           <label style="display:block; font-weight:600; font-size:14.5px; margin-bottom:6px; color:#0f172a;">Credited Hours</label>
           <input type="number" id="makeUpHours" class="form-input" value="${sanitizeHTML(String(Number(record.hoursRendered ?? record.hours ?? 8) || 8))}" min="0.5" max="80" step="0.5" style="width:100%; box-sizing:border-box; font-size:14.5px; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1;" />
         </div>
@@ -9099,12 +9116,28 @@ window.verifyMakeUp = function(recordId) {
   setTimeout(() => {
     const form = document.getElementById('verifyMakeUpForm');
     if (form) {
+      const modeRadios = form.querySelectorAll('input[name="absenceVerifyMode"]');
+      const hoursWrap = document.getElementById('makeUpHoursWrap');
+      modeRadios.forEach((radio) => {
+        radio.addEventListener('change', () => {
+          const mode = form.querySelector('input[name="absenceVerifyMode"]:checked')?.value || 'makeup';
+          if (hoursWrap) hoursWrap.style.display = mode === 'credited' ? 'block' : 'none';
+        });
+      });
+
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const remarks = document.getElementById('makeUpRemarks')?.value?.trim() || 'Verified by coordinator';
+        const absenceMode = !isClockedInReview
+          ? (form.querySelector('input[name="absenceVerifyMode"]:checked')?.value || 'makeup')
+          : null;
+        const isCreditedAbsence = absenceMode === 'credited';
         const creditedHours = !isClockedInReview
-          ? (Math.max(0.5, Math.min(80, parseFloat(document.getElementById('makeUpHours')?.value) || 8)))
+          ? (isCreditedAbsence ? Math.max(0.5, Math.min(80, parseFloat(document.getElementById('makeUpHours')?.value) || 8)) : 0)
           : Number(record.hoursRendered ?? record.hours ?? 0);
+        const resolvedStatus = isClockedInReview
+          ? 'approved'
+          : (isCreditedAbsence ? 'Excused' : 'Make-up Duty');
 
         // Save to the server FIRST so the next sync cannot revert the record to "pending".
         const numericId = parseInt(recordId, 10);
@@ -9115,7 +9148,7 @@ window.verifyMakeUp = function(recordId) {
             const patchPayload = {
               id: numericId,
               teacherStatus: 'verified',
-              status: isClockedInReview ? 'approved' : 'Absent',
+              status: resolvedStatus,
               remarks: remarks,
               actorUsername: activeUser.username || '',
               actorRole: activeUser.role || 'teacher',
@@ -9149,10 +9182,12 @@ window.verifyMakeUp = function(recordId) {
         if (record && record.id) {
           record.verified = true;
           record.teacherStatus = 'verified';
-          record.status = isClockedInReview ? 'Approved' : 'Absent';
+          record.status = isClockedInReview ? 'Approved' : resolvedStatus;
           if (!isClockedInReview) {
             record.timeIn = null;
             record.timeOut = null;
+            record.hoursRendered = creditedHours;
+            record.hours = creditedHours;
           }
           record.remarks = remarks;
           if (!isClockedInReview) {
