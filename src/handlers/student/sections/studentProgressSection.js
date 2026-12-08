@@ -82,7 +82,7 @@ export function renderStudentProgress(ctx = {}) {
           <nav class="portfolio-tabs-nav" style="display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:16px; scrollbar-width:thin;" role="tablist">
             ${[
               { id: 'overview', label: 'Portfolio Overview', icon: 'fa-table-cells-large' },
-              { id: 'activities', label: 'Activities 1�24', icon: 'fa-list-check' },
+              { id: 'activities', label: 'Activities 1�24', icon: 'fa-list-check' },
               { id: 'dtr', label: 'Appendix A (DTR)', icon: 'fa-calendar-days' },
               { id: 'accomplishments', label: 'Appendix I (Accomplishments)', icon: 'fa-clipboard-list' },
               { id: 'reflection', label: 'My Reflection', icon: 'fa-book-open' },
@@ -182,7 +182,7 @@ export const DEPED_ACTIVITY_INSTRUCTIONS = {
   7: "After the pre-immersion orientation, list the specific Do's and Don'ts employed in the workplace you are assigned. Describe your personal understanding of following company rules.",
   8: "Detail the company organizational structure and hierarchy. Paste or upload the company's organizational chart showing leadership, divisions, and your intern placement.",
   9: 'Share an instance during your Work Immersion where you needed to settle a conflict between you and your supervisor or fellow students, or how you would handle such a situation if it arose.',
-  10: 'Elaborate this quote: "Confidentiality is the essence of being trusted." � Billy Graham. Explain why safeguarding company data and workplace privacy is critical.',
+  10: 'Elaborate this quote: "Confidentiality is the essence of being trusted." � Billy Graham. Explain why safeguarding company data and workplace privacy is critical.',
   11: 'Day 1 Journal: Document the activities and tasks performed, challenges encountered, hours rendered, and lessons learned during your first day of immersion.',
   12: 'Day 2 Journal: Document your assigned workstation tasks, procedural guidelines, technical learnings, and solutions applied to daily duties.',
   13: 'Day 3 Journal: Detail your activities and duties, technical tools or software utilized, difficulties faced, and skills strengthened.',
@@ -2375,28 +2375,41 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
           ` : ''}
 
           ${portfolioView === 'dtr' ? (() => {
-            const records = studentAttendanceRecords || [];
-            const rendered = progress.completedHours || 0;
+            const cleanTime = (val) => {
+              const s = String(val || '').trim();
+              if (!s || s === '00:00:00' || s === '00:00' || s === '--' || s === '—' || s.toLowerCase() === 'null') return '—';
+              return formatTime(s) || s;
+            };
+            const records = [...(studentAttendanceRecords || studentState?.attendanceRecords || [])]
+              .filter(Boolean)
+              .sort((a, b) => new Date(a.date || a.shiftDate || a.shift_date || 0) - new Date(b.date || b.shiftDate || b.shift_date || 0));
+            const rendered = Math.round(records.reduce((sum, r) => sum + Number(r.hoursRendered ?? r.hours ?? getHoursFromRecord(r) ?? 0), 0) * 100) / 100;
             const required = progress.requiredHours || 80;
-            const dtrRows = (records.length > 0 ? records.slice(0, 10) : []).map((r, idx) => {
-              const amIn = r.amTimeIn || r.timeIn || '?';
-              const amOut = r.amTimeOut || '?';
-              const pmIn = r.pmTimeIn || '?';
-              const pmOut = r.pmTimeOut || r.timeOut || '?';
-              const hrs = r.hoursRendered !== undefined ? r.hoursRendered : getHoursFromRecord(r);
-              const isVerified = r.verificationStatus === 'Approved' || (r.status && String(r.status).toLowerCase() === 'approved');
+            const dtrRows = records.map((r, idx) => {
+              const stLower = String(r.status || '').trim().toLowerCase();
+              const isAbs = ['absent', 'unexcused', 'excused', 'make-up duty', 'make-up completed'].includes(stLower);
+              const amIn = isAbs ? '—' : cleanTime(r.amTimeIn || r.am_time_in || r.timeIn || r.time_in);
+              const amOut = isAbs ? '—' : cleanTime(r.amTimeOut || r.am_time_out);
+              const pmIn = isAbs ? '—' : cleanTime(r.pmTimeIn || r.pm_time_in);
+              const pmOut = isAbs ? '—' : cleanTime(r.pmTimeOut || r.pm_time_out || r.timeOut || r.time_out);
+              const hrs = Number(r.hoursRendered ?? r.hours ?? getHoursFromRecord(r) ?? 0);
+              const isVerified = Boolean(r.verified || r.verificationStatus === 'Approved' || String(r.teacherStatus || '').toLowerCase() === 'verified' || String(r.supervisorStatus || '').toLowerCase() === 'approved' || ['approved', 'excused', 'make-up completed'].includes(stLower));
+              const badgeCls = (stLower === 'absent' || stLower === 'unexcused') ? 'badge-danger' : (isVerified ? 'badge-success' : 'badge-warning');
+              const badgeLabel = (stLower === 'absent' || stLower === 'unexcused')
+                ? (isVerified ? 'Absent (Verified)' : 'Absent')
+                : (stLower === 'make-up duty' ? 'Make-up Duty' : (stLower === 'excused' ? 'Excused' : (isVerified ? 'Verified' : 'Pending')));
               return `
                 <tr>
                   <td style="padding:10px; border:1px solid #e2e8f0; font-weight:700; color:#1e293b;">Day ${idx + 1}</td>
-                  <td style="padding:10px; border:1px solid #e2e8f0;">${sanitizeHTML(formatDate(r.date))}</td>
+                  <td style="padding:10px; border:1px solid #e2e8f0;">${sanitizeHTML(formatDate(r.date || r.shiftDate || r.shift_date))}</td>
                   <td style="padding:10px; border:1px solid #e2e8f0; color:#2563eb;">${sanitizeHTML(amIn)}</td>
                   <td style="padding:10px; border:1px solid #e2e8f0; color:#2563eb;">${sanitizeHTML(amOut)}</td>
                   <td style="padding:10px; border:1px solid #e2e8f0; color:#059669;">${sanitizeHTML(pmIn)}</td>
                   <td style="padding:10px; border:1px solid #e2e8f0; color:#059669;">${sanitizeHTML(pmOut)}</td>
                   <td style="padding:10px; border:1px solid #e2e8f0; font-weight:700; text-align:center;">${hrs}h</td>
                   <td style="padding:10px; border:1px solid #e2e8f0; text-align:center;">
-                    <span class="badge ${isVerified ? 'badge-success' : 'badge-warning'}" style="font-size:13px;">
-                      <i class="fa-solid ${isVerified ? 'fa-check' : 'fa-clock'} mr-1"></i> ${isVerified ? 'Verified' : 'Pending'}
+                    <span class="badge ${badgeCls}" style="font-size:13px;">
+                      <i class="fa-solid ${isVerified ? 'fa-check' : 'fa-clock'} mr-1"></i> ${sanitizeHTML(badgeLabel)}
                     </span>
                   </td>
                 </tr>

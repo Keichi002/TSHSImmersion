@@ -634,11 +634,44 @@ function renderActivitiesTab(data) {
 /* ==========================================================================
    TAB 3: APPENDIX A (DTR)
    ========================================================================== */
+function buildAttendanceHistoryDtrShifts(fallbackShifts = []) {
+  const cleanTime = (val) => {
+    const s = String(val || '').trim();
+    if (!s || s === '00:00:00' || s === '00:00' || s === '--' || s === 'â€”' || s.toLowerCase() === 'null') return 'â€”';
+    return formatTime(s) || s;
+  };
+  const liveHistory = Array.isArray(studentState?.attendanceRecords) && studentState.attendanceRecords.length > 0
+    ? studentState.attendanceRecords
+    : (Array.isArray(window.studentAttendanceRecords) && window.studentAttendanceRecords.length > 0 ? window.studentAttendanceRecords : fallbackShifts);
+  return [...(liveHistory || [])]
+    .filter(Boolean)
+    .sort((a, b) => new Date(a.date || a.shiftDate || a.shift_date || 0) - new Date(b.date || b.shiftDate || b.shift_date || 0))
+    .map((r, idx) => {
+      const stLower = String(r.status || '').trim().toLowerCase();
+      const isAbs = ['absent', 'unexcused', 'excused', 'make-up duty', 'make-up completed'].includes(stLower);
+      const hrs = Number(r.hoursRendered ?? r.hours_rendered ?? r.hours ?? r.rendered ?? 0);
+      const isVerified = Boolean(r.isVerified || r.verified || String(r.supervisorStatus || '').toUpperCase() === 'VERIFIED' || String(r.supervisorStatus || '').toLowerCase() === 'approved' || String(r.teacherStatus || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(stLower));
+      return {
+        ...r,
+        dayNumber: idx + 1,
+        date: r.date || r.shiftDate || r.shift_date || '',
+        amArrival: isAbs ? 'â€”' : cleanTime(r.amArrival || r.amTimeIn || r.am_time_in || r.timeIn || r.time_in),
+        amDeparture: isAbs ? 'â€”' : cleanTime(r.amDeparture || r.amTimeOut || r.am_time_out),
+        pmArrival: isAbs ? 'â€”' : cleanTime(r.pmArrival || r.pmTimeIn || r.pm_time_in),
+        pmDeparture: isAbs ? 'â€”' : cleanTime(r.pmDeparture || r.pmTimeOut || r.pm_time_out || r.timeOut || r.time_out),
+        rendered: hrs,
+        hoursRendered: hrs,
+        isVerified,
+        status: r.status || 'Present'
+      };
+    });
+}
+
 function renderDtrTab(data) {
   const dtr = data.dtr || {};
-  const shifts = Array.isArray(dtr.shifts) ? dtr.shifts : [];
-  const totalRendered = dtr.totalRendered !== undefined ? dtr.totalRendered : 0;
-  const completionRate = dtr.completionRate !== undefined ? dtr.completionRate : Math.min(100, Math.round((totalRendered / 80) * 100));
+  const shifts = buildAttendanceHistoryDtrShifts(Array.isArray(dtr.shifts) ? dtr.shifts : []);
+  const totalRendered = Math.round(shifts.reduce((sum, s) => sum + Number(s.rendered || 0), 0) * 100) / 100;
+  const completionRate = Math.min(100, Math.round((totalRendered / 80) * 100));
   const daysLogged = shifts.length;
 
   return `
@@ -706,10 +739,10 @@ function renderDtrTab(data) {
                 const isDayUnlocked = dayNum <= currentDay;
                 const dayLabel = `Day ${dayNum}`;
                 const sh = shifts.find(s => Number(s.dayNumber || s.day_number) === dayNum) || shifts[idx] || null;
-                const amIn = sh?.amArrival || sh?.am_time_in || '—';
-                const amOut = sh?.amDeparture || sh?.am_time_out || '—';
-                const pmIn = sh?.pmArrival || sh?.pm_time_in || '—';
-                const pmOut = sh?.pmDeparture || sh?.pm_time_out || '—';
+                const amIn = sh?.amArrival || sh?.am_time_in || 'ï¿½';
+                const amOut = sh?.amDeparture || sh?.am_time_out || 'ï¿½';
+                const pmIn = sh?.pmArrival || sh?.pm_time_in || 'ï¿½';
+                const pmOut = sh?.pmDeparture || sh?.pm_time_out || 'ï¿½';
                 const isVerified = sh?.isVerified || (sh?.supervisorStatus === 'VERIFIED');
 
                 if (!isDayUnlocked) {
@@ -717,10 +750,10 @@ function renderDtrTab(data) {
                     <tr style="background:#f8fafc; opacity:0.65;">
                       <td style="padding:10px 12px; border:1px solid #e2e8f0; font-weight:700; color:#94a3b8;"><i class="fa-solid fa-lock mr-1" style="font-size:13px;"></i> ${dayLabel}</td>
                       <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8;">Pending Day ${dayNum}</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">—</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">—</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">—</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">—</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">ï¿½</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">ï¿½</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">ï¿½</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">ï¿½</td>
                       <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">0h</td>
                       <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center;">
                         <span class="student-badge student-badge-secondary" style="font-size:12px;">LOCKED</span>
@@ -737,10 +770,10 @@ function renderDtrTab(data) {
                         ${dayNum === currentDay ? '<span class="student-badge student-badge-info" style="font-size:9px; padding:1px 4px; margin-left:4px;">ACTIVE</span>' : ''}
                       </td>
                       <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#64748b;">Auto-recorded on shift end</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">—</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">—</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">—</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">—</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">ï¿½</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">ï¿½</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">ï¿½</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">ï¿½</td>
                       <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; font-weight:700; color:#64748b;">0h</td>
                       <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center;">
                         <span class="student-badge student-badge-secondary" style="font-size:12.5px; padding:2px 8px;">PENDING SHIFT</span>
@@ -760,7 +793,7 @@ function renderDtrTab(data) {
                     <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#2563eb; font-weight:600;">${sanitizeHTML(amOut)}</td>
                     <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#059669; font-weight:600;">${sanitizeHTML(pmIn)}</td>
                     <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#059669; font-weight:600;">${sanitizeHTML(pmOut)}</td>
-                    <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; font-weight:700; color:#0f172a;">${sh.rendered || 8}h</td>
+                    <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; font-weight:700; color:#0f172a;">${Number(sh.rendered ?? 0)}h</td>
                     <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center;">
                       <span class="student-badge ${isVerified ? 'student-badge-success' : 'student-badge-warning'}" style="font-size:12.5px; padding:2px 8px; font-weight:700;">
                         ${isVerified ? 'VERIFIED' : 'PENDING'}
@@ -1642,10 +1675,10 @@ window.openStudentLogDtrModal = function(shiftId = null) {
 
   const todayStr = new Date().toISOString().split('T')[0];
   const shiftDate = existing ? (existing.date || existing.shift_date) : todayStr;
-  const amIn = existing ? (existing.amArrival !== '—' ? existing.amArrival : '') : '08:00';
-  const amOut = existing ? (existing.amDeparture !== '—' ? existing.amDeparture : '') : '12:00';
-  const pmIn = existing ? (existing.pmArrival !== '—' ? existing.pmArrival : '') : '13:00';
-  const pmOut = existing ? (existing.pmDeparture !== '—' ? existing.pmDeparture : '') : '17:00';
+  const amIn = existing ? (existing.amArrival !== 'ï¿½' ? existing.amArrival : '') : '08:00';
+  const amOut = existing ? (existing.amDeparture !== 'ï¿½' ? existing.amDeparture : '') : '12:00';
+  const pmIn = existing ? (existing.pmArrival !== 'ï¿½' ? existing.pmArrival : '') : '13:00';
+  const pmOut = existing ? (existing.pmDeparture !== 'ï¿½' ? existing.pmDeparture : '') : '17:00';
 
   const modalHtml = `
     <form id="studentDtrShiftModalForm" onsubmit="window.saveStudentDtrShift(event, ${shiftId || 'null'})" style="display:flex; flex-direction:column; gap:16px;">
@@ -1858,7 +1891,7 @@ window.__downloadOfficialPortfolioPdfAction = window.downloadOfficialPortfolioPd
  */
 window.downloadDtrPdf = function() {
   const data = window.__studentPortfolioData || {};
-  const shifts = data.dtr?.shifts || [];
+  const shifts = buildAttendanceHistoryDtrShifts(data.dtr?.shifts || []);
   const profile = data.profile || {};
 
   showToast('Generating Appendix A DTR PDF...', 'info');
