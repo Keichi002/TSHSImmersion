@@ -2454,39 +2454,40 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
               })}
             </div>
           </div>
-          <div class="teacher-table-wrap">
-            <table class="teacher-table">
+          <div class="teacher-table-wrap" style="overflow-x:auto;">
+            <table class="teacher-table" style="width:100%; border-collapse:collapse;">
               <thead>
                 <tr>
-                  <th>Student</th>
-                  <th>Reporting Period</th>
-                  <th>Tasks Accomplished</th>
-                  <th>Version</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th style="white-space:nowrap;">Student</th>
+                  <th style="white-space:nowrap;">Reporting Period</th>
+                  <th style="min-width:220px;">Tasks Accomplished</th>
+                  <th style="white-space:nowrap;">Version</th>
+                  <th style="white-space:nowrap;">Status</th>
+                  <th style="white-space:nowrap;">Actions</th>
                 </tr>
               </thead>
               <tbody id="teacherAccompTableBody">
                 ${reports.length > 0 ? reports.map(report => {
                   const rYear = resolveTeacherStudentSy(report.studentName, null, null, [report.schoolYear, report.date, report.period]);
                   const rVisible = matchesYearFilter(savedAccompYear, rYear);
+                  const safeReportId = sanitizeHTML(String(report.id));
                   return `
                   <tr class="teacher-accomp-row" data-year="${sanitizeHTML(rYear).toLowerCase()}" ${rVisible ? '' : 'style="display:none;"'}>
-                    <td>
+                    <td style="white-space:nowrap;">
                       <strong>${sanitizeHTML(report.studentName)}</strong>
-                      <div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap; display:inline-block;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${sanitizeHTML(report.lrn || '—')}</span></div>
+                      <div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${sanitizeHTML(report.lrn || '—')}</span></div>
                     </td>
-                    <td>${sanitizeHTML(report.period)}</td>
-                    <td>${sanitizeHTML(report.tasks)}</td>
-                    <td>${sanitizeHTML(report.version || 'v1')}</td>
-                    <td><span class="teacher-badge ${report.status === 'approved' ? 'success' : report.status === 'returned' ? 'danger' : 'warning'}">${sanitizeHTML(report.status === 'approved' ? 'Approved' : report.status === 'returned' ? 'Needs Revision' : 'Pending')}</span></td>
-                    <td>
-                      <div class="teacher-actions-inline">
-                        <button class="btn btn-secondary btn-small" type="button" onclick="window.viewAccomplishmentReport('${report.id}')">View</button>
+                    <td style="white-space:nowrap;">${sanitizeHTML(report.period)}</td>
+                    <td style="max-width:360px; white-space:normal; word-break:break-word; line-height:1.45;">${sanitizeHTML(report.tasks)}</td>
+                    <td style="white-space:nowrap;">${sanitizeHTML(report.version || 'v1')}</td>
+                    <td style="white-space:nowrap;"><span class="teacher-badge ${report.status === 'approved' ? 'success' : report.status === 'returned' ? 'danger' : 'warning'}">${sanitizeHTML(report.status === 'approved' ? 'Approved' : report.status === 'returned' ? 'Needs Revision' : 'Pending')}</span></td>
+                    <td style="white-space:nowrap;">
+                      <div class="teacher-actions-inline" style="display:inline-flex; align-items:center; gap:6px; flex-wrap:nowrap;">
+                        <button class="btn btn-secondary btn-small" type="button" onclick="window.viewAccomplishmentReport('${safeReportId}')">View</button>
                         ${report.status !== 'approved' ? `
-                          <button class="btn btn-primary btn-small" type="button" onclick="window.approveAccomplishmentReport('${report.id}')">Approve</button>
-                          <button class="btn btn-secondary btn-small" type="button" onclick="window.reviseAccomplishmentReport('${report.id}')">Revise</button>
-                        ` : '<span class="text-xs text-green-600 font-semibold"><i class="fa-solid fa-check"></i> Signed</span>'}
+                          <button class="btn btn-primary btn-small" type="button" onclick="window.approveAccomplishmentReport('${safeReportId}')">Approve</button>
+                          <button class="btn btn-secondary btn-small" type="button" onclick="window.reviseAccomplishmentReport('${safeReportId}')">Revise</button>
+                        ` : '<span style="font-size:12.5px; color:#16a34a; font-weight:600; display:inline-flex; align-items:center; gap:4px;"><i class="fa-solid fa-check"></i> Signed</span>'}
                       </div>
                     </td>
                   </tr>
@@ -9449,25 +9450,67 @@ window.reviseTeacherJournal = function(studentName, journalIndex, journalId) {
 };
 
 window.viewAccomplishmentReport = function(reportId) {
-  const reports = [...getTeacherAccomplishments(), ...(Array.isArray(window.__teacherDisplayedAccomplishments) ? window.__teacherDisplayedAccomplishments : [])];
-  const report = reports.find(r => String(r.id) === String(reportId)) || reports[0];
-  if (!report) return;
+  const displayed = Array.isArray(window.__teacherDisplayedAccomplishments) ? window.__teacherDisplayedAccomplishments : [];
+  const reports = [...displayed, ...getTeacherAccomplishments()];
+  let report = reports.find(r => String(r.id) === String(reportId));
+  if (!report && String(reportId || '').startsWith('journal-')) {
+    const jId = String(reportId).replace(/^journal-/, '');
+    const j = getTeacherJournals().find(x => String(x.id) === jId);
+    if (j) {
+      report = {
+        id: reportId,
+        journalId: j.id,
+        fromJournal: true,
+        studentName: j.studentName,
+        lrn: '—',
+        period: [j.dayNumber ? `Day ${j.dayNumber}` : '', j.date ? formatAttendanceDate(j.date) : ''].filter(Boolean).join(' — ') || 'Daily Report',
+        tasks: j.tasksCompleted || j.reflection || '—',
+        skillsApplied: j.skillsApplied || '',
+        version: 'v1',
+        status: j.status || 'pending',
+        remarks: j.teacherRemarks || j.supervisorRemarks || ''
+      };
+    }
+  }
+  if (!report) report = reports[0];
+  if (!report) {
+    showToast('Accomplishment report record could not be found.', 'warning');
+    return;
+  }
 
-  openModal(`Accomplishment Report: ${report.studentName}`, `
-    <div class="space-y-4" style="padding:8px;">
-      <div style="background:#f8fafc; padding:12px; border-radius:8px;">
-        <h4 style="margin:0;">${sanitizeHTML(report.period)} Milestone Accomplishment</h4>
-        <p style="margin:4px 0 0 0; font-size:14.5px; color:#64748b;">Learner: <strong>${sanitizeHTML(report.studentName)}</strong> (LRN: ${sanitizeHTML(report.lrn || '—')})</p>
+  const statusRaw = String(report.status || 'pending').toLowerCase();
+  const statusLabel = statusRaw === 'approved' ? 'Approved' : (statusRaw === 'returned' ? 'Needs Revision' : 'Pending Review');
+  const statusBg = statusRaw === 'approved' ? '#dcfce7' : (statusRaw === 'returned' ? '#fee2e2' : '#fef3c7');
+  const statusColor = statusRaw === 'approved' ? '#166534' : (statusRaw === 'returned' ? '#991b1b' : '#92400e');
+
+  openModal(`Accomplishment Report: ${sanitizeHTML(report.studentName || 'Student')}`, `
+    <div style="display:flex; flex-direction:column; gap:14px; padding:4px 2px; max-width:640px;">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; background:#f8fafc; border:1px solid #e2e8f0; padding:14px 16px; border-radius:10px;">
+        <div>
+          <h4 style="margin:0; font-size:16px; font-weight:700; color:#0f172a;">${sanitizeHTML(report.period || 'Milestone Accomplishment')}</h4>
+          <p style="margin:5px 0 0 0; font-size:13.5px; color:#475569;">
+            Learner: <strong style="color:#0f172a;">${sanitizeHTML(report.studentName || '—')}</strong>
+            <span style="margin-left:8px; font-family:monospace; color:#64748b;">LRN: ${sanitizeHTML(report.lrn || '—')}</span>
+          </p>
+        </div>
+        <span style="background:${statusBg}; color:${statusColor}; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap;">${statusLabel}</span>
       </div>
-      <div>
-        <p style="font-weight:600; font-size:14.5px; margin:0 0 4px 0;">Summary of Tasks Accomplished:</p>
-        <p style="background:#f1f5f9; padding:10px; border-radius:6px; font-size:15px; margin:0;">${sanitizeHTML(report.tasks)}</p>
+
+      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:14px 16px;">
+        <p style="font-weight:700; font-size:12.5px; text-transform:uppercase; letter-spacing:0.4px; color:#475569; margin:0 0 8px 0;">Summary of Tasks Accomplished</p>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px; border-radius:8px; font-size:14px; line-height:1.55; color:#1e293b; white-space:pre-wrap; word-break:break-word;">${sanitizeHTML(report.tasks || '—')}</div>
       </div>
-      <div>
-        <p style="font-weight:600; font-size:14.5px; margin:0 0 4px 0;">Coordinator Remarks:</p>
-        <p style="font-size:14.5px; color:#64748b; margin:0;">${sanitizeHTML(report.remarks || 'No remarks')}</p>
+
+      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:14px 16px;">
+        <p style="font-weight:700; font-size:12.5px; text-transform:uppercase; letter-spacing:0.4px; color:#475569; margin:0 0 6px 0;">Coordinator Remarks</p>
+        <p style="font-size:14px; color:#475569; margin:0; white-space:pre-wrap; word-break:break-word;">${sanitizeHTML(report.remarks || 'No remarks yet.')}</p>
       </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+
+      <div style="display:flex; justify-content:flex-end; align-items:center; gap:8px; padding-top:8px; border-top:1px solid #e2e8f0;">
+        ${statusRaw !== 'approved' ? `
+          <button type="button" class="btn btn-secondary btn-small" onclick="closeModal(); window.reviseAccomplishmentReport('${sanitizeHTML(String(report.id))}')">Request Revision</button>
+          <button type="button" class="btn btn-primary btn-small" onclick="closeModal(); window.approveAccomplishmentReport('${sanitizeHTML(String(report.id))}')">Approve</button>
+        ` : ''}
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
       </div>
     </div>

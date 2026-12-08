@@ -53,7 +53,7 @@ import {
   buildSidebarBrand,
   renderNav,
   syncSectionFromHash
-} from './components/navigation.js?v=20261206_v10';
+} from './components/navigation.js?v=20261209_v2';
 
 import {
   initializeNotifications,

@@ -213,7 +213,8 @@ export function navigateToSection(section) {
     section = 'Accomplishment Report';
   }
   const isSupervisorHiddenSection = currentUser.role === 'supervisor' && (section === 'Attendance DTR Verification' || section === 'Attendance Monitoring');
-  if (!validSections.includes(section) && !isSupervisorHiddenSection && section !== 'Dashboard' && section !== 'Requirements & Documents' && section !== 'Settings' && section !== 'Profile' && section !== 'Help / Guidelines' && section !== 'Evaluations' && section !== 'Evaluation' && section !== 'Accomplishment Report' && section !== 'Reports' && section !== 'Digital Portfolio') {
+  const isMonitorHiddenSection = currentUser.role === 'monitor' && section === 'DTR & Attendance Monitoring';
+  if (!validSections.includes(section) && !isSupervisorHiddenSection && !isMonitorHiddenSection && section !== 'Dashboard' && section !== 'Requirements & Documents' && section !== 'Settings' && section !== 'Profile' && section !== 'Help / Guidelines' && section !== 'Evaluations' && section !== 'Evaluation' && section !== 'Accomplishment Report' && section !== 'Reports' && section !== 'Digital Portfolio') {
     section = 'Dashboard';
   }
   closeMobileSidebar();
