@@ -4,7 +4,7 @@ import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord } 
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation } from '../../../storage/evaluationStorage.js?v=20261207_v24';
 import { logAction } from '../../../storage/auditStorage.js';
 import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v14';
-import { showToast, openInteractiveModal } from '../adminModals.js?v=20261208_v14';
+import { showToast, openInteractiveModal } from '../adminModals.js?v=20261208_v17';
 
 function getUser() { return window.currentUser || null; }
 

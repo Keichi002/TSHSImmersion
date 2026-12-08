@@ -19,7 +19,7 @@ import {
   printAcademicAdvisoryList
 } from './modals/adminEntityModals.js?v=20261208_v14';
 
-import './modals/adminMoaModals.js?v=20261208_v14';
+import './modals/adminMoaModals.js?v=20261208_v17';
 import './modals/adminReportModals.js?v=20261208_v14';
 
 export {

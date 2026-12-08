@@ -1364,28 +1364,11 @@ export function getTeacherAdvisoryClearedInterns(currentUser, submittedFiles = n
 
 export function getTeacherMonitoringStudentNames(currentUser, submittedFiles = null) {
   const activeUser = resolveTeacherUser(currentUser);
-  const files = submittedFiles || getTeacherFiles(activeUser) || [];
-  const advisoryNames = getTeacherAdvisoryStudentNames(activeUser);
-  if (isMonitorRoleUser(activeUser)) {
-    return advisoryNames.filter(name => {
-      const prof = studentProfiles[name]?.profile || {};
-      return doesStudentMatchMonitor(prof, activeUser);
-    });
-  }
-  const clearedSet = new Set(getTeacherAdvisoryClearedInterns(activeUser, files));
-  let cachedUsers = [];
-  if (typeof localStorage !== 'undefined') {
-    try {
-      cachedUsers = JSON.parse(localStorage.getItem('capstone_users') || '[]');
-    } catch (e) {
-      cachedUsers = [];
-    }
-  }
-  return advisoryNames.filter(name => {
+  // Monitoring is strictly scoped to the assigned monitor for every role: a creating adviser
+  // only sees her roster students here when she is also their assigned monitor.
+  return getTeacherAdvisoryStudentNames(activeUser).filter(name => {
     const prof = studentProfiles[name]?.profile || {};
-    if (doesStudentMatchMonitor(prof, activeUser)) return true;
-    if (isStudentAssignedToOtherMonitor(prof, activeUser, cachedUsers)) return false;
-    return clearedSet.has(name);
+    return doesStudentMatchMonitor(prof, activeUser);
   });
 }
 

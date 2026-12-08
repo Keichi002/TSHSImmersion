@@ -7,7 +7,7 @@ import {
   getStudentEvaluations,
   getTeacherAdvisoryStudentNames,
   getTeacherStudentRenderedHours
-} from '../teacherData.js?v=20261208_v16';
+} from '../teacherData.js?v=20261208_v17';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherExecutiveOverview(currentUser, sectionData) {

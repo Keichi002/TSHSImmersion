@@ -16,7 +16,7 @@ import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminS
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack
-} from '../adminModals.js?v=20261208_v14';
+} from '../adminModals.js?v=20261208_v17';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,

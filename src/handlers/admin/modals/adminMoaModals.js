@@ -827,10 +827,11 @@ window.adminViewPartnerStudentsModal = async function(partnerId, companyName) {
     if (res && res.success && Array.isArray(res.data)) {
       students = res.data.filter(s => {
         const sCompany = String(s.company_assignment || s.companyAssignment || '').trim().toLowerCase();
+        if (sCompany && !['not assigned', 'unassigned', 'none', 'null'].includes(sCompany)) {
+          return sCompany === normTargetName;
+        }
         const sPartnerId = s.partner_id ?? s.partnerId ?? '';
-        const matchesPartnerId = resolvedPartnerId !== '' && sPartnerId !== '' && String(sPartnerId) === String(resolvedPartnerId);
-        const matchesName = sCompany !== '' && sCompany === normTargetName;
-        return matchesPartnerId || matchesName;
+        return resolvedPartnerId !== '' && sPartnerId !== '' && String(sPartnerId) === String(resolvedPartnerId);
       });
     } else {
       fetchFailed = true;

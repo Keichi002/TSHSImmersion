@@ -33,7 +33,7 @@ export {
   showAddPartner,
   showAddAccount,
   showAddTrack
-} from './admin/adminModals.js?v=20261208_v14';
+} from './admin/adminModals.js?v=20261208_v17';
 
 export {
   renderAdminWorkspace
@@ -46,4 +46,4 @@ export {
   setAdminContext,
   loadAdminKpis,
   ensureDatabaseReady
-} from './admin/adminActions.js?v=20261208_v14';
+} from './admin/adminActions.js?v=20261208_v17';
