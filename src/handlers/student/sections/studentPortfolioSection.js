@@ -12,7 +12,7 @@
  * 7. Generate & Download
  */
 
-import { studentState, saveStudentState } from '../studentState.js?v=20261112_v1';
+import { studentState, saveStudentState } from '../studentState.js?v=20261208_v2';
 import { formatDate, formatTime, round } from '../studentHelpers.js';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';

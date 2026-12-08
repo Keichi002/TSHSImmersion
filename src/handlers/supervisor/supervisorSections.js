@@ -3,7 +3,7 @@ import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { getAnnouncementsForRole } from '../../storage/announcementStorage.js?v=20261128_v7';
-import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261207_v24';
+import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261208_v2';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
 import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261206_v15';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261208_v1';
@@ -512,7 +512,8 @@ function renderDtrVerification(currentUser) {
 
   const filtered = scopedRecords.filter((record) => {
     const matchesQuery = !query || String(record.studentName || '').toLowerCase().includes(query);
-    const matchesStatus = statusFilter === 'all' || String(record.verificationStatus || '').toLowerCase() === statusFilter.toLowerCase();
+    const matchesStatus = statusFilter === 'all'
+      || (statusFilter === 'early_leave' ? Boolean(record.earlyLeave) : String(record.verificationStatus || '').toLowerCase() === statusFilter.toLowerCase());
     const matchesYear = matchesYearFilter(dtrYearFilter, record.schoolYear, record.shiftDate);
     return matchesQuery && matchesStatus && matchesYear;
   });
@@ -547,6 +548,7 @@ function renderDtrVerification(currentUser) {
         <select id="supervisorDtrStatus" class="form-input supervisor-select">
           <option value="all" ${statusFilter === 'all' ? 'selected' : ''}>All Verification Statuses</option>
           <option value="pending" ${statusFilter === 'pending' ? 'selected' : ''}>Pending Verification</option>
+          <option value="early_leave" ${statusFilter === 'early_leave' ? 'selected' : ''}>Early Leave</option>
           <option value="approved" ${statusFilter === 'approved' ? 'selected' : ''}>Approved & Credited</option>
           <option value="flagged" ${statusFilter === 'flagged' ? 'selected' : ''}>Flagged / Returned</option>
         </select>
@@ -571,6 +573,7 @@ function renderDtrVerification(currentUser) {
             ${filtered.length ? filtered.map((record) => {
               const isPending = String(record.verificationStatus || '').toLowerCase() === 'pending';
               const isFlagged = String(record.verificationStatus || '').toLowerCase() === 'flagged';
+              const isEarly = Boolean(record.earlyLeave);
               const recYear = resolveRecordSchoolYear(record.schoolYear, record.shiftDate);
 
               return `
@@ -578,18 +581,24 @@ function renderDtrVerification(currentUser) {
                 <td><strong>${sanitizeHTML(formatDate(record.shiftDate))}</strong></td>
                 <td>
                   <strong style="color: #0f172a; font-size: 14.5px;">${sanitizeHTML(record.studentName)}</strong>
+                  ${isEarly && record.earlyLeaveReason ? `<div style="margin-top:3px;font-size:12.5px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:4px;padding:2px 6px;max-width:240px;white-space:normal;word-break:break-word;"><strong>Early Leave:</strong> ${sanitizeHTML(record.earlyLeaveReason)}</div>` : ''}
                 </td>
                 <td>${sanitizeHTML(record.timeIn || '—')}</td>
                 <td>${sanitizeHTML(record.timeOut || '—')}</td>
                 <td style="text-align: center;"><strong>${sanitizeHTML(String(record.hours || 0))}h</strong></td>
                 <td>${renderGeofenceIndicator(record.geofenceAlert)}</td>
-                <td>${renderStatusBadge(record.shiftStatus)}</td>
+                <td>
+                  <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">
+                    ${renderStatusBadge(record.shiftStatus)}
+                    ${isEarly ? '<span style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#b45309;border:1px solid #fde68a;">Early Leave</span>' : ''}
+                  </div>
+                </td>
                 <td>${renderStatusBadge(record.verificationStatus)}</td>
                 <td style="text-align: center; white-space: nowrap; padding-right: 20px;">
                   <div class="supervisor-action-row" style="justify-content: center; gap: 6px;">
                     ${isPending ? `
-                      <button class="btn btn-primary btn-small" type="button" title="Approve DTR shift" onclick="window.supervisorApproveDtr('${sanitizeHTML(record.id)}')" style="display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; font-size: 13.5px;">
-                        ${faIcon('circle-check', 'solid')} Approve
+                      <button class="btn btn-primary btn-small" type="button" title="${isEarly ? 'Verify early leave & credit hours' : 'Approve DTR shift'}" onclick="window.supervisorApproveDtr('${sanitizeHTML(record.id)}')" style="display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; font-size: 13.5px;">
+                        ${faIcon('circle-check', 'solid')} ${isEarly ? 'Verify Early Leave' : 'Approve'}
                       </button>
                       <button class="btn btn-secondary btn-small" type="button" title="Reject / Return with remarks" onclick="window.supervisorFlagDtr('${sanitizeHTML(record.id)}')" style="display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; font-size: 13.5px; color: #dc2626;">
                         ${faIcon('rotate-left', 'solid')} Reject / Return

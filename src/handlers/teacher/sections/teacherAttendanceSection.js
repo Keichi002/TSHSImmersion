@@ -7,7 +7,7 @@ import {
   getTeacherAdvisoryStudentNames,
   getTeacherAdvisoryStudentsWithAccounts,
   saveAttendanceRecord
-} from '../teacherData.js?v=20261208_v1';
+} from '../teacherData.js?v=20261208_v2';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 
@@ -46,9 +46,15 @@ export function renderTeacherAttendanceMonitoring(currentUser, sectionData) {
   `;
 
   const statusBadge = (record) => {
-    if (record.verified || record.teacherStatus === 'verified') return '<span style="background:#ecfdf5;color:#10b981;font-weight:700;padding:2px 10px;border-radius:99px;font-size:11px;">Verified</span>';
+    const isEarly = Boolean(record.earlyLeave || record.earlyLeaveReason || /\bEarly Leave\b/i.test(String(record.remarks || '')));
+    if (record.verified || record.teacherStatus === 'verified') {
+      return isEarly
+        ? '<span style="background:#ecfdf5;color:#10b981;font-weight:700;padding:2px 10px;border-radius:99px;font-size:11px;">Verified (Early Leave)</span>'
+        : '<span style="background:#ecfdf5;color:#10b981;font-weight:700;padding:2px 10px;border-radius:99px;font-size:11px;">Verified</span>';
+    }
     if (record.teacherStatus === 'flagged') return '<span style="background:#fef2f2;color:#ef4444;font-weight:700;padding:2px 10px;border-radius:99px;font-size:11px;">Flagged</span>';
     if (record.status === 'Absent') return '<span style="background:#fff7ed;color:#f97316;font-weight:700;padding:2px 10px;border-radius:99px;font-size:11px;">Absent</span>';
+    if (isEarly) return '<span style="background:#fffbeb;color:#d97706;font-weight:700;padding:2px 10px;border-radius:99px;font-size:11px;">Early Leave</span>';
     if (record.status === 'Late') return '<span style="background:#fefce8;color:#eab308;font-weight:700;padding:2px 10px;border-radius:99px;font-size:11px;">Late</span>';
     return '<span style="background:#eff6ff;color:#2563eb;font-weight:700;padding:2px 10px;border-radius:99px;font-size:11px;">Pending</span>';
   };
@@ -71,9 +77,17 @@ export function renderTeacherAttendanceMonitoring(currentUser, sectionData) {
             </tr>
           </thead>
           <tbody>
-            ${rows.map(r => `
+            ${rows.map(r => {
+              const isEarly = Boolean(r.earlyLeave || r.earlyLeaveReason || /\bEarly Leave\b/i.test(String(r.remarks || '')));
+              const earlyReason = (r.earlyLeaveReason || r.early_leave_reason || (String(r.remarks || '').match(/\bEarly Leave:\s*([^|\r\n]+)/i)?.[1] || '')).trim();
+              const isRowVerified = Boolean(r.verified || String(r.teacherStatus || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(String(r.status || '').trim().toLowerCase()));
+              const isAbsent = String(r.status || '').trim().toLowerCase() === 'absent';
+              return `
               <tr style="border-bottom:1px solid #f1f5f9;">
-                <td style="padding:10px 12px;border:1px solid #e2e8f0;font-weight:600;color:#0f172a;">${sanitizeHTML(r.studentName || '—')}</td>
+                <td style="padding:10px 12px;border:1px solid #e2e8f0;font-weight:600;color:#0f172a;">
+                  ${sanitizeHTML(r.studentName || '—')}
+                  ${isEarly && earlyReason ? `<div style="margin-top:2px;font-size:11.5px;color:#92400e;font-weight:500;">Early Leave: ${sanitizeHTML(earlyReason)}</div>` : ''}
+                </td>
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;color:#374151;">${sanitizeHTML(r.companyName || '—')}</td>
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;">${sanitizeHTML(formatAttendanceDate(r.date))}</td>
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;">${sanitizeHTML(formatAttendanceTime(r.timeIn) || '—')}</td>
@@ -81,23 +95,18 @@ export function renderTeacherAttendanceMonitoring(currentUser, sectionData) {
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;text-align:center;">${r.hoursRendered || r.hours || '—'}</td>
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;text-align:center;">${statusBadge(r)}</td>
                 <td style="padding:10px 12px;border:1px solid #e2e8f0;text-align:center;">
-                  ${(() => {
-                    const isRowVerified = Boolean(r.verified || String(r.teacherStatus || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(String(r.status || '').trim().toLowerCase()));
-                    const isAbsent = String(r.status || '').trim().toLowerCase() === 'absent';
-                    return `
-                      ${(!isRowVerified && !isAbsent) ? `
-                        <button type="button" class="btn btn-small btn-primary" style="font-size:11px;padding:4px 10px;"
-                          onclick="window.teacherVerifyShift('${r.id}')">Verify</button>
-                      ` : (isRowVerified ? '<span style="font-size:11px;color:#16a34a;font-weight:600;"><i class="fa-solid fa-circle-check"></i> Verified</span>' : '')}
-                      ${!isRowVerified && r.teacherStatus !== 'flagged' ? `
-                        <button type="button" class="btn btn-small" style="font-size:11px;padding:4px 10px;background:#fef2f2;color:#ef4444;border:1px solid #fecaca;margin-left:4px;"
-                          onclick="window.teacherFlagShift('${r.id}')">Flag</button>
-                      ` : ''}
-                    `;
-                  })()}
+                  ${(!isRowVerified && !isAbsent) ? `
+                    <button type="button" class="btn btn-small btn-primary" style="font-size:11px;padding:4px 10px;"
+                      onclick="window.teacherVerifyShift('${r.id}')">${isEarly ? 'Verify Early Leave' : 'Verify'}</button>
+                  ` : (isRowVerified ? '<span style="font-size:11px;color:#16a34a;font-weight:600;"><i class="fa-solid fa-circle-check"></i> Verified</span>' : '')}
+                  ${!isRowVerified && r.teacherStatus !== 'flagged' ? `
+                    <button type="button" class="btn btn-small" style="font-size:11px;padding:4px 10px;background:#fef2f2;color:#ef4444;border:1px solid #fecaca;margin-left:4px;"
+                      onclick="window.teacherFlagShift('${r.id}')">Flag</button>
+                  ` : ''}
                 </td>
               </tr>
-            `).join('')}
+            `;
+            }).join('')}
           </tbody>
         </table>
       </div>

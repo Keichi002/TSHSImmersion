@@ -40,7 +40,7 @@ import {
   hasStudentCompletedDocs,
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261208_v1';
+} from './teacherData.js?v=20261208_v2';
 import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261207_v24';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
@@ -1710,8 +1710,15 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       // Late arrivals are NOT absences: they clocked in. They are listed for review only so the
       // teacher can verify the late reason; once verified they count as Present.
       const isLateArrival = (r) => Boolean(r.timeIn) && (String(r.status || '').trim().toLowerCase() === 'late' || Boolean(r.lateReason));
+      const extractEarlyLeaveReason = (r) => {
+        const direct = String(r?.earlyLeaveReason || r?.early_leave_reason || '').trim();
+        if (direct) return direct;
+        const m = String(r?.remarks || '').match(/\bEarly Leave:\s*([^|\r\n]+)/i);
+        return m ? m[1].trim() : '';
+      };
+      const isEarlyLeaveRecord = (r) => Boolean(r && r.timeIn && (r.earlyLeave || r.early_leave || r.earlyLeaveReason || /\bEarly Leave\b/i.test(String(r.remarks || ''))));
       const reviewRecords = attendanceRecords
-        .filter(r => (isAbsenceRecord(r) || isLateArrival(r)) && !isDummyStudent(r.username, r.studentName))
+        .filter(r => (isAbsenceRecord(r) || isLateArrival(r) || isEarlyLeaveRecord(r)) && !isDummyStudent(r.username, r.studentName))
         .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
       const uniqueStudentsMap = new Map();
@@ -1809,6 +1816,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
 
         const presentCount = studentShifts.filter(r => Boolean(r.timeIn) || r.status === 'Present' || isRecVerified(r)).length;
         const lateCount = studentShifts.filter(r => (r.status === 'Late' || r.lateReason) && !isRecVerified(r)).length;
+        const earlyLeaveCount = studentShifts.filter(r => isEarlyLeaveRecord(r) && !isRecVerified(r)).length;
         const absentCount = studentAbsences.length;
 
         return {
@@ -1824,6 +1832,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           todayStatus,
           presentCount,
           lateCount,
+          earlyLeaveCount,
           absentCount,
           shifts: studentShifts,
           absences: studentAbsences
@@ -1833,7 +1842,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const activeCount = studentList.filter(s => s.todayStatus === 'active' || s.todayStatus === 'present_today' || s.todayStatus === 'late_today').length;
       const presentDisplay = String(activeCount > 0 ? activeCount : (studentList.length > 0 ? 1 : 0));
       const totalHoursSum = studentList.reduce((acc, s) => acc + s.totalHours, 0);
-      const totalFlags = absenceRecords.length + shiftLogs.filter(r => (r.status === 'Late' || r.lateReason) && !isVerifiedRecord(r)).length;
+      const totalFlags = absenceRecords.length + shiftLogs.filter(r => (r.status === 'Late' || r.lateReason || isEarlyLeaveRecord(r)) && !isVerifiedRecord(r)).length;
 
       const content = `
         <section class="teacher-grid">
@@ -1885,7 +1894,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                 <button type="button" class="teacher-filter-pill active" id="filterPillAll" onclick="window.setTeacherAttendanceFilter('all')" style="border:1px solid #2563eb; background:#eff6ff; color:#1d4ed8; padding:3px 10px; border-radius:20px; font-weight:600; cursor:pointer;">All Students (${studentList.length})</button>
                 <button type="button" class="teacher-filter-pill" id="filterPillActive" onclick="window.setTeacherAttendanceFilter('active')" style="border:1px solid #cbd5e1; background:#ffffff; color:#475569; padding:3px 10px; border-radius:20px; font-weight:500; cursor:pointer;">Active / Present Today (${studentList.filter(s => s.todayStatus === 'active' || s.todayStatus === 'present_today' || s.todayStatus === 'late_today').length})</button>
                 <button type="button" class="teacher-filter-pill" id="filterPillCompleted" onclick="window.setTeacherAttendanceFilter('completed')" style="border:1px solid #cbd5e1; background:#ffffff; color:#475569; padding:3px 10px; border-radius:20px; font-weight:500; cursor:pointer;">Completed 80h (${studentList.filter(s => s.totalHours >= 80).length})</button>
-                <button type="button" class="teacher-filter-pill" id="filterPillFlags" onclick="window.setTeacherAttendanceFilter('flags')" style="border:1px solid #cbd5e1; background:#ffffff; color:#475569; padding:3px 10px; border-radius:20px; font-weight:500; cursor:pointer;">Has Absences / Lates (${studentList.filter(s => s.absentCount > 0 || s.lateCount > 0).length})</button>
+                <button type="button" class="teacher-filter-pill" id="filterPillFlags" onclick="window.setTeacherAttendanceFilter('flags')" style="border:1px solid #cbd5e1; background:#ffffff; color:#475569; padding:3px 10px; border-radius:20px; font-weight:500; cursor:pointer;">Has Absences / Lates / Early Leaves (${studentList.filter(s => s.absentCount > 0 || s.lateCount > 0 || s.earlyLeaveCount > 0).length})</button>
               </div>
             </div>
 
@@ -1908,7 +1917,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     const initials = s.name.split(' ').map(n => n[0]).slice(0, 2).join('');
                     const pct = Math.min(100, Math.round((s.totalHours / 80) * 100));
                     const isCompleted = s.totalHours >= 80;
-                    const hasFlags = s.absentCount > 0 || s.lateCount > 0;
+                    const hasFlags = s.absentCount > 0 || s.lateCount > 0 || s.earlyLeaveCount > 0;
                     const isActive = s.todayStatus === 'active' || s.todayStatus === 'present_today' || s.todayStatus === 'late_today';
                     const savedAttYear = getTeacherSavedYear('attendance');
                     const attVisible = matchesYearFilter(savedAttYear, s.schoolYear);
@@ -1973,6 +1982,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                           <div style="display:inline-flex; gap:3px; flex-wrap:wrap; justify-content:center;">
                             <span class="teacher-badge success" style="font-size:12.5px; padding:2px 6px;" title="Present Shifts">${s.presentCount} Present</span>
                             ${s.lateCount > 0 ? `<span class="teacher-badge warning" style="font-size:12.5px; padding:2px 6px;" title="Late Shifts">${s.lateCount} Late</span>` : ''}
+                            ${s.earlyLeaveCount > 0 ? `<span class="teacher-badge info" style="font-size:12.5px; padding:2px 6px; background:#fef3c7; color:#b45309;" title="Early Leaves Pending Verification">${s.earlyLeaveCount} Early Leave</span>` : ''}
                             ${s.absentCount > 0 ? `<span class="teacher-badge danger" style="font-size:12.5px; padding:2px 6px;" title="Unexcused Absences">${s.absentCount} Absent</span>` : ''}
                           </div>
                         </td>
@@ -1992,8 +2002,8 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           <article class="teacher-card full-width" style="margin-top:16px;">
             <div class="teacher-card-header" style="display:flex; justify-content:space-between; align-items:center;">
               <div>
-                <h4>Absence, Late &amp; Make-Up Review</h4>
-                <p class="teacher-muted" style="margin:2px 0 0 0; font-size:14px;">Absences with make-up duties, plus late arrivals awaiting your verification. Late arrivals are not absences — once verified they count as Present.</p>
+                <h4>Absence, Late, Early Leave &amp; Make-Up Review</h4>
+                <p class="teacher-muted" style="margin:2px 0 0 0; font-size:14px;">Absences with make-up duties, late arrivals, and early leaves awaiting your verification.</p>
               </div>
               <span class="teacher-badge ${reviewRecords.some(r => !isVerifiedRecord(r)) ? 'warning' : 'success'}" style="font-size:13.5px;">
                 ${reviewRecords.length} Record${reviewRecords.length === 1 ? '' : 's'}
@@ -2002,22 +2012,36 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
             <div class="teacher-table-wrap">
               <table class="teacher-table">
                 <thead>
-                  <tr><th>Date</th><th>Student</th><th>Type</th><th>Reason</th><th>Make-up Location</th><th>Status</th><th>Actions</th></tr>
+                  <tr><th>Date</th><th>Student</th><th>Type</th><th>Reason</th><th>Make-up / Time Out</th><th>Status</th><th>Actions</th></tr>
                 </thead>
                 <tbody id="teacherAbsenceReviewTbody">
                   ${reviewRecords.length > 0 ? reviewRecords.map(record => {
                     const safeStudent = sanitizeHTML(record.studentName || 'Unknown').replace(/'/g, "\\'");
                     const isVerified = isVerifiedRecord(record);
                     const isLate = isLateArrival(record);
+                    const isEarly = isEarlyLeaveRecord(record);
+                    const earlyReason = extractEarlyLeaveReason(record);
+                    const lateReason = String(record.lateReason || (!isEarly ? (record.reason || '') : '')).trim();
                     const recYear = resolveTeacherStudentSy(record.studentName, null, null, [record.schoolYear, record.date]);
                     const savedAttYear = getTeacherSavedYear('attendance');
                     const recVisible = matchesYearFilter(savedAttYear, recYear);
-                    const typeBadge = isLate
-                      ? '<span class="teacher-badge warning">Late</span>'
-                      : '<span class="teacher-badge danger">Absent</span>';
+                    const typeBadges = [];
+                    if (isLate) typeBadges.push('<span class="teacher-badge warning">Late</span>');
+                    if (isEarly) typeBadges.push('<span class="teacher-badge info" style="background:#fef3c7;color:#b45309;border:1px solid #fde68a;">Early Leave</span>');
+                    if (!isLate && !isEarly) typeBadges.push('<span class="teacher-badge danger">Absent</span>');
+                    const typeBadge = `<div style="display:flex;gap:4px;flex-wrap:wrap;">${typeBadges.join('')}</div>`;
+
+                    const reasonParts = [];
+                    if (isLate) reasonParts.push(`Late: ${lateReason || 'Late arrival'}`);
+                    if (isEarly) reasonParts.push(`Early Leave: ${earlyReason || 'Left before shift end'}`);
+                    const displayReason = reasonParts.length ? reasonParts.join(' | ') : (record.reason || 'Medical / Personal');
+
                     const statusBadge = isVerified
-                      ? `<span class="teacher-badge success">${isLate ? 'Present (Verified)' : 'Verified & Credited'}</span>`
-                      : `<span class="teacher-badge warning">${isLate ? 'Late – Pending' : (record.status || 'Pending')}</span>`;
+                      ? `<span class="teacher-badge success">${isEarly ? 'Early Leave (Verified)' : (isLate ? 'Present (Verified)' : 'Verified & Credited')}</span>`
+                      : `<span class="teacher-badge warning">${isEarly && isLate ? 'Late & Early Leave – Pending' : (isEarly ? 'Early Leave – Pending' : (isLate ? 'Late – Pending' : (record.status || 'Pending')))}</span>`;
+                    const thirdCol = (isLate || isEarly)
+                      ? (record.timeOut ? `Out: ${sanitizeHTML(formatAttendanceTime(record.timeOut))}` : '—')
+                      : sanitizeHTML(record.makeUpLocation || 'School Campus');
                     return `
                       <tr class="absence-review-row" data-year="${sanitizeHTML(recYear).toLowerCase()}" data-student-name="${sanitizeHTML(record.studentName || '').toLowerCase()}" ${recVisible ? '' : 'style="display:none;"'}>
                         <td>${sanitizeHTML(formatAttendanceDate(record.date))}</td>
@@ -2027,16 +2051,16 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                           </button>
                         </td>
                         <td>${typeBadge}</td>
-                        <td>${sanitizeHTML(record.reason || record.lateReason || (isLate ? 'Late arrival' : 'Medical / Personal'))}</td>
-                        <td>${isLate ? '—' : sanitizeHTML(record.makeUpLocation || 'School Campus')}</td>
+                        <td>${sanitizeHTML(displayReason)}</td>
+                        <td>${thirdCol}</td>
                         <td>${statusBadge}</td>
                         <td>
-                          ${!isVerified ? `<button class="btn btn-primary btn-small" type="button" onclick="window.verifyMakeUp('${record.id}')">Verify</button>` : '<span class="text-xs text-green-600 font-semibold"><i class="fa-solid fa-circle-check"></i> Verified</span>'}
+                          ${!isVerified ? `<button class="btn btn-primary btn-small" type="button" onclick="window.verifyMakeUp('${record.id}')">${isEarly ? 'Verify Early Leave' : 'Verify'}</button>` : '<span class="text-xs text-green-600 font-semibold"><i class="fa-solid fa-circle-check"></i> Verified</span>'}
                         </td>
                       </tr>
                     `;
                   }).join('') : `
-                    <tr><td colspan="7" class="text-center text-slate-500" style="padding:18px;">No absences, late arrivals, or make-up requests to review.</td></tr>
+                    <tr><td colspan="7" class="text-center text-slate-500" style="padding:18px;">No absences, late arrivals, early leaves, or make-up requests to review.</td></tr>
                   `}
                 </tbody>
               </table>
@@ -5916,11 +5940,17 @@ window.openStudentAttendanceModal = function(studentName) {
                 const hoursVal = Number(record.hoursRendered || record.hours || 0);
                 const durationText = record.totalDuration || (isActive ? '<span class="text-xs text-blue-600 font-semibold" style="white-space:nowrap;">Active Shift</span>' : `${hoursVal}h 0m`);
                 const isRowVerified = Boolean(record.verified || String(record.teacherStatus || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(String(record.status || '').trim().toLowerCase()));
-                const displayStatus = (record.status === 'Late' && !isRowVerified) ? 'Late' : 'Present';
+                const isEarlyLeave = Boolean(record.timeIn && (record.earlyLeave || record.early_leave || record.earlyLeaveReason || /\bEarly Leave\b/i.test(String(record.remarks || ''))));
+                const earlyLeaveReasonText = (record.earlyLeaveReason || record.early_leave_reason || (String(record.remarks || '').match(/\bEarly Leave:\s*([^|\r\n]+)/i)?.[1] || '')).trim();
+                const displayStatus = (record.status === 'Late' && !isRowVerified) ? 'Late' : (isEarlyLeave && !isRowVerified ? 'Early Leave' : 'Present');
                 const loc = formatCoordinateLocation(record.locationIn || record.location);
                 const hasValidCoords = Boolean(loc && loc !== 'Location unavailable' && loc !== 'Not tracked' && /-?\d+\.\d+,\s*-?\d+\.\d+/.test(loc));
                 const mapsUrl = hasValidCoords ? `https://www.google.com/maps?q=${encodeURIComponent(loc.replace(/\s+/g, ''))}` : null;
-                const note = record.lateReason || record.reason || (record.verified ? 'Verified' : 'Logged');
+                const noteParts = [];
+                if (record.lateReason || (!isEarlyLeave && record.reason)) noteParts.push(record.lateReason || record.reason);
+                if (isEarlyLeave) noteParts.push(earlyLeaveReasonText ? `Early Leave: ${earlyLeaveReasonText}` : 'Early Leave');
+                if (isRowVerified && !noteParts.length) noteParts.push('Verified');
+                const note = noteParts.length ? noteParts.join(' | ') : 'Logged';
 
                 return `
                   <tr>
@@ -5947,13 +5977,13 @@ window.openStudentAttendanceModal = function(studentName) {
                       </span>
                     </td>
                     <td>
-                      <span class="teacher-badge ${displayStatus === 'Late' ? 'warning' : 'success'}" style="white-space:nowrap;">
-                        ${sanitizeHTML(displayStatus)}
+                      <span class="teacher-badge ${displayStatus === 'Late' || displayStatus === 'Early Leave' ? 'warning' : 'success'}" style="white-space:nowrap;">
+                        ${sanitizeHTML(isEarlyLeave && isRowVerified ? 'Early Leave (Verified)' : displayStatus)}
                       </span>
                     </td>
                     <td style="font-size:13.5px; color:#475569;">
                       ${sanitizeHTML(note)}
-                      ${displayStatus === 'Late' ? `<div style="margin-top:4px;"><button class="btn btn-primary btn-small" type="button" onclick="window.verifyMakeUp('${record.id}')" style="font-size:12px; padding:2px 8px;">Verify</button></div>` : ''}
+                      ${((displayStatus === 'Late' || isEarlyLeave) && !isRowVerified) ? `<div style="margin-top:4px;"><button class="btn btn-primary btn-small" type="button" onclick="window.verifyMakeUp('${record.id}')" style="font-size:12px; padding:2px 8px;">${isEarlyLeave ? 'Verify Early Leave' : 'Verify'}</button></div>` : ''}
                     </td>
                   </tr>
                 `;
@@ -8950,28 +8980,57 @@ window.verifyMakeUp = function(recordId) {
   const activeUser = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || {};
   const records = getAttendanceRecords(activeUser);
   const record = records.find(r => String(r.id) === String(recordId)) || {};
-  const isLateArrival = Boolean(record.timeIn);
+  const isLateArrival = Boolean(record.timeIn) && (String(record.status || '').trim().toLowerCase() === 'late' || Boolean(record.lateReason));
+  const isEarlyLeave = Boolean(record.timeIn) && Boolean(record.earlyLeave || record.early_leave || record.earlyLeaveReason || /\bEarly Leave\b/i.test(String(record.remarks || '')));
+  const isClockedInReview = Boolean(record.timeIn);
   const studentName = record.studentName || record.student_name || 'Student';
-  const reasonText = record.reason || record.lateReason || record.remarks || (isLateArrival ? 'Late arrival' : 'Medical / Personal Absence');
+  const earlyReasonText = (record.earlyLeaveReason || record.early_leave_reason || (String(record.remarks || '').match(/\bEarly Leave:\s*([^|\r\n]+)/i)?.[1] || '')).trim();
+  const lateReasonText = (record.lateReason || (!isEarlyLeave ? (record.reason || '') : '')).trim();
+  const reasonText = isEarlyLeave && isLateArrival
+    ? `Late: ${lateReasonText || 'Late arrival'} | Early Leave: ${earlyReasonText || 'Left before shift end'}`
+    : isEarlyLeave
+      ? (earlyReasonText || 'Early leave submitted')
+      : (lateReasonText || record.reason || record.remarks || (isClockedInReview ? 'Late arrival' : 'Medical / Personal Absence'));
   const makeUpLoc = record.makeUpLocation || 'School Campus';
+  const modalTitle = isEarlyLeave && isLateArrival
+    ? `Verify Late & Early Leave: ${sanitizeHTML(studentName)}`
+    : isEarlyLeave
+      ? `Verify Early Leave: ${sanitizeHTML(studentName)}`
+      : isClockedInReview
+        ? `Verify Late Arrival: ${sanitizeHTML(studentName)}`
+        : `Review Absence & Make-Up: ${sanitizeHTML(studentName)}`;
+  const reasonLabel = isEarlyLeave && isLateArrival
+    ? 'Late & Early Leave Reasons'
+    : isEarlyLeave
+      ? 'Early Leave Reason'
+      : isClockedInReview
+        ? 'Late Reason'
+        : 'Absence Reason';
+  const submitLabel = isEarlyLeave ? 'Verify Early Leave' : (isClockedInReview ? 'Verify as Present' : 'Excuse &amp; Credit Hours');
+  const defaultRemarksPlaceholder = isEarlyLeave
+    ? 'Early leave reviewed and verified by coordinator.'
+    : (isClockedInReview ? 'Late arrival reviewed and verified by teacher.' : 'Make-up hours verified and approved by teacher coordinator.');
 
-  openModal(isLateArrival ? `Verify Late Arrival: ${sanitizeHTML(studentName)}` : `Review Absence & Make-Up: ${sanitizeHTML(studentName)}`, `
+  openModal(modalTitle, `
     <form id="verifyMakeUpForm" class="teacher-form space-y-4" style="padding:8px; width:100%; max-width:540px; box-sizing:border-box;">
       <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 14px; border-radius:8px; font-size:14.5px; line-height:1.5;">
         <p style="margin:0 0 4px 0;"><strong>Student:</strong> ${sanitizeHTML(studentName)}</p>
-        <p style="margin:0 0 4px 0;"><strong>${isLateArrival ? 'Late Reason' : 'Absence Reason'}:</strong> <em>${sanitizeHTML(reasonText)}</em></p>
-        ${isLateArrival
-          ? `<p style="margin:0;"><strong>Result:</strong> The student clocked in, so this shift will be counted as <strong>Present</strong> once verified.</p>`
-          : `<p style="margin:0;"><strong>Make-Up Duty Location:</strong> ${sanitizeHTML(makeUpLoc)}</p>`}
+        ${isEarlyLeave ? `<p style="margin:0 0 4px 0;"><strong>Time Out:</strong> ${sanitizeHTML(record.timeOut ? formatAttendanceTime(record.timeOut) : '—')} &bull; <strong>Rendered:</strong> ${sanitizeHTML(String(record.hoursRendered || record.hours || 0))}h</p>` : ''}
+        <p style="margin:0 0 4px 0;"><strong>${reasonLabel}:</strong> <em>${sanitizeHTML(reasonText)}</em></p>
+        ${isEarlyLeave
+          ? `<p style="margin:0;"><strong>Result:</strong> Verifying confirms this early leave log and credits the ${sanitizeHTML(String(record.hoursRendered || record.hours || 0))}h rendered.</p>`
+          : isClockedInReview
+            ? `<p style="margin:0;"><strong>Result:</strong> The student clocked in, so this shift will be counted as <strong>Present</strong> once verified.</p>`
+            : `<p style="margin:0;"><strong>Make-Up Duty Location:</strong> ${sanitizeHTML(makeUpLoc)}</p>`}
       </div>
       <div>
         <label style="display:block; font-weight:600; font-size:14.5px; margin-bottom:6px; color:#0f172a;">Teacher Verification Remarks</label>
-        <textarea id="makeUpRemarks" rows="3" class="form-input" style="width:100%; box-sizing:border-box; font-size:14.5px; padding:10px 12px; border-radius:8px; border:1px solid #cbd5e1;" placeholder="Optional remarks">${isLateArrival ? 'Late arrival reviewed and verified by teacher.' : 'Make-up hours verified and approved by teacher coordinator.'}</textarea>
+        <textarea id="makeUpRemarks" rows="3" class="form-input" style="width:100%; box-sizing:border-box; font-size:14.5px; padding:10px 12px; border-radius:8px; border:1px solid #cbd5e1;" placeholder="Optional remarks">${defaultRemarksPlaceholder}</textarea>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px; padding-top:12px; border-top:1px solid #e2e8f0;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
         <button type="submit" class="btn btn-primary" style="display:inline-flex; align-items:center; gap:6px;">
-          <i class="fa-solid fa-circle-check"></i> ${isLateArrival ? 'Verify as Present' : 'Excuse &amp; Credit Hours'}
+          <i class="fa-solid fa-circle-check"></i> ${submitLabel}
         </button>
       </div>
     </form>
@@ -8997,7 +9056,7 @@ window.verifyMakeUp = function(recordId) {
               body: JSON.stringify({
                 id: numericId,
                 teacherStatus: 'verified',
-                status: isLateArrival ? 'approved' : 'excused',
+                status: isClockedInReview ? 'approved' : 'excused',
                 remarks: remarks,
                 actorUsername: activeUser.username || '',
                 actorRole: activeUser.role || 'teacher',
@@ -9023,12 +9082,18 @@ window.verifyMakeUp = function(recordId) {
         if (record && record.id) {
           record.verified = true;
           record.teacherStatus = 'verified';
-          record.status = isLateArrival ? 'Approved' : 'Make-up Completed';
+          record.status = isClockedInReview ? 'Approved' : 'Make-up Completed';
           record.remarks = remarks;
+          if (isEarlyLeave && earlyReasonText) record.earlyLeaveReason = earlyReasonText;
           saveAttendanceRecord(record, activeUser);
         }
 
-        showToast(isLateArrival ? `${studentName}'s late arrival verified — counted as Present.` : `Make-up hours for ${studentName} verified and credited.`, 'success');
+        showToast(
+          isEarlyLeave
+            ? `${studentName}'s early leave verified and hours credited.`
+            : (isClockedInReview ? `${studentName}'s late arrival verified — counted as Present.` : `Make-up hours for ${studentName} verified and credited.`),
+          'success'
+        );
         closeModal();
         if (window.renderWorkspace) window.renderWorkspace();
       });

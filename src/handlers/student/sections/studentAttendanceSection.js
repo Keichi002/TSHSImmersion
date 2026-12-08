@@ -1,4 +1,4 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261207_v4';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261208_v2';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,
@@ -130,6 +130,9 @@ export function renderStudentAttendance(ctx = {}) {
                   ${pageRecords.length ? pageRecords.map(record => {
                     const isLateOrFlagged = record.status === 'Late' || record.status === 'Flagged' || record.teacherStatus === 'flagged' || record.supervisorStatus === 'flagged';
                     const reasonText = (record.lateReason || record.late_reason || record.reason || '').trim();
+                    const isEarlyLeaveRec = Boolean(record.earlyLeave || record.early_leave || record.earlyLeaveReason || /\bearly leave\b/i.test(String(record.remarks || '')));
+                    const earlyLeaveReasonText = (record.earlyLeaveReason || record.early_leave_reason || (String(record.remarks || '').match(/\bEarly Leave:\s*([^|\r\n]+)/i)?.[1] || '')).trim();
+                    const isEarlyVerified = Boolean(record.verified || String(record.teacherStatus || '').toLowerCase() === 'verified' || String(record.supervisorStatus || '').toLowerCase() === 'approved' || String(record.status || '').toLowerCase() === 'approved');
                     const recDate = record.date || record.shiftDate || '';
                     return `
                     <tr class="table-row">
@@ -140,9 +143,15 @@ export function renderStudentAttendance(ctx = {}) {
                       <td class="table-cell">${sanitizeHTML(record.locationIn || record.location || '—')}</td>
                       <td class="table-cell text-center">
                         <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
-                          <span class="student-badge ${record.status === 'Verified' || record.status === 'Present' || record.status === 'approved' ? 'student-badge-success' : record.status === 'Late' ? 'student-badge-warning' : record.status === 'Absent' || record.status === 'Flagged' ? 'student-badge-danger' : 'student-badge-info'}">
+                          <span class="student-badge ${record.status === 'Verified' || record.status === 'Present' || record.status === 'approved' || record.status === 'Approved' ? 'student-badge-success' : record.status === 'Late' ? 'student-badge-warning' : record.status === 'Absent' || record.status === 'Flagged' ? 'student-badge-danger' : 'student-badge-info'}">
                             ${sanitizeHTML(record.status || (record.timeOut ? 'Present' : 'Active'))}
                           </span>
+                          ${isEarlyLeaveRec ? `
+                            <div style="font-size:12.5px; color:${isEarlyVerified ? '#166534' : '#92400e'}; max-width:220px; text-align:left; background:${isEarlyVerified ? '#f0fdf4' : '#fffbeb'}; border:1px solid ${isEarlyVerified ? '#bbf7d0' : '#fde68a'}; border-radius:4px; padding:3px 6px; line-height:1.25; word-break:break-word;">
+                              <div style="font-weight:700;"><i class="fa-solid fa-person-walking-arrow-right mr-1"></i>Early Leave (${isEarlyVerified ? 'Verified' : 'Pending Verification'})</div>
+                              ${earlyLeaveReasonText ? `<div>Reason: ${sanitizeHTML(earlyLeaveReasonText)}</div>` : ''}
+                            </div>
+                          ` : ''}
                           ${isLateOrFlagged ? (
                             reasonText ? `
                               <div style="font-size:13px; color:#475569; max-width:200px; text-align:left; background:#fffbeb; border:1px solid #fef3c7; border-radius:4px; padding:3px 6px; line-height:1.2; word-break:break-word;">
@@ -346,14 +355,26 @@ export function renderStudentAttendance(ctx = {}) {
                       const todayRec = (studentAttendanceRecords || []).find(r => (r.date === todayStr || String(r.timeIn || '').startsWith(todayStr)));
                       const isTodayLate = todayRec && (todayRec.status === 'Late' || todayRec.status === 'Flagged');
                       const todayReason = isTodayLate ? (todayRec.lateReason || todayRec.late_reason || todayRec.reason || '').trim() : '';
+                      const isTodayEarlyLeave = Boolean(todayRec && (todayRec.earlyLeave || todayRec.early_leave || todayRec.earlyLeaveReason || /\bearly leave\b/i.test(String(todayRec.remarks || ''))));
+                      const todayEarlyReason = (todayRec?.earlyLeaveReason || todayRec?.early_leave_reason || (String(todayRec?.remarks || '').match(/\bEarly Leave:\s*([^|\r\n]+)/i)?.[1] || '')).trim();
+                      const isTodayVerified = Boolean(todayRec?.verified || String(todayRec?.teacherStatus || '').toLowerCase() === 'verified' || String(todayRec?.supervisorStatus || '').toLowerCase() === 'approved' || String(todayRec?.status || '').toLowerCase() === 'approved');
                       const todayDateStr = todayRec ? (todayRec.date || todayStr) : todayStr;
                       return `
                         <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:12px 14px;margin-bottom:10px;font-size:14px;color:#166534;display:flex;align-items:flex-start;gap:8px;">
                           <i class="fa-solid fa-circle-check" style="margin-top:2px;font-size:15.5px;color:#16a34a;"></i>
                           <div>
-                            <strong>Shift Completed for Today:</strong> You have recorded both Time In and Time Out for today's immersion session.
+                            <strong>${isTodayEarlyLeave ? 'Early Leave Submitted &amp; Shift Closed:' : 'Shift Completed for Today:'}</strong> You have recorded both Time In and Time Out for today's immersion session.
                           </div>
                         </div>
+                        ${isTodayEarlyLeave ? `
+                          <div style="background:${isTodayVerified ? '#f0fdf4' : '#fffbeb'};border:1px solid ${isTodayVerified ? '#86efac' : '#fde68a'};border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px;color:${isTodayVerified ? '#166534' : '#92400e'};">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                              <strong style="display:inline-flex;align-items:center;gap:5px;"><i class="fa-solid fa-person-walking-arrow-right" style="color:${isTodayVerified ? '#16a34a' : '#d97706'};"></i> Early Leave Logged</strong>
+                              <span class="student-badge ${isTodayVerified ? 'student-badge-success' : 'student-badge-warning'}" style="font-size:12px;">${isTodayVerified ? 'Verified' : 'Pending Verification'}</span>
+                            </div>
+                            ${todayEarlyReason ? `<div style="margin-top:4px;"><strong>Reason:</strong> ${sanitizeHTML(todayEarlyReason)}</div>` : ''}
+                          </div>
+                        ` : ''}
                         ${isTodayLate ? `
                           <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px;color:#92400e;">
                             <div style="display:flex;justify-content:space-between;align-items:center;">

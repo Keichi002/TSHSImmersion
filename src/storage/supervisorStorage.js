@@ -255,6 +255,10 @@ export async function getAllDtrRecords(force = false) {
           const records = rawList.map((r) => {
             const isApproved = (String(r.supervisorStatus || '').toLowerCase() === 'approved' || String(r.status || '').toLowerCase() === 'approved');
             const isFlagged = (String(r.supervisorStatus || '').toLowerCase() === 'flagged' || String(r.supervisorStatus || '').toLowerCase() === 'returned' || String(r.status || '').toLowerCase() === 'flagged');
+            const remarksText = String(r.remarks || r.supervisorRemarks || '');
+            const parsedEarlyMatch = remarksText.match(/\bEarly Leave:\s*([^|\r\n]+)/i);
+            const earlyLeaveReason = (r.earlyLeaveReason || r.early_leave_reason || (parsedEarlyMatch ? parsedEarlyMatch[1].trim() : '') || '').trim();
+            const earlyLeave = Boolean(r.earlyLeave || r.early_leave || earlyLeaveReason || /\bEarly Leave\b/i.test(remarksText));
 
             return {
               id: r.id,
@@ -268,7 +272,10 @@ export async function getAllDtrRecords(force = false) {
               hours: Number(r.hoursRendered || r.hours_rendered || r.hours) || (isApproved ? 8 : 0),
               shiftStatus: (r.status || 'Present').charAt(0).toUpperCase() + (r.status || 'Present').slice(1).toLowerCase(),
               verificationStatus: isApproved ? 'Approved' : (isFlagged ? 'Flagged' : 'Pending'),
-              remarks: r.remarks || r.supervisorRemarks || '',
+              earlyLeave,
+              earlyLeaveReason,
+              lateReason: r.lateReason || r.late_reason || '',
+              remarks: remarksText,
               geofenceAlert: Boolean(r.geofenceAlert || r.geofence_alert || (r.remarks && String(r.remarks).toLowerCase().includes('geofence')))
             };
           });
@@ -313,26 +320,39 @@ export async function updateDtrRecord(recordId, data = {}) {
   return target;
 }
 
-export async function approveDtrRecord(recordId) {
+export async function approveDtrRecord(recordId, verificationRemarks = '') {
   try {
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
-      await fetch('api/dtr.php', {
+      const supCtxUser = (typeof window !== 'undefined' && (window.__supervisorCtx || window.currentUser)) || null;
+      const payload = {
+        id: recordId,
+        supervisorStatus: 'approved',
+        status: 'approved',
+        actorUsername: supCtxUser?.username || '',
+        actorRole: 'supervisor',
+        actorId: supCtxUser?.id || null
+      };
+      if (verificationRemarks) payload.remarks = verificationRemarks;
+      const res = await fetch('api/dtr.php', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: recordId,
-          supervisorStatus: 'approved',
-          status: 'approved'
-        })
+        body: JSON.stringify(payload)
       });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || (json && json.success === false)) {
+        throw new Error(json?.error || json?.message || `Failed to verify attendance (HTTP ${res.status}).`);
+      }
     }
-  } catch (e) {}
+  } catch (e) {
+    if (e && e.message && !e.message.toLowerCase().includes('fetch')) throw e;
+  }
 
   const records = getCollection(DTR_KEY, SEED_DTR_RECORDS);
   const target = records.find((r) => String(r.id) === String(recordId));
   if (target) {
     target.verificationStatus = 'Approved';
     target.shiftStatus = target.shiftStatus || 'Present';
+    if (verificationRemarks) target.remarks = verificationRemarks;
     if (!target.hours || target.hours <= 0) target.hours = 8;
     persist(DTR_KEY, records);
   }
@@ -371,6 +391,7 @@ export async function approveDtrRecord(recordId) {
 export async function flagDtrRecord(recordId, remarks = '') {
   try {
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+      const supCtxUser = (typeof window !== 'undefined' && (window.__supervisorCtx || window.currentUser)) || null;
       await fetch('api/dtr.php', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -378,7 +399,10 @@ export async function flagDtrRecord(recordId, remarks = '') {
           id: recordId,
           supervisorStatus: 'flagged',
           status: 'flagged',
-          remarks: remarks || 'Flagged for supervisor review.'
+          remarks: remarks || 'Flagged for supervisor review.',
+          actorUsername: supCtxUser?.username || '',
+          actorRole: 'supervisor',
+          actorId: supCtxUser?.id || null
         })
       });
     }
@@ -409,13 +433,17 @@ export async function batchApprovePendingDtr() {
   for (const record of pending) {
     try {
       if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+        const supCtxUser = (typeof window !== 'undefined' && (window.__supervisorCtx || window.currentUser)) || null;
         await fetch('api/dtr.php', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             id: record.id,
             supervisorStatus: 'approved',
-            status: 'approved'
+            status: 'approved',
+            actorUsername: supCtxUser?.username || '',
+            actorRole: 'supervisor',
+            actorId: supCtxUser?.id || null
           })
         });
       }

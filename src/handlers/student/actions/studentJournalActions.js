@@ -1,5 +1,5 @@
 import { logAction } from '../../../storage/auditStorage.js';
-import { studentState, saveStudentState, loadStudentState } from '../studentState.js?v=20261112_v1';
+import { studentState, saveStudentState, loadStudentState } from '../studentState.js?v=20261208_v2';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,

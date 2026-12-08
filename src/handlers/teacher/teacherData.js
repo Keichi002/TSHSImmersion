@@ -728,6 +728,10 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
         const idx = records.findIndex(r => String(r.id) === String(dbRec.id));
         const rawStatus = dbRec.status ? (dbRec.status.charAt(0).toUpperCase() + dbRec.status.slice(1)) : 'Present';
         const lateReason = dbRec.late_reason || dbRec.lateReason || null;
+        const remarksText = String(dbRec.remarks || '');
+        const parsedEarlyMatch = remarksText.match(/\bEarly Leave:\s*([^|\r\n]+)/i);
+        const earlyLeaveReason = (dbRec.earlyLeaveReason || dbRec.early_leave_reason || (parsedEarlyMatch ? parsedEarlyMatch[1].trim() : '') || '').trim() || null;
+        const isEarlyLeave = Boolean(dbRec.earlyLeave || dbRec.early_leave || earlyLeaveReason || /\bEarly Leave\b/i.test(remarksText));
         const isRecVerified = String(dbRec.teacherStatus || dbRec.teacher_status || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(rawStatus.toLowerCase());
         const normalizedStatus = (lateReason && !isRecVerified)
           ? 'Late'
@@ -749,8 +753,12 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           status: normalizedStatus,
           verified: isRecVerified,
           teacherStatus: dbRec.teacherStatus || dbRec.teacher_status || 'pending',
+          supervisorStatus: dbRec.supervisorStatus || dbRec.supervisor_status || 'pending',
           reason: lateReason || dbRec.reason || null,
           lateReason: lateReason,
+          earlyLeave: isEarlyLeave,
+          earlyLeaveReason: earlyLeaveReason,
+          remarks: remarksText,
           schoolYear: dbRec.schoolYear || dbRec.school_year || ''
         };
         if (idx >= 0) {

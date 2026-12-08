@@ -16,7 +16,7 @@ import {
   sealAppraisal,
   getRecentActivity,
   getSupervisorKpis
-} from '../../storage/supervisorStorage.js?v=20261207_v24';
+} from '../../storage/supervisorStorage.js?v=20261208_v2';
 import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261207_v24';
 import {
   renderSectionShell,
@@ -28,7 +28,7 @@ import {
   getDtrForStudent,
   getJournalsForStudent,
   getMilestonesForStudent
-} from './supervisorSections.js?v=20261208_v1';
+} from './supervisorSections.js?v=20261208_v2';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
 import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261207_v24';
 import { matchesYearFilter } from '../../utils/yearFilter.js?v=20261207_v24';
@@ -452,8 +452,10 @@ window.supervisorToggleNotifPref = async function (checkbox, label) {
 
 window.supervisorApproveDtr = async function (recordId) {
   try {
+    const existing = (supervisorState.dtrRecords || []).find(r => String(r.id) === String(recordId));
+    const isEarlyLeave = Boolean(existing?.earlyLeave);
     const record = await approveDtrRecord(recordId);
-    showToast('DTR shift approved and hours credited.', 'success');
+    showToast(isEarlyLeave ? 'Early leave verified and hours credited.' : 'DTR shift approved and hours credited.', 'success');
 
     // — Bridge: notify Teacher, Student, Admin portals of the approval —
     const student = record ? getStudentById(record.studentId) : null;

@@ -157,16 +157,21 @@ export async function syncStudentDataFromDatabase(currentUser, force = false) {
           status: d.status ? (d.status.charAt(0).toUpperCase() + d.status.slice(1)) : 'Present',
           lateReason: d.lateReason || d.late_reason || null,
           reason: d.lateReason || d.late_reason || null,
+          earlyLeave: Boolean(d.earlyLeave || d.early_leave),
+          earlyLeaveReason: d.earlyLeaveReason || d.early_leave_reason || null,
+          remarks: d.remarks || '',
           teacherStatus: d.teacherStatus || d.teacher_status || 'pending',
-          verified: d.teacherStatus === 'verified' || d.status === 'approved'
+          supervisorStatus: d.supervisorStatus || d.supervisor_status || 'pending',
+          verified: d.teacherStatus === 'verified' || d.supervisorStatus === 'approved' || String(d.status || '').toLowerCase() === 'approved'
         }));
         saveStudentState(user);
 
         const todayStr = (typeof window.getPhilippinesDateString === 'function')
           ? window.getPhilippinesDateString()
-          : new Date().toISOString().split('T')[0];
-        const openRec = studentState.attendanceRecords.find(r => r.date === todayStr && !r.timeOut && r.timeIn);
+          : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+        const openRec = studentState.attendanceRecords.find(r => (r.date === todayStr || String(r.timeIn || '').startsWith(todayStr)) && !r.timeOut && r.timeIn);
         studentState.openAttendance = openRec || null;
+        saveStudentState(user);
       }
     }).catch((e) => console.warn('[syncStudentData] DTR fetch error:', e));
 

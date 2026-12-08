@@ -1,5 +1,5 @@
 import { logAction } from '../../storage/auditStorage.js';
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from './studentState.js?v=20261207_v4';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from './studentState.js?v=20261208_v2';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,
@@ -877,12 +877,6 @@ window.handleStudentTimeIn = async function() {
 
 
 function resolveActiveOpenAttendance(user) {
-  const active = studentState.openAttendance;
-  if (active && !active.timeOut) {
-    studentOpenAttendance = active;
-    return active;
-  }
-
   const todayDateStr = (typeof window !== 'undefined' && typeof window.getPhilippinesDateString === 'function')
     ? window.getPhilippinesDateString()
     : ((typeof getPhilippinesTime === 'function')
@@ -892,12 +886,18 @@ function resolveActiveOpenAttendance(user) {
         })()
       : new Date().toISOString().split('T')[0]);
 
+  const active = studentState.openAttendance;
+  if (active && !active.timeOut && (active.date === todayDateStr || active.shiftDate === todayDateStr || String(active.timeIn || '').startsWith(todayDateStr))) {
+    studentOpenAttendance = active;
+    return active;
+  }
+
   const activeUser = user || (typeof window !== 'undefined' ? window.currentUser : null) || (typeof getUser === 'function' ? getUser() : null);
   const uname = String(activeUser?.username || '').trim();
   if (uname && typeof localStorage !== 'undefined' && typeof getStudentStorageKey === 'function') {
     try {
       const saved = JSON.parse(localStorage.getItem(getStudentStorageKey(uname, 'currentAttendance')) || 'null');
-      if (saved && saved.timeIn && !saved.timeOut && (saved.date === todayDateStr || saved.shiftDate === todayDateStr)) {
+      if (saved && saved.timeIn && !saved.timeOut && (saved.date === todayDateStr || saved.shiftDate === todayDateStr || String(saved.timeIn || '').startsWith(todayDateStr))) {
         studentOpenAttendance = saved;
         studentState.openAttendance = saved;
         return saved;
@@ -906,13 +906,215 @@ function resolveActiveOpenAttendance(user) {
   }
 
   const records = studentState.attendanceRecords || [];
-  const openRec = records.find((r) => r && r.timeIn && !r.timeOut && (r.date === todayDateStr || r.shiftDate === todayDateStr));
+  const openRec = records.find((r) => r && r.timeIn && !r.timeOut && (r.date === todayDateStr || r.shiftDate === todayDateStr || String(r.timeIn || '').startsWith(todayDateStr)));
   if (openRec) {
     studentOpenAttendance = openRec;
     studentState.openAttendance = openRec;
     return openRec;
   }
   return null;
+}
+
+async function completeStudentTimeOut({
+  earlyLeaveReason = null,
+  faceResult = null,
+  verificationMethod = 'face_capture'
+} = {}) {
+  const isEarlyLeave = Boolean(earlyLeaveReason);
+  currentUser = window.currentUser || (typeof getUser === 'function' ? getUser() : null);
+  if (!currentUser || currentUser.role !== 'student') return false;
+  studentOpenAttendance = resolveActiveOpenAttendance(currentUser);
+  if (!studentOpenAttendance) {
+    showToast('No active attendance session found. Please time in first.', 'warning');
+    return false;
+  }
+
+  const nowOut = getPhilippinesTime();
+  const dateStr = (typeof getPhilippinesDateString === 'function')
+    ? getPhilippinesDateString(nowOut)
+    : `${nowOut.getFullYear()}-${String(nowOut.getMonth() + 1).padStart(2, '0')}-${String(nowOut.getDate()).padStart(2, '0')}`;
+  const timeOutIso = nowOut.toISOString();
+  const timeOutSql = `${String(nowOut.getHours()).padStart(2, '0')}:${String(nowOut.getMinutes()).padStart(2, '0')}:${String(nowOut.getSeconds()).padStart(2, '0')}`;
+  const studentName = currentUser.displayName || currentUser.fullName || currentUser.username || 'Student';
+  const username = String(currentUser.username || '').trim().toLowerCase();
+  const companyName = currentUser.config?.sections?.Profile?.company || currentUser.companyAssignment || studentOpenAttendance.companyName || 'Company';
+  const targetRecId = Number(studentOpenAttendance.dbId || studentOpenAttendance.id || 0) || 0;
+
+  let locationOut = 'Location unavailable';
+  try {
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      const position = await new Promise((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: isEarlyLeave ? 2500 : 8000 })
+      );
+      locationOut = `${position.coords.latitude.toFixed(6)}, ${position.coords.longitude.toFixed(6)}`;
+    }
+  } catch (geoErr) {
+    locationOut = 'Location unavailable';
+  }
+
+  const standardDailyHours = 8.0;
+  let lateHours = 0;
+  let elapsedHours = 0;
+  let hours = 0;
+  try {
+    let timeInDateObj;
+    if (studentOpenAttendance.timeIn && String(studentOpenAttendance.timeIn).includes('T')) {
+      timeInDateObj = new Date(studentOpenAttendance.timeIn);
+    } else if (studentOpenAttendance.timeIn) {
+      const dStr = studentOpenAttendance.date || studentOpenAttendance.shiftDate || dateStr;
+      timeInDateObj = new Date(`${dStr}T${studentOpenAttendance.timeIn}`);
+    } else {
+      timeInDateObj = nowOut;
+    }
+    const timeInMs = Number.isNaN(timeInDateObj.getTime()) ? nowOut.getTime() : timeInDateObj.getTime();
+    const shiftStartParts = (currentUser.shiftStartTime || '08:00:00').split(':').map(Number);
+    const shiftStartMs = new Date(nowOut.getFullYear(), nowOut.getMonth(), nowOut.getDate(), shiftStartParts[0] || 8, shiftStartParts[1] || 0, 0).getTime();
+    if (timeInMs > shiftStartMs + (5 * 60 * 1000)) {
+      lateHours = Math.round(((timeInMs - shiftStartMs) / 3600000) * 100) / 100;
+    }
+    elapsedHours = getHoursFromRange(studentOpenAttendance.timeIn, timeOutIso);
+    const maxCreditedHours = Math.max(0, Math.round((standardDailyHours - lateHours) * 100) / 100);
+    hours = Math.min(elapsedHours, maxCreditedHours);
+  } catch (calcErr) {
+    console.error('[completeStudentTimeOut] Hours calculation fallback:', calcErr);
+    hours = 0;
+  }
+
+  const finalVerificationMethod = faceResult?.verificationMethod || verificationMethod || (isEarlyLeave ? 'early_leave_reason' : 'face_capture');
+  const nextRemarks = earlyLeaveReason
+    ? ((studentOpenAttendance.remarks ? studentOpenAttendance.remarks + ' | ' : '') + 'Early Leave: ' + earlyLeaveReason)
+    : (studentOpenAttendance.remarks || '');
+  const completedAttendance = {
+    ...studentOpenAttendance,
+    timeOut: timeOutIso,
+    locationOut,
+    hours,
+    hoursRendered: hours,
+    verificationMethod: finalVerificationMethod,
+    status: (studentOpenAttendance.status === 'Late' || studentOpenAttendance.status === 'Flagged' || lateHours > 0) ? 'Late' : 'Present',
+    earlyLeave: isEarlyLeave,
+    earlyLeaveReason: earlyLeaveReason || null,
+    remarks: nextRemarks,
+    verified: false,
+    teacherStatus: 'pending',
+    supervisorStatus: 'pending'
+  };
+
+  let durationMsg = `${hours} hour(s)`;
+  let serverRecordUpdated = false;
+  try {
+    const res = await fetch('api/dtr.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'timeout',
+        recordId: targetRecId > 0 ? targetRecId : undefined,
+        id: targetRecId > 0 ? targetRecId : undefined,
+        studentName,
+        username,
+        actorUsername: username,
+        actorRole: 'student',
+        actorId: currentUser.dbId || currentUser.id || 0,
+        companyName,
+        date: dateStr,
+        timeOut: timeOutSql,
+        locationOut,
+        verificationMethod: finalVerificationMethod,
+        earlyLeaveReason: earlyLeaveReason || null,
+        earlyLeave: isEarlyLeave,
+        remarks: earlyLeaveReason ? ('Early Leave: ' + earlyLeaveReason) : (isEarlyLeave ? 'Early Leave' : '')
+      })
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || (json && json.success === false)) {
+      const errMsg = json?.error || json?.message || `Unable to record ${isEarlyLeave ? 'Early Leave' : 'Time Out'} (HTTP ${res.status}).`;
+      if (/no active time in/i.test(errMsg) && typeof syncStudentDataFromDatabase === 'function') {
+        await syncStudentDataFromDatabase(currentUser, true).catch(() => {});
+        renderWorkspace();
+      }
+      showToast(errMsg, 'warning');
+      return false;
+    }
+    serverRecordUpdated = true;
+    if (json?.data?.totalDuration) {
+      durationMsg = json.data.totalDuration;
+    }
+    if (json?.data?.hoursRendered !== undefined) {
+      const sHrs = Number(json.data.hoursRendered);
+      completedAttendance.hours = sHrs;
+      completedAttendance.hoursRendered = sHrs;
+    }
+    if (json?.data?.timeOut) {
+      completedAttendance.timeOut = json.data.timeOut;
+    }
+    if (json?.data?.id) {
+      completedAttendance.id = json.data.id;
+      completedAttendance.dbId = json.data.id;
+    }
+    if (json?.data?.earlyLeave !== undefined) {
+      completedAttendance.earlyLeave = Boolean(json.data.earlyLeave);
+    }
+    if (json?.data?.earlyLeaveReason !== undefined) {
+      completedAttendance.earlyLeaveReason = json.data.earlyLeaveReason;
+    }
+    if (json?.data?.status) {
+      completedAttendance.status = json.data.status;
+    }
+  } catch (e) {
+    console.error('[completeStudentTimeOut] Network error:', e);
+    if (typeof navigator !== 'undefined' && navigator.onLine !== false) {
+      showToast('Network error closing your shift. Please try again.', 'error');
+      return false;
+    }
+  }
+
+  const existingRecs = Array.isArray(studentState.attendanceRecords) ? studentState.attendanceRecords : (studentAttendanceRecords || []);
+  studentAttendanceRecords = existingRecs.filter(r => !(
+    String(r.id) === String(completedAttendance.id) ||
+    String(r.id) === String(studentOpenAttendance.id) ||
+    ((r.date === dateStr || r.shiftDate === dateStr || String(r.timeIn || '').startsWith(dateStr)) && !r.timeOut)
+  ));
+  studentAttendanceRecords.push(completedAttendance);
+  studentState.attendanceRecords = studentAttendanceRecords;
+  studentOpenAttendance = null;
+  studentState.openAttendance = null;
+  saveStudentState();
+  syncSharedAttendanceRecord(completedAttendance);
+
+  try {
+    if (typeof logAction === 'function') {
+      logAction(
+        isEarlyLeave ? 'Early Leave Time Out' : 'Face Capture Time Out',
+        currentUser,
+        'attendance',
+        completedAttendance.id || null,
+        isEarlyLeave
+          ? `Student closed shift early (${durationMsg}, Reason: ${earlyLeaveReason}, Location: ${locationOut})`
+          : `Student verified with Face Capture (Match: ${faceResult?.confidence || 98}%, Location: ${locationOut})`
+      ).catch(() => {});
+    }
+  } catch (e) {}
+
+  emitBridgeEvent(BRIDGE_EVENTS.DTR_SUBMITTED, {
+    action: 'timeout',
+    earlyLeave: isEarlyLeave,
+    earlyLeaveReason: earlyLeaveReason || null,
+    studentName,
+    username,
+    companyName,
+    date: dateStr,
+    timeOut: timeOutSql,
+    hours: completedAttendance.hoursRendered
+  }, currentUser);
+
+  renderWorkspace();
+  showToast(
+    isEarlyLeave
+      ? `Early leave submitted and shift closed (${durationMsg}). Awaiting verification.`
+      : `Face Capture verified! Time out recorded successfully. Total Duration: ${durationMsg}`,
+    serverRecordUpdated ? 'success' : 'info'
+  );
+  return true;
 }
 
 window.handleStudentEarlyLeave = function() {
@@ -934,7 +1136,7 @@ window.handleStudentEarlyLeave = function() {
         <div>
           <strong>You are clocking out before shift end (5:00 PM)</strong>
           <p style="margin:4px 0 0 0;line-height:1.4;">
-            Immersion shifts run 8 hours per day, ending at <strong>5:00 PM</strong>. Timing out now at <strong>${displayTime}</strong> will be recorded as an <strong>Early Leave</strong>. Please state your reason below.
+            Immersion shifts run 8 hours per day, ending at <strong>5:00 PM</strong>. Timing out now at <strong>${displayTime}</strong> will be recorded as an <strong>Early Leave</strong> and closed for verification.
           </p>
         </div>
       </div>
@@ -946,8 +1148,8 @@ window.handleStudentEarlyLeave = function() {
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-        <button type="submit" class="btn btn-warning" style="display:inline-flex;align-items:center;gap:6px;background:#f59e0b;color:#fff;border:none;">
-          <i class="fa-solid fa-check"></i> Submit Reason &amp; Early Leave
+        <button type="submit" id="earlyLeaveSubmitBtn" class="btn btn-warning" style="display:inline-flex;align-items:center;gap:6px;background:#f59e0b;color:#fff;border:none;">
+          <i class="fa-solid fa-check"></i> Submit Reason &amp; Close Shift
         </button>
       </div>
     </form>
@@ -956,23 +1158,37 @@ window.handleStudentEarlyLeave = function() {
   setTimeout(() => {
     const form = document.getElementById('earlyLeaveForm');
     if (!form) return;
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const reasonEl = document.getElementById('earlyLeaveReasonInput');
       const reason = reasonEl ? reasonEl.value.trim() : '';
       if (!reason) {
         if (typeof showToast === 'function') showToast('Please provide a reason for early leave.', 'warning');
+        reasonEl?.focus();
         return;
       }
-      closeModal();
-      window.handleStudentTimeOut(reason);
+      const submitBtn = document.getElementById('earlyLeaveSubmitBtn');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Closing Shift...';
+      }
+      const ok = await completeStudentTimeOut({
+        earlyLeaveReason: reason,
+        verificationMethod: 'early_leave_reason'
+      });
+      if (ok) {
+        closeModal();
+      } else if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fa-solid fa-check"></i> Submit Reason &amp; Close Shift';
+      }
     });
   }, 60);
 };
 
 window.handleStudentTimeOut = async function(earlyLeaveReason = null) {
-  const isEarlyLeave = Boolean(earlyLeaveReason);
-  currentUser = window.currentUser || (typeof getUser === 'function' ? getUser() : null);
+  const activeUser = window.currentUser || (typeof getUser === 'function' ? getUser() : null);
+  currentUser = activeUser;
   if (!currentUser || currentUser.role !== 'student') return;
   studentOpenAttendance = resolveActiveOpenAttendance(currentUser);
   if (!studentOpenAttendance) {
@@ -984,152 +1200,11 @@ window.handleStudentTimeOut = async function(earlyLeaveReason = null) {
     mode: 'timeout',
     currentUser,
     onSuccess: async (faceResult) => {
-      const nowOut = getPhilippinesTime();
-      const dateStr = (typeof getPhilippinesDateString === 'function')
-        ? getPhilippinesDateString(nowOut)
-        : `${nowOut.getFullYear()}-${String(nowOut.getMonth() + 1).padStart(2, '0')}-${String(nowOut.getDate()).padStart(2, '0')}`;
-      const timeOutIso = nowOut.toISOString();
-      const timeOutSql = `${String(nowOut.getHours()).padStart(2, '0')}:${String(nowOut.getMinutes()).padStart(2, '0')}:${String(nowOut.getSeconds()).padStart(2, '0')}`;
-      const studentName = currentUser.displayName || currentUser.fullName || currentUser.username || 'Student';
-      const username = String(currentUser.username || '').trim().toLowerCase();
-      const companyName = currentUser.config?.sections?.Profile?.company || 'Company';
-
-      // Capture real device GPS coordinates on Time Out
-      let locationOut = 'Location unavailable';
-      try {
-        if (typeof navigator !== 'undefined' && navigator.geolocation) {
-          const position = await new Promise((resolve, reject) =>
-            navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 8000 })
-          );
-          locationOut = `${position.coords.latitude.toFixed(6)}, ${position.coords.longitude.toFixed(6)}`;
-        }
-      } catch (geoErr) {
-        locationOut = 'Location unavailable';
-      }
-
-      studentOpenAttendance.timeOut = timeOutIso;
-      studentOpenAttendance.locationOut = locationOut;
-
-      // Calculate hours with late deduction safely:
-      const standardDailyHours = 8.0;
-      let lateHours = 0;
-      let elapsedHours = 0;
-      let hours = 0;
-      try {
-        let timeInDateObj;
-        if (studentOpenAttendance.timeIn && studentOpenAttendance.timeIn.includes('T')) {
-          timeInDateObj = new Date(studentOpenAttendance.timeIn);
-        } else if (studentOpenAttendance.timeIn) {
-          const dStr = studentOpenAttendance.date || dateStr;
-          timeInDateObj = new Date(`${dStr}T${studentOpenAttendance.timeIn}`);
-        } else {
-          timeInDateObj = nowOut;
-        }
-        const timeInMs = Number.isNaN(timeInDateObj.getTime()) ? nowOut.getTime() : timeInDateObj.getTime();
-        const shiftStartParts = (currentUser.shiftStartTime || '08:00:00').split(':').map(Number);
-        const shiftStartMs = new Date(nowOut.getFullYear(), nowOut.getMonth(), nowOut.getDate(), shiftStartParts[0] || 8, shiftStartParts[1] || 0, 0).getTime();
-        if (timeInMs > shiftStartMs + (5 * 60 * 1000)) {
-          lateHours = Math.round(((timeInMs - shiftStartMs) / 3600000) * 100) / 100;
-        }
-        elapsedHours = getHoursFromRange(studentOpenAttendance.timeIn, timeOutIso);
-        const maxCreditedHours = Math.max(0, Math.round((standardDailyHours - lateHours) * 100) / 100);
-        hours = Math.min(elapsedHours, maxCreditedHours);
-      } catch (calcErr) {
-        console.error('[handleStudentTimeOut] Hours calculation fallback:', calcErr);
-        hours = 0;
-      }
-
-      studentOpenAttendance.hours = hours;
-      studentOpenAttendance.hoursRendered = hours;
-      studentOpenAttendance.verificationMethod = faceResult?.verificationMethod || 'facial_recognition';
-      studentOpenAttendance.status = (studentOpenAttendance.status === 'Late' || studentOpenAttendance.status === 'Flagged' || lateHours > 0) ? 'Late' : 'Present';
-
-      if (earlyLeaveReason) {
-        studentOpenAttendance.earlyLeaveReason = earlyLeaveReason;
-        studentOpenAttendance.remarks = (studentOpenAttendance.remarks ? studentOpenAttendance.remarks + ' | ' : '') + 'Early Leave: ' + earlyLeaveReason;
-      }
-      const existingRecs = Array.isArray(studentState.attendanceRecords) ? studentState.attendanceRecords : (studentAttendanceRecords || []);
-      studentAttendanceRecords = existingRecs.filter(r => !(r.id === studentOpenAttendance.id || ((r.date === dateStr || r.shiftDate === dateStr) && !r.timeOut)));
-      studentAttendanceRecords.push(studentOpenAttendance);
-      studentState.attendanceRecords = studentAttendanceRecords;
-      const completedAttendance = { ...studentOpenAttendance };
-
-      // Immediately clear active attendance so UI state switches away from Early Leave
-      studentOpenAttendance = null;
-      studentState.openAttendance = null;
-      saveStudentState();
-      syncSharedAttendanceRecord(completedAttendance);
-
-      try {
-        if (typeof logAction === 'function') {
-          logAction('Face Capture Time Out', currentUser, 'attendance', null, `Student verified with Face Capture (Match: ${faceResult?.confidence || 98}%, Location: ${locationOut})`).catch(() => {});
-        }
-      } catch (e) {}
-
-      let durationMsg = `${hours} hour(s)`;
-      try {
-        const res = await fetch('api/dtr.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'timeout',
-            studentName,
-            username,
-            actorUsername: username,
-            actorRole: 'student',
-            actorId: currentUser.dbId || currentUser.id || 0,
-            companyName,
-            date: dateStr,
-            timeOut: timeOutSql,
-            locationOut: locationOut,
-            verificationMethod: faceResult?.verificationMethod || 'face_capture',
-            earlyLeaveReason: earlyLeaveReason || null,
-            earlyLeave: isEarlyLeave,
-            remarks: earlyLeaveReason ? ('Early Leave: ' + earlyLeaveReason) : (isEarlyLeave ? 'Early Leave' : '')
-          })
-        });
-        const json = await res.json().catch(() => null);
-        if (!res.ok || (json && json.success === false)) {
-          showToast(json?.error || json?.message || `Unable to record Time Out (HTTP ${res.status}).`, 'warning');
-          return;
-        }
-        if (json?.data?.totalDuration) {
-          durationMsg = json.data.totalDuration;
-        }
-        if (json?.data?.hoursRendered !== undefined) {
-          const sHrs = Number(json.data.hoursRendered);
-          completedAttendance.hours = sHrs;
-          completedAttendance.hoursRendered = sHrs;
-          studentAttendanceRecords = (studentAttendanceRecords || []).map(r =>
-            (r.id === completedAttendance.id || r.date === dateStr) ? { ...r, hours: sHrs, hoursRendered: sHrs, timeOut: completedAttendance.timeOut } : r
-          );
-          studentState.attendanceRecords = studentAttendanceRecords;
-          saveStudentState();
-          syncSharedAttendanceRecord(completedAttendance);
-        }
-      } catch (e) {
-        console.error('[handleStudentTimeOut] Network error:', e);
-      }
-
-      // — Bridge: notify supervisor, teacher, and admin that student timed out —
-      emitBridgeEvent(BRIDGE_EVENTS.DTR_SUBMITTED, {
-        action: 'timeout',
-        studentName,
-        username,
-        companyName,
-        date: dateStr,
-        timeOut: timeOutSql,
-        hours
-      }, currentUser);
-
-      // Re-verify active attendance is null after network response
-      studentOpenAttendance = null;
-      studentState.openAttendance = null;
-      saveStudentState();
-
-      // Render workspace AFTER DB update is committed so background GET confirms no active shift
-      renderWorkspace();
-      showToast(`Face Capture verified! ${isEarlyLeave ? 'Early leave' : 'Time out'} recorded successfully. Total Duration: ${durationMsg}`, 'success');
+      await completeStudentTimeOut({
+        earlyLeaveReason,
+        faceResult,
+        verificationMethod: faceResult?.verificationMethod || 'facial_recognition'
+      });
     },
     onCancel: () => {
       showToast('Face Capture scan cancelled.', 'info');

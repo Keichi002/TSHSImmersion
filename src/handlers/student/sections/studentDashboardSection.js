@@ -1,4 +1,4 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261112_v1';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261208_v2';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,
@@ -588,6 +588,9 @@ export function renderStudentExecutiveOverview(ctx = {}) {
                   clockInBtn = `<button class="btn btn-warning" type="button" onclick="window.openForgotTimeoutModal(${todayRec.id || 0}, '${todayStr}')" style="background:#f59e0b;color:#fff;border:none;font-weight:700;"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Auto-Timed Out: Submit Reason</button>`;
                 } else if (todayRec && (todayRec.status === 'Absent' || todayRec.status === 'absent')) {
                   clockInBtn = `<button class="btn btn-secondary" type="button" disabled style="background:#fee2e2;color:#991b1b;border:1px solid #fecaca;cursor:not-allowed;" title="You were automatically marked Absent for today's shift"><i class="fa-solid fa-user-xmark mr-1"></i> Marked Absent</button>`;
+                } else if (todayRec && (todayRec.earlyLeave || todayRec.early_leave || todayRec.earlyLeaveReason || /\bearly leave\b/i.test(String(todayRec.remarks || '')))) {
+                  const earlyVer = Boolean(todayRec.verified || String(todayRec.teacherStatus || '').toLowerCase() === 'verified' || String(todayRec.supervisorStatus || '').toLowerCase() === 'approved' || String(todayRec.status || '').toLowerCase() === 'approved');
+                  clockInBtn = `<button class="btn btn-secondary" type="button" disabled style="background:${earlyVer ? '#dcfce7' : '#fef3c7'};color:${earlyVer ? '#166534' : '#92400e'};border:1px solid ${earlyVer ? '#86efac' : '#fde68a'};cursor:not-allowed;" title="Early leave closed for today"><i class="fa-solid fa-person-walking-arrow-right mr-1"></i> Early Leave (${earlyVer ? 'Verified' : 'Pending Verification'})</button>`;
                 } else {
                   clockInBtn = `<button class="btn btn-secondary" type="button" disabled style="background:#cbd5e1;color:#475569;cursor:not-allowed;" title="Shift already completed today"><i class="fa-solid fa-lock mr-1"></i> Completed Today</button>`;
                 }
