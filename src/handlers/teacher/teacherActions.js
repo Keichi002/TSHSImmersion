@@ -3,7 +3,7 @@ import { showToast } from '../../utils/security.js?v=20261208_v1';
 import { syncTeacherDataFromDatabase } from './teacherData.js?v=20261208_v18';
 
 import './actions/teacherAttendanceActions.js?v=20261208_v18';
-import './actions/teacherStudentActions.js?v=20261209_v1';
+import './actions/teacherStudentActions.js?v=20261209_v2';
 import './actions/teacherDocumentActions.js?v=20261207_v19';
 import './actions/teacherJournalActions.js?v=20261208_v18';
 import './actions/teacherEvaluationActions.js?v=20261208_v18';

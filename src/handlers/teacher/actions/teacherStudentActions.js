@@ -1306,43 +1306,60 @@ window.createStudentAccount = async function(studentName) {
   const company = dbStudent?.company_assignment || profile.company || student.company || 'Not assigned';
 
   openModal(`Create Portal Account for ${sanitizeHTML(cleanName)}`, `
-    <form id="createStudentAccForm" class="teacher-form space-y-4" style="padding:8px;">
-      <div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:12px 14px; border-radius:8px; display:flex; align-items:flex-start; gap:10px;">
-        <i class="fa-solid fa-envelope-circle-check" style="color:#16a34a; font-size:18px; margin-top:2px;"></i>
-        <div>
-          <strong style="color:#15803d; font-size:13px; display:block;">Gmail Credentials Notification Active</strong>
-          <span style="color:#166534; font-size:12px; line-height:1.4; display:block; margin-top:2px;">
-            When submitted, the student's username and login password will be automatically dispatched to their registered email inbox via secure live SMTP.
-          </span>
+    <form id="createStudentAccForm" class="teacher-form teacher-add-student-modal teacher-create-account-modal">
+      <div class="tas-info-banner tas-info-banner--success">
+        <div class="tas-info-icon" aria-hidden="true">
+          <i class="fa-solid fa-envelope-circle-check"></i>
+        </div>
+        <div class="tas-info-copy">
+          <strong>Gmail Credentials Notification Active</strong>
+          <span>When submitted, the student's username and login password will be automatically dispatched to their registered email inbox via secure live SMTP.</span>
         </div>
       </div>
-      <div>
-        <label style="font-weight:600; font-size:13px;">Learner Reference Number (LRN) <span style="color:#ef4444;">*</span></label>
-        <input type="text" id="accLrn" class="form-input" value="${sanitizeHTML(lrn)}" maxlength="12" pattern="[0-9]{12}" title="12-digit Learner Reference Number" placeholder="12-digit LRN" required />
+
+      <div class="tas-section-card">
+        <div class="tas-section-head">
+          <span class="tas-section-title"><i class="fa-solid fa-id-card" aria-hidden="true"></i> Learner Account Identity</span>
+          <span class="tas-section-badge">${sanitizeHTML(track)} &bull; Sec. ${sanitizeHTML(section)}</span>
+        </div>
+
+        <div class="tas-grid-2">
+          <div class="tas-field">
+            <label for="accLrn" class="tas-label">LRN (12 Digits) <span class="tas-required">*</span></label>
+            <input type="text" id="accLrn" class="form-input" value="${sanitizeHTML(lrn)}" maxlength="12" pattern="[0-9]{12}" title="12-digit Learner Reference Number" placeholder="12-digit LRN" required />
+          </div>
+          <div class="tas-field">
+            <label for="accUsername" class="tas-label">Login Username <span class="tas-required">*</span></label>
+            <input type="text" id="accUsername" class="form-input" value="${sanitizeHTML(username)}" placeholder="e.g. juan.dela.cruz" required />
+          </div>
+        </div>
+
+        <div class="tas-field">
+          <label for="accEmail" class="tas-label">Email Address <span class="tas-required">*</span></label>
+          <input type="email" id="accEmail" class="form-input" value="${sanitizeHTML(email)}" placeholder="student@gmail.com or user@deped.gov.ph" required />
+          <span class="tas-field-hint">Credentials will be delivered directly to this inbox.</span>
+        </div>
       </div>
-      <div>
-        <label style="font-weight:600; font-size:13px;">Login Username <span style="color:#ef4444;">*</span></label>
-        <input type="text" id="accUsername" class="form-input" value="${sanitizeHTML(username)}" required />
-      </div>
-      <div>
-        <label style="font-weight:600; font-size:13px;">Email Address <span style="color:#ef4444;">*</span></label>
-        <input type="email" id="accEmail" class="form-input" value="${sanitizeHTML(email)}" placeholder="student@gmail.com or user@deped.gov.ph" required />
-        <span style="font-size:11.5px; color:#64748b; margin-top:3px; display:block;">Credentials will be delivered directly to this inbox.</span>
-      </div>
-      <div>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-          <label style="font-weight:600; font-size:13px; margin:0;">Assign Password <span style="color:#ef4444;">*</span></label>
-          <button type="button" id="btnTeacherGenStudentPass" class="btn btn-secondary btn-small" style="font-size:11.5px; padding:3px 8px;">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate
+
+      <div class="tas-section-card">
+        <div class="tas-section-head">
+          <span class="tas-section-title"><i class="fa-solid fa-key" aria-hidden="true"></i> Portal Security</span>
+          <button type="button" id="btnTeacherGenStudentPass" class="btn btn-secondary btn-small tas-gen-pass-btn">
+            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Auto-Generate
           </button>
         </div>
-        <input type="text" id="accPassword" class="form-input" value="${sanitizeHTML(defaultPassword)}" minlength="8" title="Must be at least 8 characters" required />
-        <span style="font-size:11.5px; color:#64748b; margin-top:3px; display:block;">Minimum 8 characters.</span>
+
+        <div class="tas-field">
+          <label for="accPassword" class="tas-label">Assign Password <span class="tas-required">*</span></label>
+          <input type="text" id="accPassword" class="form-input" value="${sanitizeHTML(defaultPassword)}" minlength="8" title="Must be at least 8 characters" required />
+          <span class="tas-field-hint">Minimum 8 characters (uppercase, lowercase, number, and symbol recommended).</span>
+        </div>
       </div>
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+
+      <div class="tas-footer">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-        <button type="submit" id="createAccSubmitBtn" class="btn btn-primary" style="display:inline-flex; align-items:center; gap:6px;">
-          <i class="fa-solid fa-paper-plane"></i> Create &amp; Send Email
+        <button type="submit" id="createAccSubmitBtn" class="btn btn-primary">
+          <i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Create &amp; Send Email
         </button>
       </div>
     </form>
