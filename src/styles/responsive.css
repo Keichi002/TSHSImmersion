@@ -2420,3 +2420,191 @@
     height: 156px;
   }
 }
+
+/* ==========================================================================
+   Global Mobile Responsiveness Hardening (All Roles, Modals, Tables & Grids)
+   ========================================================================== */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  #appPage,
+  .main-content,
+  #workspaceContent,
+  .teacher-grid,
+  .supervisor-grid,
+  .dashboard-grid,
+  .admin-dashboard-shell {
+    max-width: 100%;
+    overflow-x: clip;
+    box-sizing: border-box;
+  }
+
+  .main-content {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  /* Dashboard Hero Cards (Student, Teacher/Monitor, Supervisor, Admin) */
+  .student-hero-card,
+  .admin-hero-card,
+  .teacher-welcome-card .teacher-welcome-inner,
+  .supervisor-dashboard-grid .supervisor-card.full-width {
+    padding: 16px !important;
+  }
+
+  .student-hero-card,
+  .admin-hero-card {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 14px;
+  }
+
+  .supervisor-dashboard-grid .supervisor-card.full-width > div,
+  .supervisor-dashboard-grid .supervisor-card.full-width [style*="min-width: 280px"] {
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  .teacher-welcome-title {
+    font-size: 19px !important;
+  }
+
+  /* Tables & Scroll Wrappers */
+  .teacher-table-wrap,
+  .admin-table-wrap,
+  .supervisor-table-wrap,
+  .student-table-wrap,
+  #bulkImportPreviewContainer > div[style*="overflow"] {
+    max-width: 100%;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Filter & Search Toolbars */
+  .teacher-card-header,
+  .teacher-card-header > div,
+  #teacherMonitoringSearch,
+  #teacherAccompSearch,
+  #teacherMonitoringCompanyFilter,
+  #teacherMonitoringStatusFilter {
+    min-width: 0 !important;
+  }
+
+  /* Modals & Pop-Outs across all roles */
+  .modal-backdrop {
+    padding: 8px !important;
+    align-items: center;
+  }
+
+  .modal-content,
+  .modal-content:has(.teacher-accomplishment-detail-modal),
+  .modal-content:has(.teacher-monitoring-accomplishment-modal),
+  .modal-content:has(.cpa-modal-shell) {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: 92dvh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden;
+    padding: 16px 14px !important;
+    border-radius: 12px !important;
+    box-sizing: border-box;
+  }
+
+  .modal-body > div,
+  .modal-body > form,
+  .teacher-student-dtr-modal,
+  .supervisor-appraisal-modal,
+  .supervisor-dossier,
+  .supervisor-sealed-modal,
+  .bulk-deploy-modal-shell,
+  .user-modal-wrapper {
+    max-width: 100% !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Collapse multi-column form & dossier grids to single column on phones */
+  .tas-grid-2,
+  .upf-grid,
+  .cpa-grid,
+  .supervisor-dossier-grid,
+  .admin-form-grid,
+  .teacher-grid > .col-6,
+  .student-dashboard-home .hero-highlight {
+    grid-template-columns: 1fr !important;
+    grid-column: span 12 !important;
+  }
+
+  .tas-footer,
+  .tad-footer,
+  .tma-footer,
+  .cpa-footer,
+  .upf-actions {
+    flex-direction: column-reverse;
+    align-items: stretch !important;
+    gap: 8px;
+  }
+
+  .tas-footer .btn,
+  .tad-footer .btn,
+  .cpa-footer .btn,
+  .upf-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Prevent iOS Safari zoom on input focus */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="number"],
+  input[type="date"],
+  input[type="time"],
+  input[type="search"],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Stack filter bars cleanly on small phones */
+  .teacher-card-header {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+
+  .teacher-card-header > div {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+
+  .teacher-card-header input,
+  .teacher-card-header select {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  /* Dashboard subhead wrapping */
+  .student-dashboard-subhead,
+  .teacher-dashboard-subhead,
+  .supervisor-dashboard-subhead,
+  .admin-dashboard-subhead {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Login screen padding on compact phones */
+  #loginPage .login-card,
+  #loginPage .auth-card {
+    width: calc(100vw - 24px) !important;
+    max-width: 100% !important;
+    padding: 20px 16px !important;
+    margin: 12px auto !important;
+  }
+}
