@@ -43,8 +43,8 @@ import {
   getTeacherMonitoringStudentNames,
   isStudentAssignedToOtherMonitor,
   getTeacherStudentRenderedHours
-} from './teacherData.js?v=20261208_v17';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261208_v17';
+} from './teacherData.js?v=20261208_v18';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261208_v18';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261208_v14';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261208_v1';
@@ -58,9 +58,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261208_v17';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261208_v17';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261208_v17';
+} from './actions/teacherStudentBulkDelete.js?v=20261208_v18';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261208_v18';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261208_v18';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,
@@ -2091,7 +2091,16 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
     }
 
     case 'Daily Learning Journals': {
-      const allAdvisoryStudentNames = getTeacherAdvisoryStudentsWithAccounts(currentUser);
+      const curTeacherId = Number(currentUser?.id || currentUser?.userId || currentUser?.dbId || 0);
+      const curTeacherUserLower = String(currentUser?.username || '').toLowerCase().trim();
+      const allAdvisoryStudentNames = getTeacherAdvisoryStudentsWithAccounts(currentUser).filter(name => {
+        const p = studentProfiles[name]?.profile || {};
+        const pTId = Number(p.teacherId || p.teacher_id || 0);
+        const pTUser = String(p.teacherUsername || p.teacher_username || '').toLowerCase().trim();
+        if (pTUser && curTeacherUserLower && pTUser !== curTeacherUserLower) return false;
+        if (pTId > 0 && curTeacherId > 0 && pTId !== curTeacherId && !pTUser) return false;
+        return true;
+      });
       const advisoryNameSet = new Set(allAdvisoryStudentNames.map(n => String(n).toLowerCase().trim()));
       const advisoryUserSet = new Set();
       allAdvisoryStudentNames.forEach(name => {
@@ -2100,14 +2109,12 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         const paUser = studentProfiles[name]?.portalAccount?.username;
         if (paUser) advisoryUserSet.add(String(paUser).toLowerCase().trim());
       });
-      const curTeacherUserLower = String(currentUser?.username || '').toLowerCase().trim();
-      const journals = getTeacherJournals().filter(j => {
+      const journals = getTeacherJournals(currentUser).filter(j => {
         const sName = String(j.studentName || '').toLowerCase().trim();
         const uName = String(j.username || '').toLowerCase().trim();
         if (isDummyStudent(j.username, j.studentName)) return false;
         if (sName && advisoryNameSet.has(sName)) return true;
         if (uName && advisoryUserSet.has(uName)) return true;
-        if (curTeacherUserLower && j.syncedForTeacher === curTeacherUserLower) return true;
         return false;
       });
 

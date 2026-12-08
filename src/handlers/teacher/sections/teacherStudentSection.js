@@ -7,7 +7,7 @@ import {
   isDummyStudent,
   getAttendanceRecords,
   getTeacherStudentRenderedHours
-} from '../teacherData.js?v=20261208_v17';
+} from '../teacherData.js?v=20261208_v18';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherStudentManagement(currentUser, sectionData) {

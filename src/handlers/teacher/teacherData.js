@@ -496,30 +496,52 @@ export function saveAttendanceRecord(record, currentUser) {
   return records;
 }
 
-export function getTeacherJournals() {
+export function getTeacherJournals(currentUser = null) {
+  const activeUser = resolveTeacherUser(currentUser);
+  const teacherUser = String(activeUser?.username || 'teacher1').trim();
+  const teacherUserLower = teacherUser.toLowerCase();
+  const isMonitor = isMonitorRoleUser(activeUser);
+  const scopedKey = `${JOURNALS_KEY}_${teacherUserLower}`;
+
   try {
-    const raw = localStorage.getItem(JOURNALS_KEY);
-    let list = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(list) || list.length === 0) {
+    const scopedRaw = localStorage.getItem(scopedKey);
+    const sharedRaw = localStorage.getItem(JOURNALS_KEY);
+    let list = null;
+    if (scopedRaw !== null) {
+      const parsed = JSON.parse(scopedRaw);
+      list = Array.isArray(parsed) ? parsed : [];
+    } else if (!isMonitor && sharedRaw !== null) {
+      const parsedShared = JSON.parse(sharedRaw);
+      list = Array.isArray(parsedShared)
+        ? parsedShared.filter(j => !j.syncedForTeacher || String(j.syncedForTeacher).toLowerCase() === teacherUserLower)
+        : [];
+    } else {
+      list = [];
+    }
+    if (list.length === 0 && teacherUserLower === 'teacher1' && !isMonitor && scopedRaw === null && sharedRaw === null) {
       list = [...SEED_JOURNALS];
     }
     list = list.filter(j => !isDummyStudent(j.username, j.studentName));
-    if (list.length === 0) list = [...SEED_JOURNALS];
-    localStorage.setItem(JOURNALS_KEY, JSON.stringify(list));
+    localStorage.setItem(scopedKey, JSON.stringify(list));
     return list;
   } catch (e) {
-    return [...SEED_JOURNALS];
+    return (teacherUserLower === 'teacher1' && !isMonitor) ? [...SEED_JOURNALS] : [];
   }
 }
 
-export function saveTeacherJournal(journal) {
-  const list = getTeacherJournals();
+export function saveTeacherJournal(journal, currentUser = null) {
+  const activeUser = resolveTeacherUser(currentUser);
+  const teacherUserLower = String(activeUser?.username || 'teacher1').trim().toLowerCase();
+  const scopedKey = `${JOURNALS_KEY}_${teacherUserLower}`;
+  const list = getTeacherJournals(activeUser);
   const idx = list.findIndex(j => String(j.id) === String(journal.id));
+  const nextItem = { ...journal, syncedForTeacher: journal.syncedForTeacher || teacherUserLower };
   if (idx >= 0) {
-    list[idx] = { ...list[idx], ...journal };
+    list[idx] = { ...list[idx], ...nextItem };
   } else {
-    list.unshift({ ...journal, id: journal.id || `j-${Date.now()}` });
+    list.unshift({ ...nextItem, id: nextItem.id || `j-${Date.now()}` });
   }
+  localStorage.setItem(scopedKey, JSON.stringify(list));
   localStorage.setItem(JOURNALS_KEY, JSON.stringify(list));
   return list;
 }
@@ -1007,7 +1029,8 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
   // 3. Sync Daily Journals from MySQL for this Teacher's Assigned Students
   const pReports = fetch(getApiEndpoint(`api/reports.php${teacherQuery}`)).then(r => r.json()).then(res => {
     if (res.success && Array.isArray(res.data)) {
-      const prevRaw = localStorage.getItem(JOURNALS_KEY) || '';
+      const scopedJournalKey = teacherUserLower ? `${JOURNALS_KEY}_${teacherUserLower}` : JOURNALS_KEY;
+      const prevRaw = localStorage.getItem(scopedJournalKey) || '';
       let journals = [];
       res.data.forEach(dbJ => {
         if (isDummyStudent(dbJ.username, dbJ.studentName || dbJ.student_name)) return;
@@ -1038,6 +1061,9 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
       });
       const nextRaw = JSON.stringify(journals);
       localStorage.setItem(JOURNALS_KEY, nextRaw);
+      if (scopedJournalKey !== JOURNALS_KEY) {
+        localStorage.setItem(scopedJournalKey, nextRaw);
+      }
       if (nextRaw !== prevRaw) {
         window.dispatchEvent(new CustomEvent('teacher-data-updated'));
       }
