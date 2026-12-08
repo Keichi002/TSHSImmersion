@@ -196,9 +196,14 @@ export function renderStudentDashboard(ctx = {}) {
   html += `
     <div class="dashboard-grid student-dashboard-home">
       <section class="hero-card student-hero-card">
-        <div>
-          <h3>${sanitizeHTML(profileInfo.fullName || currentUser.displayName)}</h3>
-          <p>Track your work immersion progress, requirements, and upcoming tasks below.</p>
+        <div style="display:flex; align-items:center; gap:16px;">
+          <div style="width:58px; height:58px; border-radius:50%; overflow:hidden; border:2px solid rgba(255,255,255,0.45); flex-shrink:0; background:rgba(255,255,255,0.12);">
+            <img id="studentDashboardHeroAvatar" src="${sanitizeHTML(window.__studentLiveProfile?.photo || profileInfo.photo || currentUser.photo || avatarDataUri(profileInfo.fullName || currentUser.displayName, 120))}" alt="${sanitizeHTML(profileInfo.fullName || currentUser.displayName)}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.onerror=null;this.src='${avatarDataUri(profileInfo.fullName || currentUser.displayName, 120)}'" />
+          </div>
+          <div>
+            <h3>${sanitizeHTML(profileInfo.fullName || currentUser.displayName)}</h3>
+            <p>Track your work immersion progress, requirements, and upcoming tasks below.</p>
+          </div>
         </div>
         <div class="hero-highlight">
           <div><strong>${progress.completedHours}h</strong><span>hours rendered</span></div>

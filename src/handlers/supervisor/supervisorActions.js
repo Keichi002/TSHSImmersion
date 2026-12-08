@@ -150,7 +150,7 @@ function openStudentDossier(studentId) {
     <div class="supervisor-dossier">
       <div class="supervisor-dossier-header">
         <div class="supervisor-appraisal-avatar">
-          <img src="${sanitizeHTML(avatarDataUri(student.name, 80))}" alt="${sanitizeHTML(student.name)}" />
+          <img src="${sanitizeHTML(student.photo || avatarDataUri(student.name, 80))}" alt="${sanitizeHTML(student.name)}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;" onerror="this.onerror=null;this.src='${avatarDataUri(student.name, 80)}'" />
         </div>
         <div class="supervisor-dossier-meta">
           <h4>${sanitizeHTML(student.name)}</h4>

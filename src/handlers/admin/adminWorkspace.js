@@ -194,10 +194,15 @@ export function renderAdminWorkspace(currentUser, section) {
   const renderDashboard = () => `
     <div class="admin-dashboard-shell admin-dashboard-home">
       <section class="admin-hero-card">
-        <div>
-          <p class="admin-eyebrow">${escapeHtml(hero.badge || 'Executive Dashboard')}</p>
-          <h3>${escapeHtml(hero.title || 'Work Immersion Operations Overview')}</h3>
-          <p>${escapeHtml(hero.subtitle || 'Monitor learner progress, approvals, partner engagement, and system health from one clean executive dashboard.')}</p>
+        <div style="display:flex; align-items:center; gap:16px;">
+          <div style="width:58px; height:58px; border-radius:50%; overflow:hidden; border:2px solid rgba(255,255,255,0.4); flex-shrink:0; background:rgba(255,255,255,0.12);">
+            <img src="${escapeHtml(currentUser?.photo || currentUser?.config?.sections?.Profile?.photo || avatarDataUri(currentUser?.displayName || 'Administrator', 120))}" alt="${escapeHtml(currentUser?.displayName || 'Administrator')}" style="width:100%; height:100%; object-fit:cover; display:block;" onerror="this.onerror=null;this.src='${avatarDataUri(currentUser?.displayName || 'Administrator', 120)}'" />
+          </div>
+          <div>
+            <p class="admin-eyebrow">${escapeHtml(hero.badge || 'Executive Dashboard')}</p>
+            <h3>${escapeHtml(hero.title || 'Work Immersion Operations Overview')}</h3>
+            <p>${escapeHtml(hero.subtitle || 'Monitor learner progress, approvals, partner engagement, and system health from one clean executive dashboard.')}</p>
+          </div>
         </div>
       </section>
       <div class="admin-dashboard-subhead" style="display: flex; align-items: center; justify-content: space-between; margin: 4px 0 0 0;">

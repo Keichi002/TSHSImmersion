@@ -1870,6 +1870,10 @@ async function refreshReportsTable() {
 
       rowsData = filteredStudents.map(s => {
         const initials = String(s.full_name || 'S').split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() || 'S';
+        const sPhoto = s.photo || s.face_photo || '';
+        const sAvatarHtml = (sPhoto && (!sPhoto.startsWith('data:image') || sPhoto.length >= 100))
+          ? `<div class="table-user-avatar" style="padding:0; overflow:hidden;"><img src="${escapeHtml(sPhoto)}" alt="Avatar" style="width:100%; height:100%; object-fit:cover; border-radius:50%;" /></div>`
+          : `<div class="table-user-avatar">${initials}</div>`;
         const sNameLow = String(s.full_name || '').trim().toLowerCase();
         const sUserLow = String(s.portal_username || s.username || '').trim().toLowerCase();
         const sLrn = String(s.lrn || '').trim();
@@ -1899,7 +1903,7 @@ async function refreshReportsTable() {
         ];
 
         const rowArr = [
-          { html: `<div class="table-user-name-cell"><div class="table-user-avatar">${initials}</div><div><strong class="user-display-name">${escapeHtml(s.full_name || 'Student')}</strong><div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap; display:inline-block;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${escapeHtml(s.lrn || '—')}</span></div></div></div>` },
+          { html: `<div class="table-user-name-cell">${sAvatarHtml}<div><strong class="user-display-name">${escapeHtml(s.full_name || 'Student')}</strong><div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap; display:inline-block;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${escapeHtml(s.lrn || '—')}</span></div></div></div>` },
           { html: `<span class="acad-strand-badge">${escapeHtml(s.track || 'TVL-ICT')}</span>` },
           escapeHtml(s.section || 'ICT-1'),
           escapeHtml(s.teacher_name || 'Mrs. Maria dela Cruz'),
@@ -2085,6 +2089,10 @@ async function refreshReportsTable() {
 
       rowsData = filteredStudents.map(s => {
         const initials = String(s.full_name || 'S').split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() || 'S';
+        const sPhoto = s.photo || s.face_photo || '';
+        const sAvatarHtml = (sPhoto && (!sPhoto.startsWith('data:image') || sPhoto.length >= 100))
+          ? `<div class="table-user-avatar" style="padding:0; overflow:hidden;"><img src="${escapeHtml(sPhoto)}" alt="Avatar" style="width:100%; height:100%; object-fit:cover; border-radius:50%;" /></div>`
+          : `<div class="table-user-avatar">${initials}</div>`;
         const studentFiles = files.filter(f => String(f.studentName || f.student_name).toLowerCase() === String(s.full_name || '').toLowerCase() || String(f.userId || '').toLowerCase() === String(s.username || '').toLowerCase());
         const approvedCount = studentFiles.filter(f => f.status === 'approved').length;
         const totalUploaded = studentFiles.length;
@@ -2102,7 +2110,7 @@ async function refreshReportsTable() {
         ];
 
         const rowArr = [
-          { html: `<div class="table-user-name-cell"><div class="table-user-avatar">${initials}</div><div><strong class="user-display-name">${escapeHtml(s.full_name || 'Student')}</strong><div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap; display:inline-block;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${escapeHtml(s.lrn || '—')}</span></div></div></div>` },
+          { html: `<div class="table-user-name-cell">${sAvatarHtml}<div><strong class="user-display-name">${escapeHtml(s.full_name || 'Student')}</strong><div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap; display:inline-block;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${escapeHtml(s.lrn || '—')}</span></div></div></div>` },
           { html: `<span class="acad-strand-badge">${escapeHtml(s.track || 'TVL-ICT')}</span>` },
           escapeHtml(s.company_assignment || 'Unassigned'),
           `${totalUploaded} / 7 Required`,
@@ -2138,6 +2146,10 @@ async function refreshReportsTable() {
 
       rowsData = filteredStudents.map(s => {
         const initials = String(s.full_name || 'S').split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() || 'S';
+        const sPhoto = s.photo || s.face_photo || '';
+        const sAvatarHtml = (sPhoto && (!sPhoto.startsWith('data:image') || sPhoto.length >= 100))
+          ? `<div class="table-user-avatar" style="padding:0; overflow:hidden;"><img src="${escapeHtml(sPhoto)}" alt="Avatar" style="width:100%; height:100%; object-fit:cover; border-radius:50%;" /></div>`
+          : `<div class="table-user-avatar">${initials}</div>`;
         const evalInfo = evals.find(e => String(e.studentName || e.student_name).toLowerCase() === String(s.full_name || '').toLowerCase()) || {};
         const supRating = evalInfo.supervisorRating || '8.75';
         const tchRating = evalInfo.teacherRating || '8.75';

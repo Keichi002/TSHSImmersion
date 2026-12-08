@@ -173,7 +173,11 @@ function renderDashboardOverview(currentUser) {
       <!-- 1. Company Header Card -->
       <article class="supervisor-card full-width" style="padding: 24px 28px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12); border-left: 5px solid #3b82f6; background: linear-gradient(180deg, #182f4c 0%, #152a45 100%); box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.2); color: #ffffff; grid-column: span 12;">
         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px;">
-          <div style="flex: 1; min-width: 280px;">
+          <div style="display: flex; align-items: center; gap: 16px; flex: 1; min-width: 280px;">
+            <div style="width: 60px; height: 60px; border-radius: 50%; overflow: hidden; border: 2px solid rgba(147, 197, 253, 0.55); flex-shrink: 0; background: #1e3a5f;">
+              <img src="${sanitizeHTML(currentUser.photo || currentUser.config?.sections?.Profile?.photo || avatarDataUri(currentUser.displayName || welcome.name || 'Supervisor', 120))}" alt="${sanitizeHTML(currentUser.displayName || 'Supervisor')}" style="width: 100%; height: 100%; object-fit: cover; display: block;" onerror="this.onerror=null;this.src='${avatarDataUri(currentUser.displayName || welcome.name || 'Supervisor', 120)}'" />
+            </div>
+            <div style="min-width: 0;">
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
               <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #93c5fd; background: rgba(59, 130, 246, 0.18); border: 1px solid rgba(59, 130, 246, 0.35); padding: 3px 10px; border-radius: 6px;">
                 ${faIcon('building-user', 'solid')} Industry Partner Workspace
@@ -194,6 +198,7 @@ function renderDashboardOverview(currentUser) {
             <p style="margin: 0; font-size: 15px; color: #cbd5e1; line-height: 1.5;">
               Supervisor: <strong style="color: #ffffff;">${sanitizeHTML(currentUser.displayName || welcome.name || 'Mr. Supervisor')}</strong> &bull; Location: <span style="color: #94a3b8;">${sanitizeHTML(welcome.companyAddress || 'Cagayan de Oro City')}</span> &bull; Sector: <span style="color: #94a3b8;">${sanitizeHTML(welcome.industry || 'Information Technology')}</span>
             </p>
+            </div>
           </div>
           <div style="display: flex; gap: 12px; align-items: center; background: rgba(255, 255, 255, 0.08); padding: 12px 18px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.12); flex-shrink: 0;">
             <div style="width: 44px; height: 44px; border-radius: 10px; background: #2563eb; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);">
@@ -409,7 +414,9 @@ function renderAssignedStudents(currentUser) {
               <tr data-year="${sanitizeHTML(stYear).toLowerCase()}">
                 <td>
                   <div class="table-user-name-cell" style="display: flex; align-items: center; gap: 10px;">
-                    <div class="table-user-avatar" style="width: 32px; height: 32px; border-radius: 50%; background: #2563eb; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 700; flex-shrink: 0;">${initials}</div>
+                    <div class="table-user-avatar" style="width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: #2563eb; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 700; flex-shrink: 0; padding: 0;">
+                      <img src="${sanitizeHTML(student.photo || avatarDataUri(sName, 68))}" alt="${sanitizeHTML(sName)}" style="width: 100%; height: 100%; object-fit: cover; display: block;" onerror="this.onerror=null;this.src='${avatarDataUri(sName, 68)}'" />
+                    </div>
                     <div>
                       <strong class="user-display-name" style="color: #0f172a; font-size: 15px; display: block;">${sanitizeHTML(sName)}</strong>
                       <small style="color: #64748b; font-size: 13.5px; display: block;">${sanitizeHTML(student.email || '')}</small>

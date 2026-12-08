@@ -199,11 +199,15 @@ function renderStudentWorkspace(user = null, sec = null, shouldFetch = false) {
               }
             );
 
-            // Synchronously update hero avatar and top navbar avatar if in DOM
+            // Synchronously update hero avatars and top navbar avatar if in DOM
+            const defaultFallback = avatarDataUri(prof.fullName || currentUser.displayName, 160);
             const heroAvatar = document.getElementById('studentHeroAvatarImg');
             if (heroAvatar) {
-              const defaultFallback = avatarDataUri(prof.fullName || currentUser.displayName, 160);
               heroAvatar.src = preferredPhoto || defaultFallback;
+            }
+            const dashAvatar = document.getElementById('studentDashboardHeroAvatar');
+            if (dashAvatar) {
+              dashAvatar.src = preferredPhoto || defaultFallback;
             }
             if (typeof window.renderProfileMenu === 'function') {
               window.renderProfileMenu();

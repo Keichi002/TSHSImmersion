@@ -225,7 +225,9 @@ function renderSupervisorAppraisals(currentUser) {
                   <tr>
                     <td>
                       <div class="table-user-name-cell" style="display: flex; align-items: center; gap: 10px;">
-                        <div class="table-user-avatar" style="width: 34px; height: 34px; border-radius: 50%; background: #2563eb; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 700; flex-shrink: 0;">${initials}</div>
+                        <div class="table-user-avatar" style="width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: #2563eb; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 700; flex-shrink: 0; padding: 0;">
+                          <img src="${sanitizeHTML(student.photo || avatarDataUri(sName, 68))}" alt="${sanitizeHTML(sName)}" style="width: 100%; height: 100%; object-fit: cover; display: block;" onerror="this.onerror=null;this.src='${avatarDataUri(sName, 68)}'" />
+                        </div>
                         <div>
                           <strong class="user-display-name" style="color: #0f172a; font-size: 15px; display: block;">${sanitizeHTML(sName)}</strong>
                           <small style="color: #64748b; font-size: 13.5px; display: block;">${sanitizeHTML(student.email || '')}</small>
@@ -320,7 +322,7 @@ export function renderAppraisalModalContent(student, appraisal) {
       <!-- Student Profile Card Header -->
       <div style="display: flex; align-items: center; gap: 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 16px;">
         <div style="width: 48px; height: 48px; border-radius: 50%; overflow: hidden; flex-shrink: 0; background: #e2e8f0;">
-          <img src="${sanitizeHTML(avatarDataUri(student.name, 80))}" alt="${sanitizeHTML(student.name)}" style="width: 100%; height: 100%; object-fit: cover;" />
+          <img src="${sanitizeHTML(student.photo || avatarDataUri(student.name, 80))}" alt="${sanitizeHTML(student.name)}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null;this.src='${avatarDataUri(student.name, 80)}'" />
         </div>
         <div style="flex: 1;">
           <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">

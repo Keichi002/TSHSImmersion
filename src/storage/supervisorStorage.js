@@ -168,6 +168,7 @@ export async function getAssignedStudents() {
             schoolYear: s.school_year || s.schoolYear || '2026-2027',
             teacherAdviser: s.teacher_name || s.teacherName || 'Not Assigned',
             teacherEmail: s.teacher_email || '',
+            photo: s.photo || s.face_photo || '',
             hostCompany: s.company_assignment || s.companyAssignment || company,
             renderedHours,
             requiredHours: 80,
