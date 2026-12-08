@@ -1,5 +1,5 @@
 /**
- * teacherPortfolio.js?v=20261207_v24
+ * teacherPortfolio.js?v=20261208_v3
  * Teacher / Work Immersion Coordinator: Digital Portfolio Progress & Clearance Handler
  * 
  * Capabilities:
@@ -16,15 +16,16 @@
 import { openModal, closeModal, sanitizeHTML, showToast, confirmAction } from '../../utils/security.js?v=20261208_v1';
 import { studentProfiles } from '../../data/profiles.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
-import { generatePortfolioPdf } from '../../storage/portfolioStorage.js?v=20260921_v2';
+import { generatePortfolioPdf } from '../../storage/portfolioStorage.js?v=20261208_v3';
 import {
   getAttendanceRecords,
   getStudentEvaluations,
   getTeacherJournals,
   getTeacherAdvisoryStudentNames,
   getTeacherAdvisoryStudentsWithAccounts,
-  getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261208_v2';
+  getTeacherAdvisoryClearedInterns,
+  getTeacherStudentRenderedHours
+} from './teacherData.js?v=20261208_v3';
 import { BRIDGE_EVENTS, emitBridgeEvent } from '../../storage/connectivityBridge.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 
@@ -284,13 +285,18 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
   const avatarSrc = prof.photo || avatarDataUri(activeStudent, 44);
 
   // 3. Hours Rendered calculation
-  const attendance = getAttendanceRecords().filter(r => 
-    r.studentName === activeStudent || r.username === activeStudent.toLowerCase().replace(/\s+/g, '.')
-  );
-  let hoursRendered = attendance
-    .filter(a => a.verified || a.teacherStatus === 'verified')
-    .reduce((sum, a) => sum + Number(a.hoursRendered || a.hours || 0), 0);
-  hoursRendered = Math.round(hoursRendered * 10) / 10;
+  const allAttendance = getAttendanceRecords();
+  const normStu = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const activeStuNorm = normStu(activeStudent);
+  const activeStuUser = String(studentData?.portalAccount?.username || prof.portalUsername || prof.email || '').trim().toLowerCase();
+  const activeStuLrn = String(prof.lrn || '').trim();
+  const attendance = allAttendance.filter(r => {
+    const rName = normStu(r.studentName || r.student_name);
+    const rUser = String(r.username || '').trim().toLowerCase();
+    const rLrn = String(r.lrn || '').trim();
+    return (activeStuNorm && rName === activeStuNorm) || (activeStuUser && rUser === activeStuUser) || (activeStuLrn && rLrn === activeStuLrn);
+  });
+  let hoursRendered = getTeacherStudentRenderedHours(activeStudent, allAttendance, studentData);
   const targetHours = 80;
   const remainingHours = Math.max(0, targetHours - hoursRendered);
 
@@ -605,7 +611,7 @@ export function renderTeacherPortfolioSection(currentUser, sectionData) {
                       <td style="padding:12px 16px; border-right:1px solid #e2e8f0; font-size:14.5px;">${sanitizeHTML(rec.amDeparture || '12:00 PM')}</td>
                       <td style="padding:12px 16px; border-right:1px solid #e2e8f0; font-size:14.5px;">${sanitizeHTML(rec.pmArrival || '01:00 PM')}</td>
                       <td style="padding:12px 16px; border-right:1px solid #e2e8f0; font-size:14.5px;">${sanitizeHTML(rec.pmDeparture || rec.timeOut || '05:00 PM')}</td>
-                      <td style="padding:12px 16px; font-weight:700; color:#1e293b; border-right:1px solid #e2e8f0; font-size:14.5px;">${sanitizeHTML(String(rec.hoursRendered || rec.hours || 8))}</td>
+                      <td style="padding:12px 16px; font-weight:700; color:#1e293b; border-right:1px solid #e2e8f0; font-size:14.5px;">${sanitizeHTML(String(rec.hoursRendered ?? rec.hours ?? 0))}</td>
                       <td style="padding:12px 16px; font-size:14.5px;">
                         <span class="teacher-badge ${rec.teacherStatus === 'verified' || rec.verified ? 'success' : 'info'}">
                           ${rec.teacherStatus === 'verified' || rec.verified ? 'Verified' : 'Pending'}
@@ -2027,8 +2033,7 @@ window.handleTeacherGraduationClearance = function() {
   const reqActs = assignedActs.filter(a => a.requiredForClearance);
   const approvedReqCount = reqActs.filter(a => getStudentCustomActivitySubmission(activeStudent, a.id).status === 'approved').length;
 
-  const attendance = getAttendanceRecords().filter(r => r.studentName === activeStudent);
-  let hours = attendance.reduce((s, a) => s + Number(a.hoursRendered || a.hours || 0), 0);
+  const hours = getTeacherStudentRenderedHours(activeStudent, getAttendanceRecords());
 
   const missing = [];
   if (reqActs.length > 0 && approvedReqCount < reqActs.length) {

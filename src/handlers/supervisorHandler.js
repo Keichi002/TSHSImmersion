@@ -24,7 +24,7 @@ export {
   handleSupervisorAction,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './supervisor/supervisorActions.js?v=20261208_v2';
+} from './supervisor/supervisorActions.js?v=20261208_v3';
 
 export {
   renderSupervisorWorkspace

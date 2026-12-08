@@ -5,9 +5,9 @@ import {
   getStudentEvaluations,
   getAttendanceRecords,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261208_v2';
+} from '../teacherData.js?v=20261208_v3';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
-import { generatePortfolioPdf } from '../../../storage/portfolioStorage.js?v=20260921_v2';
+import { generatePortfolioPdf } from '../../../storage/portfolioStorage.js?v=20261208_v3';
 
 function renderWorkspace() {
   if (typeof window.renderWorkspace === 'function') window.renderWorkspace();

@@ -62,7 +62,7 @@ export async function createDtrRecord(data = {}, currentUser) {
           date: data.shiftDate || new Date().toISOString().split('T')[0],
           timeIn: data.timeIn || '08:00',
           timeOut: data.timeOut || '17:00',
-          hoursRendered: Number(data.hours) || 8,
+          hoursRendered: Number(data.hours) || 0,
           locationIn: 'Host Enterprise Site',
           locationOut: 'Host Enterprise Site',
           status: data.status || 'pending',

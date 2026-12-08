@@ -5,8 +5,9 @@ import { getAnnouncementsForRole } from '../../../storage/announcementStorage.js
 import {
   getAttendanceRecords,
   getStudentEvaluations,
-  getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261208_v2';
+  getTeacherAdvisoryStudentNames,
+  getTeacherStudentRenderedHours
+} from '../teacherData.js?v=20261208_v3';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherExecutiveOverview(currentUser, sectionData) {
@@ -14,14 +15,12 @@ export function renderTeacherExecutiveOverview(currentUser, sectionData) {
   const totalStudents = allStudentNames.length;
   const unassigned = allStudentNames.filter(name => !studentProfiles[name]?.profile?.company).length;
   const activeInIndustry = totalStudents - unassigned;
-  const attendance = getAttendanceRecords();
+  const attendance = getAttendanceRecords(currentUser);
   const evaluations = getStudentEvaluations();
 
   const completedHours = allStudentNames.filter(name => {
-    const studentHours = attendance
-      .filter(a => (a.studentName === name || a.username === name.toLowerCase().replace(/\s+/g, '.')) && (a.verified || a.teacherStatus === 'verified'))
-      .reduce((sum, a) => sum + (Number(a.hoursRendered || a.hours) || 0), 0);
-    return studentHours >= 80 || (studentProfiles[name]?.hours || 0) >= 80;
+    const studentHours = getTeacherStudentRenderedHours(name, attendance);
+    return studentHours >= 80;
   }).length;
 
   const pendingDocs = 1;
@@ -29,7 +28,7 @@ export function renderTeacherExecutiveOverview(currentUser, sectionData) {
   const pendingEvals = allStudentNames.filter(name => !evaluations[name]).length;
   const portfolioReady = allStudentNames.filter(name => {
     const eval_ = evaluations[name];
-    return eval_ && (studentProfiles[name]?.hours || 0) >= 80;
+    return eval_ && getTeacherStudentRenderedHours(name, attendance) >= 80;
   }).length;
 
   const content = `

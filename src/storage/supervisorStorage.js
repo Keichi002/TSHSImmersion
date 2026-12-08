@@ -126,19 +126,30 @@ export async function getAssignedStudents() {
         const mapped = myAssignedStudents.map((s) => {
           const sName = s.full_name || s.fullName || s.student_name || s.studentName || s.name || 'Student Intern';
           const sId = `st-${s.id}`;
-          
-          // Compute hours strictly from verified DTR records in the database
-          const myApprovedDtr = (dtrList || []).filter(r => 
-            (String(r.studentId) === sId || String(r.studentId) === String(s.id) || String(r.studentName || '').toLowerCase() === sName.toLowerCase()) &&
-            (String(r.verificationStatus || '').toLowerCase() === 'approved' || String(r.shiftStatus || '').toLowerCase() === 'approved')
-          );
-          const computedHours = myApprovedDtr.reduce((sum, r) => sum + (Number(r.hours) || 0), 0);
-          const renderedHours = Math.min(80, Math.round(computedHours * 10) / 10);
-          
+          const sUsername = String(s.portal_username || s.username || '').trim().toLowerCase();
+
+          // Sum non-absent DTR shift hours rendered from DB, falling back to enriched checklist/profile hours
+          const myValidDtrs = (dtrList || []).filter(r => {
+            if (String(r.shiftStatus || '').trim().toLowerCase() === 'absent') return false;
+            const rStId = String(r.studentId || '').replace(/^st-/, '');
+            const rUname = String(r.username || '').trim().toLowerCase();
+            return (
+              rStId === String(s.id) ||
+              (s.user_id && rStId === String(s.user_id)) ||
+              (sUsername && rUname && rUname === sUsername) ||
+              String(r.studentName || '').trim().toLowerCase() === sName.trim().toLowerCase()
+            );
+          });
+          let computedHours = myValidDtrs.reduce((sum, r) => sum + (Number(r.hours) || 0), 0);
+          if (computedHours <= 0) {
+            computedHours = Number(s.hoursRendered ?? s.hours_rendered ?? s.evaluationChecklist?.hoursRendered ?? 0) || 0;
+          }
+          const renderedHours = Math.round(computedHours * 100) / 100;
+
           let placementStatus = 'Assigned';
           if (renderedHours >= 80 && renderedHours > 0) {
             placementStatus = 'Completed';
-          } else if (renderedHours > 0 || myApprovedDtr.length > 0) {
+          } else if (renderedHours > 0 || myValidDtrs.length > 0) {
             placementStatus = 'Active';
           } else {
             placementStatus = 'Assigned';
@@ -264,12 +275,13 @@ export async function getAllDtrRecords(force = false) {
               id: r.id,
               dbId: r.id,
               studentId: `st-${r.student_id || r.studentId || 1}`,
+              username: r.username || '',
               studentName: r.studentName || r.student_name,
               shiftDate: r.date || r.shift_date || r.shiftDate,
               schoolYear: r.schoolYear || r.school_year || '',
               timeIn: r.timeIn || r.time_in || '—',
               timeOut: r.timeOut || r.time_out || (r.timeIn ? 'In Progress' : '—'),
-              hours: Number(r.hoursRendered || r.hours_rendered || r.hours) || (isApproved ? 8 : 0),
+              hours: Number(r.hoursRendered ?? r.hours_rendered ?? r.hours ?? 0) || 0,
               shiftStatus: (r.status || 'Present').charAt(0).toUpperCase() + (r.status || 'Present').slice(1).toLowerCase(),
               verificationStatus: isApproved ? 'Approved' : (isFlagged ? 'Flagged' : 'Pending'),
               earlyLeave,
@@ -361,10 +373,10 @@ export async function approveDtrRecord(recordId, verificationRemarks = '') {
   const students = getCollection(ASSIGNED_STUDENTS_KEY, SEED_ASSIGNED_STUDENTS);
   const student = target ? students.find((s) => String(s.id) === String(target.studentId) || s.name === target.studentName) : null;
   if (student && target) {
-    const studentApprovedHours = records
-      .filter((r) => (String(r.studentId) === String(student.id) || r.studentName === student.name) && r.verificationStatus === 'Approved')
-      .reduce((sum, r) => sum + Number(r.hours || 0), 0);
-    student.renderedHours = Math.min(80, Math.round(studentApprovedHours * 10) / 10);
+    const studentValidHours = records
+      .filter((r) => String(r.shiftStatus || '').trim().toLowerCase() !== 'absent' && (String(r.studentId) === String(student.id) || String(r.studentName || '').trim().toLowerCase() === String(student.name || '').trim().toLowerCase()))
+      .reduce((sum, r) => sum + (Number(r.hours) || 0), 0);
+    student.renderedHours = Math.round(studentValidHours * 100) / 100;
     if (student.renderedHours >= (student.requiredHours || 80) && student.renderedHours > 0) {
       student.placementStatus = 'Completed';
     } else if (student.renderedHours > 0) {
@@ -459,10 +471,10 @@ export async function batchApprovePendingDtr() {
   // Recalculate rendered hours for all students
   const students = getCollection(ASSIGNED_STUDENTS_KEY, SEED_ASSIGNED_STUDENTS);
   students.forEach((student) => {
-    const approvedHours = records
-      .filter((r) => (String(r.studentId) === String(student.id) || r.studentName === student.name) && r.verificationStatus === 'Approved')
-      .reduce((sum, r) => sum + Number(r.hours || 0), 0);
-    student.renderedHours = Math.min(80, Math.round(approvedHours * 10) / 10);
+    const validHours = records
+      .filter((r) => String(r.shiftStatus || '').trim().toLowerCase() !== 'absent' && (String(r.studentId) === String(student.id) || String(r.studentName || '').trim().toLowerCase() === String(student.name || '').trim().toLowerCase()))
+      .reduce((sum, r) => sum + (Number(r.hours) || 0), 0);
+    student.renderedHours = Math.round(validHours * 100) / 100;
     if (student.renderedHours >= (student.requiredHours || 80) && student.renderedHours > 0) {
       student.placementStatus = 'Completed';
     } else if (student.renderedHours > 0) {

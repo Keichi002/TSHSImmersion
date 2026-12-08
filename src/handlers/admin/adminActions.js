@@ -4,23 +4,23 @@ import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRol
 import { getAllPartners, getPartnerById, createPartner, updatePartner, deletePartner, formatMoaStatus } from '../../storage/partnerStorage.js?v=20261206_v16';
 import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../storage/auditStorage.js';
-import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../storage/academicStorage.js?v=20261208_v1';
+import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../storage/transferStorage.js';
-import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js?v=20261207_v24';
+import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../storage/evaluationStorage.js?v=20261207_v24';
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20260921_v2';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
-import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261208_v1';
+import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261208_v3';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261123_v2';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack,
   openAcademicStudentsModal, printAcademicAdvisoryList
 } from './adminModals.js?v=20261206_v16';
-import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261208_v1';
-import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261208_v1';
-import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261206_v16';
+import { openUserForm, openEditUserModal } from './actions/adminDtrEvaluationForms.js?v=20261208_v3';
+import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminDtrEvaluationForms.js?v=20261208_v3';
+import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261208_v3';
 import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261206_v16';
 
 export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
@@ -1107,17 +1107,17 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
               studentId: match ? (match.studentId || match.lrn || '') : '',
               strand: match ? match.strand : rowStrand,
               hostCompany: match ? match.hostCompany : rowCompany,
-              hoursRendered: match ? match.hoursRendered : '80',
+              hoursRendered: match && match.hoursRendered !== undefined ? match.hoursRendered : '',
               supervisorRating: match ? String(match.supervisorRating) : rowSup,
               teacherRating: match ? String(match.teacherRating) : rowTea
             });
           }).catch(() => {
             openEvaluationForm('edit', {
               studentName: rowStudentName,
-              studentId: '123456789012',
+              studentId: '',
               strand: rowStrand,
               hostCompany: rowCompany,
-              hoursRendered: '80',
+              hoursRendered: '',
               supervisorRating: rowSup,
               teacherRating: rowTea
             });

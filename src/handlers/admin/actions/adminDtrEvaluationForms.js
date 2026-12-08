@@ -1,9 +1,9 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
-import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord } from '../../../storage/dtrStorage.js?v=20261207_v24';
+import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord } from '../../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation } from '../../../storage/evaluationStorage.js?v=20261207_v24';
 import { logAction } from '../../../storage/auditStorage.js';
-import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v1';
+import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v3';
 import { showToast, openInteractiveModal } from '../adminModals.js?v=20261206_v16';
 
 function getUser() { return window.currentUser || null; }
@@ -350,7 +350,7 @@ export const openEvaluationForm = (mode = 'create', initialValues = {}) => {
   const studentId = initialValues.studentId || '';
   const strand = initialValues.strand || 'TVL-ICT';
   const hostCompany = initialValues.hostCompany || '';
-  const hoursRendered = initialValues.hoursRendered || '80';
+  const hoursRendered = (initialValues.hoursRendered !== undefined && initialValues.hoursRendered !== null && String(initialValues.hoursRendered).trim() !== '') ? String(initialValues.hoursRendered) : '';
   const supervisorRating = initialValues.supervisorRating || '9.0';
   const teacherRating = initialValues.teacherRating || '9.0';
 
@@ -538,6 +538,25 @@ export const openEvaluationForm = (mode = 'create', initialValues = {}) => {
     const idInput = document.getElementById('evalStudentId');
     const strandSelect = document.getElementById('evalStrand');
     const companyInput = document.getElementById('evalHostCompany');
+    const hoursInput = document.getElementById('evalHoursRendered');
+
+    if (hoursInput && !hoursInput.value && (initialValues.studentId || initialValues.studentName)) {
+      const lookupQ = String(initialValues.studentId || initialValues.studentName || '').trim();
+      if (lookupQ) {
+        apiRequest(`api/roster-search.php?scope=all&role=admin&q=${encodeURIComponent(lookupQ)}`)
+          .then((res) => {
+            const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
+            const hit = list.find(s =>
+              (initialValues.studentId && String(s.lrn || '').trim() === String(initialValues.studentId).trim()) ||
+              (initialValues.studentName && String(s.fullName || '').trim().toLowerCase() === String(initialValues.studentName).trim().toLowerCase())
+            );
+            if (hit && hoursInput && !hoursInput.value && hit.hoursRendered !== undefined) {
+              hoursInput.value = String(hit.hoursRendered);
+            }
+          })
+          .catch(() => {});
+      }
+    }
 
     let debounceTimer = null;
     let isSelected = false;
@@ -585,6 +604,9 @@ export const openEvaluationForm = (mode = 'create', initialValues = {}) => {
               if (strandSelect && selected.strand) strandSelect.value = selected.strand;
               if (companyInput && selected.hostCompany && selected.hostCompany !== 'Unassigned') {
                 companyInput.value = selected.hostCompany;
+              }
+              if (hoursInput && selected.hoursRendered !== undefined && selected.hoursRendered !== null) {
+                hoursInput.value = String(selected.hoursRendered);
               }
               dropdown.style.display = 'none';
             }
@@ -644,7 +666,7 @@ export const openEvaluationForm = (mode = 'create', initialValues = {}) => {
             studentId: values.studentId,
             strand: values.strand || 'TVL-ICT',
             hostCompany: values.hostCompany,
-            hoursRendered: Number(values.hoursRendered) || 80,
+            hoursRendered: Number(values.hoursRendered) || 0,
             supervisorRating: sVal,
             teacherRating: tVal,
             finalGrade: parseFloat(finalGrade),
@@ -667,7 +689,7 @@ export const openEvaluationForm = (mode = 'create', initialValues = {}) => {
             values.studentId,
             values.strand || 'TVL-ICT',
             values.hostCompany,
-            `${values.hoursRendered || 80}h`,
+            `${values.hoursRendered || 0}h`,
             `${sVal.toFixed(1)} / 10`,
             `${tVal.toFixed(1)} / 10`,
             `${finalGrade} / 10`,

@@ -158,8 +158,9 @@ export async function createAcademicRecord(data = {}, currentUser) {
   }
 
   let resolvedFallbackTeacher = teacherName;
-  if (!resolvedFallbackTeacher && sectionName) {
+  if (!resolvedFallbackTeacher && sectionName && strandCode) {
     const sibling = records.find(r =>
+      String(r.strandCode || r.strand_code || '').trim().toLowerCase() === strandCode.toLowerCase() &&
       String(r.sectionName || r.section_name || '').trim().toLowerCase() === sectionName.toLowerCase() &&
       String(r.teacherName || r.teacher_name || r.teacher || '').trim() !== ''
     );

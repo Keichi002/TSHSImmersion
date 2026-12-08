@@ -576,7 +576,10 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
       for (const k of Object.keys(studentProfiles)) {
         if (!k || isDummyStudent(null, k)) continue;
         const prof = studentProfiles[k]?.profile || {};
-        const isMyStudent = (prof.teacherUsername && prof.teacherUsername.toLowerCase() === teacherUserLower) || (teacherId && prof.teacherId && Number(prof.teacherId) === Number(teacherId)) || (teacherSection && String(prof.section || '').trim().toLowerCase() === teacherSection);
+        const profTrack = String(prof.track || prof.strand || '').trim().toLowerCase().replace(/\s+/g, '');
+        const tTrackNorm = teacherTrack.replace(/\s+/g, '');
+        const matchesTrackSection = teacherSection && String(prof.section || '').trim().toLowerCase() === teacherSection && (!tTrackNorm || !profTrack || profTrack === tTrackNorm);
+        const isMyStudent = (prof.teacherUsername && prof.teacherUsername.toLowerCase() === teacherUserLower) || (teacherId && prof.teacherId && Number(prof.teacherId) === Number(teacherId)) || matchesTrackSection;
         if (isMyStudent && !dbNames.has(k.trim().toLowerCase())) {
           delete studentProfiles[k];
           changed = true;
@@ -610,6 +613,7 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
             prof.teacherId || '',
             Boolean(prof.evaluationEligible),
             (prof.evaluationMissing || []).join('|'),
+            Number(studentProfiles[name]?.hours || 0),
             Boolean(studentProfiles[name].portalAccount?.active),
             studentProfiles[name].portalAccount?.username || ''
           ]);
@@ -649,6 +653,9 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           prof.evaluationEligible = s.evaluationEligible !== undefined ? Boolean(s.evaluationEligible) : Boolean(prof.evaluationEligible);
           prof.evaluationMissing = Array.isArray(s.evaluationMissing) ? s.evaluationMissing : (Array.isArray(prof.evaluationMissing) ? prof.evaluationMissing : []);
           prof.evaluationChecklist = s.evaluationChecklist || prof.evaluationChecklist || null;
+          const syncedHours = Number(s.hoursRendered ?? s.hours_rendered ?? s.evaluationChecklist?.hoursRendered ?? studentProfiles[name].hours ?? 0) || 0;
+          studentProfiles[name].hours = Math.round(syncedHours * 100) / 100;
+          prof.hoursRendered = studentProfiles[name].hours;
           studentProfiles[name].profile = prof;
 
           if (s.user_id && s.portal_username) {
@@ -672,6 +679,7 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
             prof.teacherId || '',
             Boolean(prof.evaluationEligible),
             (prof.evaluationMissing || []).join('|'),
+            Number(studentProfiles[name]?.hours || 0),
             Boolean(studentProfiles[name].portalAccount?.active),
             studentProfiles[name].portalAccount?.username || ''
           ]);
@@ -740,6 +748,7 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           id: dbRec.id,
           studentName: dbRec.studentName || dbRec.student_name,
           username: dbRec.username,
+          lrn: dbRec.lrn || null,
           companyName: dbRec.companyName || dbRec.company_name,
           date: dbRec.date || dbRec.shift_date,
           timeIn: dbRec.timeIn || dbRec.time_in,
@@ -974,7 +983,9 @@ export function getTeacherAdvisoryStudentNames(currentUser) {
     if (teacherId > 0 && pId > 0 && pId === teacherId) return true;
     if (teacherName && pName && pName === teacherName) return true;
     if (teacherSection && pSection && pSection === teacherSection) {
-      return true;
+      const normT = teacherTrack.replace(/\s+/g, '');
+      const normP = pTrack.replace(/\s+/g, '');
+      if (!normT || !normP || normP === normT) return true;
     }
     return false;
   };
@@ -1120,6 +1131,36 @@ export function getTeacherAdvisoryClearedInterns(currentUser, submittedFiles = n
   const accountStudents = getTeacherAdvisoryStudentsWithAccounts(currentUser);
   const files = submittedFiles || getTeacherFiles(currentUser) || [];
   return accountStudents.filter(name => hasStudentCompletedDocs(name, files));
+}
+
+export function getTeacherStudentRenderedHours(studentName, attendanceRecords = null, matchedProfile = null) {
+  const normName = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const targetName = normName(studentName);
+  const profWrap = matchedProfile || studentProfiles[studentName] || {};
+  const prof = profWrap.profile || profWrap || {};
+  const targetUser = String(profWrap?.portalAccount?.username || prof.portalUsername || prof.portal_username || prof.username || '').trim().toLowerCase();
+  const targetEmail = String(prof.email || '').trim().toLowerCase();
+  const targetLrn = String(prof.lrn || '').trim();
+  const records = Array.isArray(attendanceRecords) ? attendanceRecords : getAttendanceRecords();
+
+  const dtrSum = records
+    .filter((r) => {
+      if (!r || String(r.status || '').trim().toLowerCase() === 'absent') return false;
+      const rName = normName(r.studentName || r.student_name);
+      const rUser = String(r.username || '').trim().toLowerCase();
+      const rLrn = String(r.lrn || '').trim();
+      return (targetName && rName === targetName)
+        || (targetUser && rUser && rUser === targetUser)
+        || (targetEmail && rUser && rUser === targetEmail)
+        || (targetLrn && rLrn && rLrn === targetLrn);
+    })
+    .reduce((sum, r) => sum + (Number(r.hoursRendered ?? r.hours_rendered ?? r.hours ?? 0) || 0), 0);
+
+  if (dtrSum > 0) {
+    return Math.round(dtrSum * 100) / 100;
+  }
+  const fallbackHours = Number(profWrap?.hours ?? prof.hoursRendered ?? prof.hours_rendered ?? prof.evaluationChecklist?.hoursRendered ?? 0) || 0;
+  return Math.round(fallbackHours * 100) / 100;
 }
 
 

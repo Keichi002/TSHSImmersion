@@ -4,9 +4,9 @@ import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRol
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, isPartnerMoaExpired } from '../../storage/partnerStorage.js?v=20261206_v16';
 import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../storage/auditStorage.js';
-import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../storage/academicStorage.js?v=20261208_v1';
+import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../storage/transferStorage.js';
-import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js?v=20261207_v24';
+import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../storage/evaluationStorage.js?v=20261207_v24';
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20260921_v2';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
@@ -1870,8 +1870,21 @@ async function refreshReportsTable() {
 
       rowsData = filteredStudents.map(s => {
         const initials = String(s.full_name || 'S').split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() || 'S';
-        const studentDtrs = dtrs.filter(d => String(d.studentName || d.student_name).toLowerCase() === String(s.full_name || '').toLowerCase());
-        const totalHours = studentDtrs.reduce((sum, d) => sum + (Number(d.hours) || 8), 0);
+        const sNameLow = String(s.full_name || '').trim().toLowerCase();
+        const sUserLow = String(s.portal_username || s.username || '').trim().toLowerCase();
+        const sLrn = String(s.lrn || '').trim();
+        const studentDtrs = dtrs.filter(d => {
+          if (String(d.status || '').trim().toLowerCase() === 'absent') return false;
+          const dName = String(d.studentName || d.student_name || '').trim().toLowerCase();
+          const dUser = String(d.studentId || d.username || '').trim().toLowerCase();
+          const dLrn = String(d.lrn || '').trim();
+          return (sNameLow && dName === sNameLow) || (sUserLow && dUser === sUserLow) || (sLrn && (dLrn === sLrn || dUser === sLrn));
+        });
+        let totalHours = studentDtrs.reduce((sum, d) => sum + (Number(d.hoursRendered ?? d.hours ?? 0) || 0), 0);
+        if (totalHours <= 0) {
+          totalHours = Number(s.hoursRendered ?? s.hours_rendered ?? s.evaluationChecklist?.hoursRendered ?? 0) || 0;
+        }
+        totalHours = Math.round(totalHours * 100) / 100;
         const recordTitle = `${s.full_name || 'Student Intern'} — Advisory Monitoring`;
         const recordDetails = [
           { label: 'Student Intern', value: s.full_name || 'Student Intern' },
@@ -1949,24 +1962,48 @@ async function refreshReportsTable() {
       sectionHeading = '5. Section Immersion Performance & Attendance';
       columns = ['Section Name', 'Advisory Adviser', 'Enrolled Interns', 'Avg Rendered Hours', 'Compliance Rate', 'Actions'];
 
-      const sections = ['ICT-1', 'ICT-2', 'STEM-A', 'ABM-A', 'HUMSS-A'];
-      rowsData = sections.map(sec => {
-        const secStudents = students.filter(s => String(s.section || '').toUpperCase() === sec);
-        const recordTitle = `Section ${sec} Performance`;
+      const sectionKeysMap = new Map();
+      students.forEach(s => {
+        const secVal = String(s.section || '').trim();
+        const trkVal = String(s.track || s.strand || '').trim();
+        if (!secVal) return;
+        const label = trkVal ? `${trkVal} - ${secVal}` : secVal;
+        const k = label.toLowerCase();
+        if (!sectionKeysMap.has(k)) sectionKeysMap.set(k, { label, secVal, trkVal });
+      });
+      const sectionEntries = sectionKeysMap.size ? Array.from(sectionKeysMap.values()) : [];
+
+      rowsData = sectionEntries.map(entry => {
+        const secStudents = students.filter(s =>
+          String(s.section || '').trim().toLowerCase() === entry.secVal.toLowerCase() &&
+          (!entry.trkVal || String(s.track || s.strand || '').trim().toLowerCase() === entry.trkVal.toLowerCase())
+        );
+        const adviser = secStudents.find(s => s.teacher_name)?.teacher_name || 'Unassigned';
+        const sumSectionHours = secStudents.reduce((acc, st) => {
+          const stName = String(st.full_name || '').trim().toLowerCase();
+          const stUser = String(st.portal_username || st.username || '').trim().toLowerCase();
+          const stDtrHrs = dtrs
+            .filter(d => String(d.status || '').trim().toLowerCase() !== 'absent' && ((stName && String(d.studentName || d.student_name || '').trim().toLowerCase() === stName) || (stUser && String(d.studentId || d.username || '').trim().toLowerCase() === stUser)))
+            .reduce((s, d) => s + (Number(d.hoursRendered ?? d.hours ?? 0) || 0), 0);
+          return acc + (stDtrHrs > 0 ? stDtrHrs : (Number(st.hoursRendered ?? st.hours_rendered ?? st.evaluationChecklist?.hoursRendered ?? 0) || 0));
+        }, 0);
+        const avgHours = secStudents.length ? (sumSectionHours / secStudents.length) : 0;
+        const compRate = Math.min(100, Math.round((avgHours / 80) * 100));
+        const recordTitle = `Section ${entry.label} Performance`;
         const recordDetails = [
-          { label: 'Section Name', value: sec },
-          { label: 'Advisory Adviser', value: 'Mrs. Maria dela Cruz' },
+          { label: 'Section Name', value: entry.label },
+          { label: 'Advisory Adviser', value: adviser },
           { label: 'Enrolled Interns', value: `${secStudents.length} Interns` },
-          { label: 'Average Rendered Hours', value: '0.0 hrs' },
-          { label: 'Compliance Rate', value: '100%' }
+          { label: 'Average Rendered Hours', value: `${avgHours.toFixed(1)} hrs` },
+          { label: 'Compliance Rate', value: `${compRate}%` }
         ];
 
         const rowArr = [
-          escapeHtml(sec),
-          'Mrs. Maria dela Cruz',
+          escapeHtml(entry.label),
+          escapeHtml(adviser),
           `${secStudents.length} Interns`,
-          '0.0 hrs',
-          '100%',
+          `${avgHours.toFixed(1)} hrs`,
+          `${compRate}%`,
           { html: `<div class="admin-row-actions">
             <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminViewRecordDetails(this)" title="View Record Details"><i class="fa-solid fa-eye"></i> Details</button>
             <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowPDF(this)" title="Export Details to PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
@@ -1999,13 +2036,14 @@ async function refreshReportsTable() {
 
       rowsData = filteredDtrs.map(d => {
         const sName = d.studentName || d.student_name || 'Student Intern';
+        const dHours = Number(d.hoursRendered ?? d.hours ?? 0) || 0;
         const recordTitle = `${sName} — Shift ${d.date || 'Record'}`;
         const recordDetails = [
           { label: 'Student Intern', value: sName },
           { label: 'Shift Date', value: d.date || '2026-10-24' },
           { label: 'Morning Time In', value: d.timeIn || d.time_in || '08:00 AM' },
           { label: 'Afternoon Time Out', value: d.timeOut || d.time_out || '05:00 PM' },
-          { label: 'Hours Rendered', value: `${d.hours || 8} hrs` },
+          { label: 'Hours Rendered', value: `${dHours} hrs` },
           { label: 'Verification Status', value: d.status || 'Approved' },
           { label: 'Attendance Method', value: 'Biometric Face Recognition / Verified DTR' }
         ];
@@ -2015,7 +2053,7 @@ async function refreshReportsTable() {
           escapeHtml(d.date || '2026-10-24'),
           escapeHtml(d.timeIn || d.time_in || '08:00 AM'),
           escapeHtml(d.timeOut || d.time_out || '05:00 PM'),
-          `${d.hours || 8} hrs`,
+          `${dHours} hrs`,
           d.status || 'Approved',
           { html: `<div class="admin-row-actions">
             <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminViewRecordDetails(this)" title="View Record Details"><i class="fa-solid fa-eye"></i> Details</button>

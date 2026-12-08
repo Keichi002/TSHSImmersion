@@ -5,8 +5,9 @@ import {
   getStudentEvaluations,
   getTeacherAdvisoryStudentNames,
   isDummyStudent,
-  getAttendanceRecords
-} from '../teacherData.js?v=20261208_v2';
+  getAttendanceRecords,
+  getTeacherStudentRenderedHours
+} from '../teacherData.js?v=20261208_v3';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherStudentManagement(currentUser, sectionData) {
@@ -36,10 +37,7 @@ export function renderTeacherStudentManagement(currentUser, sectionData) {
     </div>
   `;
 
-  const getStudentHours = (name) => {
-    const records = attendance.filter(r => (r.studentName || '').toLowerCase() === name.toLowerCase() && (r.verified || r.teacherStatus === 'verified'));
-    return records.reduce((sum, r) => sum + (Number(r.hoursRendered || r.hours) || 0), 0);
-  };
+  const getStudentHours = (name) => getTeacherStudentRenderedHours(name, attendance);
 
   const renderStudentList = () => {
     if (!students.length) return `<div style="text-align:center;padding:40px;color:#94a3b8;">No students assigned to your advisory yet.</div>`;

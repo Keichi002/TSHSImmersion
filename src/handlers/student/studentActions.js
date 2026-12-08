@@ -33,7 +33,7 @@ import { createFileUploadHTML } from '../../components/fileUpload.js?v=20260922_
 import { getFilesByUser, saveFile } from '../../storage/fileStorage.js?v=20260922_v1';
 import { getAnnouncementPriorityMeta, getAnnouncementsForRole, markAnnouncementAsRead } from '../../storage/announcementStorage.js?v=20261128_v7';
 import { BRIDGE_EVENTS, emitBridgeEvent, validateAction } from '../../storage/connectivityBridge.js';
-import { generateOfficialPortfolioHtml } from '../../storage/portfolioStorage.js?v=20261115_v2';
+import { generateOfficialPortfolioHtml } from '../../storage/portfolioStorage.js?v=20261208_v3';
 import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 
 

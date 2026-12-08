@@ -9,8 +9,9 @@ import {
   getTeacherAdvisoryStudentNames,
   getTeacherAdvisoryStudentsWithAccounts,
   getTeacherFiles,
-  formatAttendanceDate
-} from '../teacherData.js?v=20261208_v2';
+  formatAttendanceDate,
+  getTeacherStudentRenderedHours
+} from '../teacherData.js?v=20261208_v3';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherCompanyChangeRequests(currentUser, sectionData) {
@@ -176,9 +177,7 @@ export function renderTeacherReports(currentUser, sectionData) {
     </div>
   `;
 
-  const getStudentHours = (name) =>
-    attendance.filter(r => (r.studentName || '').toLowerCase() === name.toLowerCase() && (r.verified || r.teacherStatus === 'verified'))
-      .reduce((sum, r) => sum + (Number(r.hoursRendered || r.hours) || 0), 0);
+  const getStudentHours = (name) => getTeacherStudentRenderedHours(name, attendance);
 
   let reportContent = '';
 

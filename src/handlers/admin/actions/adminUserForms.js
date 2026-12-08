@@ -4,15 +4,15 @@ import { getAllUsers, getCachedUsers, getUserById, createUser, updateUser, delet
 import { getAllPartners, getCachedPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../../storage/partnerStorage.js?v=20261206_v16';
 import { getAllTracks, getTrackById, createTrack } from '../../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../../storage/auditStorage.js';
-import { getAllAcademicRecords, getCachedAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../../storage/academicStorage.js?v=20261208_v1';
+import { getAllAcademicRecords, getCachedAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../../storage/transferStorage.js';
-import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../../storage/dtrStorage.js?v=20261207_v24';
+import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../../storage/evaluationStorage.js?v=20261207_v24';
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../../storage/announcementStorage.js?v=20260921_v2';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
 import { renderThemeSettingsCard } from '../../../utils/theme.js';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v1';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v3';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack
@@ -536,7 +536,7 @@ function setupTeacherTrackStrandCascading({
 
     sectionSelect.innerHTML = '<option value="">-- Select Section --</option>';
     uniqueSecs.forEach(sec => {
-      const isOccupied = occupiedSections.has(sec.toLowerCase());
+      const isOccupied = isTeacherSectionOccupied(occupiedSections, sNorm, sec);
       const isCurrent = targetSection && targetSection.toLowerCase() === sec.toLowerCase();
 
       const opt = document.createElement('option');
@@ -604,6 +604,21 @@ function parseFullName(fullName = '') {
   };
 }
 
+function normalizeTeacherStrandKey(val = '') {
+  return String(val || '').trim().toLowerCase().replace(/\s+/g, '');
+}
+
+function isTeacherSectionOccupied(occupiedSections, trackVal = '', sectionVal = '') {
+  if (!(occupiedSections instanceof Set) || !sectionVal) return false;
+  const trkNorm = normalizeTeacherStrandKey(trackVal);
+  const secNorm = String(sectionVal || '').trim().toLowerCase();
+  if (!secNorm) return false;
+  if (trkNorm) {
+    return occupiedSections.has(`${trkNorm}::${secNorm}`) || occupiedSections.has(`::${secNorm}`);
+  }
+  return occupiedSections.has(`::${secNorm}`);
+}
+
 function computeOccupiedTeacherSections(allUsers = [], { excludeId = null, excludeUsername = '' } = {}) {
   const exId = excludeId !== null && excludeId !== undefined ? String(excludeId) : '';
   const exUname = String(excludeUsername || '').trim().toLowerCase();
@@ -617,7 +632,12 @@ function computeOccupiedTeacherSections(allUsers = [], { excludeId = null, exclu
         if (exUname && String(u.username || '').trim().toLowerCase() === exUname) return false;
         return true;
       })
-      .map(u => String(u.sectionAssignment || u.section_assignment || u.advisorySection || u.section || '').trim().toLowerCase())
+      .map(u => {
+        const secNorm = String(u.sectionAssignment || u.section_assignment || u.advisorySection || u.section || '').trim().toLowerCase();
+        if (!secNorm) return '';
+        const trkNorm = normalizeTeacherStrandKey(u.track || u.strand || '');
+        return `${trkNorm}::${secNorm}`;
+      })
       .filter(Boolean)
   );
 }
@@ -1174,9 +1194,9 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
         errors.push({ field: 'role', message: 'Only one system administrator account is allowed.' });
       }
       if (['teacher', 'adviser'].includes(roleLower) && values.sectionAssignment) {
-        const secLower = String(values.sectionAssignment).trim().toLowerCase();
-        if (occupiedSections.has(secLower)) {
-          errors.push({ field: 'sectionAssignment', message: `Section "${values.sectionAssignment}" is already occupied by another teacher. Only one teacher is allowed per section.` });
+        if (isTeacherSectionOccupied(occupiedSections, values.track, values.sectionAssignment)) {
+          const trackDesc = values.track ? ` under "${values.track}"` : '';
+          errors.push({ field: 'sectionAssignment', message: `Section "${values.sectionAssignment}"${trackDesc} is already occupied by another teacher. Only one teacher is allowed per strand section.` });
         }
       }
       if (roleLower === 'teacher') {
@@ -1864,9 +1884,9 @@ const openEditUserModal = async (initialValues = {}) => {
       const roleLower = role.toLowerCase() === 'admin' ? 'admin' : String(values.role || role || '').toLowerCase();
       if (!isDeactivatingAccount) {
         if (['teacher', 'adviser'].includes(roleLower) && values.sectionAssignment) {
-          const secLower = String(values.sectionAssignment).trim().toLowerCase();
-          if (occupiedSections.has(secLower)) {
-            errors.push({ field: 'sectionAssignment', message: `Section "${values.sectionAssignment}" is already occupied by another teacher. Only one teacher is allowed per section.` });
+          if (isTeacherSectionOccupied(occupiedSections, values.track, values.sectionAssignment)) {
+            const trackDesc = values.track ? ` under "${values.track}"` : '';
+            errors.push({ field: 'sectionAssignment', message: `Section "${values.sectionAssignment}"${trackDesc} is already occupied by another teacher. Only one teacher is allowed per strand section.` });
           }
         }
         if (roleLower === 'teacher') {

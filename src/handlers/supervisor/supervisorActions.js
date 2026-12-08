@@ -16,7 +16,7 @@ import {
   sealAppraisal,
   getRecentActivity,
   getSupervisorKpis
-} from '../../storage/supervisorStorage.js?v=20261208_v2';
+} from '../../storage/supervisorStorage.js?v=20261208_v3';
 import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261207_v24';
 import {
   renderSectionShell,
@@ -335,7 +335,7 @@ window.supervisorViewSealedModal = function (studentId) {
         <div>
           <span style="font-size: 13px; color: #64748b; font-weight: 600; display: block;">HOST PARTNER COMPANY</span>
           <strong style="font-size: 15px; color: #0f172a;">${sanitizeHTML(student.hostCompany || student.company || 'Not assigned')}</strong>
-          <p style="margin: 2px 0 0 0; font-size: 13.5px; color: #475569;">Hours Rendered: ${sanitizeHTML(String(student.renderedHours || 80))} / 80 hrs</p>
+          <p style="margin: 2px 0 0 0; font-size: 13.5px; color: #475569;">Hours Rendered: ${sanitizeHTML(String(student.renderedHours ?? 0))} / 80 hrs</p>
           <p style="margin: 2px 0 0 0; font-size: 13.5px; color: #10b981; font-weight: 600;">${faIcon('circle-check', 'solid')} Sealed & Certified on ${sanitizeHTML(sealedDate)}</p>
         </div>
       </div>

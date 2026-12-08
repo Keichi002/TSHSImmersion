@@ -734,7 +734,7 @@ export function generateOfficialPortfolioHtml(data = {}, user = {}) {
     const jDef = journalTasks[d - 1];
     const shift = shifts[d - 1] || {};
     const dateStr = shift.shift_date || shift.date || `Day ${d}`;
-    const hoursStr = shift.hours_rendered || '8.0';
+    const hoursStr = shift.hours_rendered ?? shift.hoursRendered ?? '0';
 
     pagesHtml += `
       <div class="portfolio-page">
@@ -901,7 +901,7 @@ export function generateOfficialPortfolioHtml(data = {}, user = {}) {
                 <td>${esc(s.am_out || '12:00')}</td>
                 <td>${esc(s.pm_in || '13:00')}</td>
                 <td>${esc(s.pm_out || '17:00')}</td>
-                <td style="font-weight:bold; color:#1e40af;">${esc(s.hours_rendered || '8.0')}h</td>
+                <td style="font-weight:bold; color:#1e40af;">${esc(s.hours_rendered ?? s.hoursRendered ?? '0')}h</td>
                 <td style="color:#16a34a; font-size:11px; font-weight:bold;">Verified</td>
               </tr>
             `).join('')}

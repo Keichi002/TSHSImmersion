@@ -39,9 +39,10 @@ import {
   getTeacherAdvisoryStudentsWithAccounts,
   hasStudentCompletedDocs,
   isStudentClearedForImmersion,
-  getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261208_v2';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261207_v24';
+  getTeacherAdvisoryClearedInterns,
+  getTeacherStudentRenderedHours
+} from './teacherPortfolio.js?v=20261208_v3';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261208_v3';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261208_v1';
@@ -295,10 +296,8 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const evaluations = getStudentEvaluations();
 
       const completedHours = allStudentNames.filter(name => {
-        const studentHours = attendance
-          .filter(a => (a.studentName === name || a.username === name.toLowerCase().replace(/\s+/g, '.')) && (a.verified || a.teacherStatus === 'verified'))
-          .reduce((sum, a) => sum + (Number(a.hoursRendered || a.hours) || 0), 0);
-        return studentHours >= 80 || (studentProfiles[name]?.hours || 0) >= 80;
+        const studentHours = getTeacherStudentRenderedHours(name, attendance);
+        return studentHours >= 80;
       }).length;
 
       const pendingDocs = 1;
@@ -306,7 +305,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const pendingEvals = allStudentNames.filter(name => !evaluations[name]).length;
       const portfolioReady = allStudentNames.filter(name => {
         const eval_ = evaluations[name];
-        return eval_ && (studentProfiles[name]?.hours || 0) >= 80;
+        return eval_ && getTeacherStudentRenderedHours(name, attendance) >= 80;
       }).length;
 
       const content = `
@@ -666,10 +665,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
 
         // 2. Hours calculation
         const studentShifts = attendance.filter(r => norm(r.studentName) === sNorm);
-        let hours = studentShifts.reduce((sum, r) => sum + Number(r.hoursRendered || r.hours || 0), 0);
-        if (hours === 0 && (data.hours || matchedUser?.hoursRendered)) {
-          hours = Number(data.hours || matchedUser?.hoursRendered || 0);
-        }
+        let hours = getTeacherStudentRenderedHours(name, studentShifts, data);
         hours = Math.round(hours * 10) / 10;
 
         // 3. Journal calculation
@@ -1792,9 +1788,11 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         const section = matchedUser?.section || profile.section || 'A';
         const company = studentShifts[0]?.companyName || matchedUser?.companyAssignment || matchedUser?.company || profile.company || 'Not assigned';
 
-        let totalHours = studentShifts.reduce((sum, r) => sum + Number(r.hoursRendered || r.hours || 0), 0);
-        if (totalHours === 0 && (data.hours || matchedUser?.hoursRendered)) {
-          totalHours = Number(data.hours || matchedUser?.hoursRendered || 0);
+        let totalHours = studentShifts
+          .filter(r => String(r.status || '').trim().toLowerCase() !== 'absent')
+          .reduce((sum, r) => sum + Number(r.hoursRendered || r.hours || 0), 0);
+        if (totalHours === 0) {
+          totalHours = getTeacherStudentRenderedHours(name, attendance, data);
         }
 
         const isRecVerified = (r) => Boolean(
@@ -6766,14 +6764,7 @@ window.openTeacherStudentDossier = async function(studentName) {
     const studentFiles = comp.activeDocs;
 
     // Calculate actual hours from shifts
-    const attendance = (typeof getAttendanceRecords === 'function' && Array.isArray(getAttendanceRecords())) ? getAttendanceRecords() : [];
-    const sNorm = norm(studentName);
-    const studentShifts = attendance.filter(r => norm(r.studentName || r.student_name || r.name) === sNorm);
-    let hours = studentShifts.reduce((sum, r) => sum + Number(r.hoursRendered || r.hours || 0), 0);
-    if (hours === 0 && (data.hours || prof.hoursRendered)) {
-      hours = Number(data.hours || prof.hoursRendered || 0);
-    }
-    hours = Math.round(hours * 10) / 10;
+    const hours = getTeacherStudentRenderedHours(studentName, getAttendanceRecords(), data);
     const hoursPct = Math.min(100, Math.round((hours / 80) * 100));
 
     const photoSrc = prof.photo || dbStudent?.photo || avatarDataUri(studentName, 90);
