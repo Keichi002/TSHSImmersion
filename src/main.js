@@ -24,7 +24,7 @@ import {
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase,
   clearTeacherInMemoryCache
-} from './handlers/teacherHandler.js?v=20261208_v18';
+} from './handlers/teacherHandler.js?v=20261209_v1';
 
 import {
   handleSupervisorAction,

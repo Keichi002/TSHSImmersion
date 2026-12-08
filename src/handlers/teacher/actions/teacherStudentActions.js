@@ -583,8 +583,8 @@ window.showTeacherBulkImport = function() {
       <div style="background:rgba(16,185,129,0.06); padding:12px 14px; border-radius:8px; border:1px solid rgba(16,185,129,0.2);">
         <p style="margin:0; font-size:12.5px; color:#065f46; line-height:1.4;">
           <i class="fa-solid fa-file-excel" style="color:#10b981; margin-right:4px;"></i>
-          <strong>Option B - Bulk Excel Import:</strong> Upload your Work Immersion Google Form / Excel workbook (.xlsx) or CSV file (<code>Submission Timestamp</code>, <code>Full Name</code>, <code>Learner Reference Number (LRN)</code>, <code>Contact Email</code>, or standard <code>Full Name, LRN, Gmail</code>).
-          Overview and Form Setup sheets are skipped automatically while records are validated and previewed before import.
+          <strong>Option B - Bulk Excel Import:</strong> Upload your Work Immersion Google Form / Excel workbook (.xlsx) or CSV file (<code>Timestamp</code> / <code>Submission Timestamp</code>, <code>First Name</code>, <code>Last Name</code>, <code>LRN</code> / <code>Learner Reference Number (LRN)</code>, <code>Contact Email</code>, <code>SEX (Gender)</code>).
+          Overview and Form Field Guide sheets are skipped automatically while records are validated and previewed before import.
         </p>
       </div>
 
@@ -617,6 +617,7 @@ window.showTeacherBulkImport = function() {
                 <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1;">Learner Name</th>
                 <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1;">LRN</th>
                 <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1;">Email</th>
+                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1;">Sex</th>
                 <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1;">Validation Status</th>
               </tr>
             </thead>
@@ -807,6 +808,7 @@ window.processBulkStudentImport = async function() {
                 <td style="padding:6px 10px;font-weight:600;">${sanitizeHTML(r.name || '—')}</td>
                 <td style="padding:6px 10px;">${sanitizeHTML(r.lrn || '—')}</td>
                 <td style="padding:6px 10px;">${sanitizeHTML(r.email || '—')}</td>
+                <td style="padding:6px 10px;">${sanitizeHTML(r.gender || '—')}</td>
                 <td style="padding:6px 10px;">
                   <span style="background:${badgeBg};color:${badgeColor};padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;">
                     ${sanitizeHTML(r.reason || r.status)}

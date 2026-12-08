@@ -38,4 +38,4 @@ export {
 export {
   handleTeacherAction,
   handleTeacherTableClick
-} from './teacher/teacherActions.js?v=20261208_v18';
+} from './teacher/teacherActions.js?v=20261209_v1';
