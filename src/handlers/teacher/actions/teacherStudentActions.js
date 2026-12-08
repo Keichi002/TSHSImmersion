@@ -212,9 +212,43 @@ window.showTeacherCreateStudent = function() {
           </div>
         </div>
 
-        <div class="tas-field">
-          <label for="tAddEmail" class="tas-label">Contact Email <span class="tas-optional-tag">Optional</span></label>
-          <input type="email" id="tAddEmail" class="form-input" placeholder="student@gmail.com" />
+        <div class="tas-grid-2">
+          <div class="tas-field">
+            <label for="tAddEmail" class="tas-label">Contact Email <span class="tas-optional-tag">Optional</span></label>
+            <input type="email" id="tAddEmail" class="form-input" placeholder="student@gmail.com" />
+          </div>
+          <div class="tas-field">
+            <label for="tAddContactNumber" class="tas-label">Contact Number <span class="tas-optional-tag">Optional</span></label>
+            <input type="text" id="tAddContactNumber" class="form-input" placeholder="e.g. 09535146948" maxlength="20" />
+          </div>
+        </div>
+
+        <div class="tas-grid-2">
+          <div class="tas-field">
+            <label for="tAddBirthDate" class="tas-label">Birth Date <span class="tas-optional-tag">Optional</span></label>
+            <input type="date" id="tAddBirthDate" class="form-input" />
+          </div>
+          <div class="tas-field">
+            <label for="tAddAge" class="tas-label">Age <span class="tas-optional-tag">Optional</span></label>
+            <input type="number" id="tAddAge" class="form-input" min="10" max="99" placeholder="e.g. 18" />
+          </div>
+        </div>
+
+        <div class="tas-grid-2">
+          <div class="tas-field">
+            <label for="tAddPlaceOfBirth" class="tas-label">Place of Birth <span class="tas-optional-tag">Optional</span></label>
+            <input type="text" id="tAddPlaceOfBirth" class="form-input" placeholder="City / Municipality / Province" />
+          </div>
+          <div class="tas-field">
+            <label for="tAddCivilStatus" class="tas-label">Civil Status <span class="tas-optional-tag">Optional</span></label>
+            <select id="tAddCivilStatus" class="form-input">
+              <option value="">Select civil status...</option>
+              <option value="Single">Single</option>
+              <option value="Married">Married</option>
+              <option value="Widowed">Widowed</option>
+              <option value="Separated">Separated</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -265,6 +299,11 @@ window.showTeacherCreateStudent = function() {
     const lrnInput = document.getElementById('tAddLrn');
     const genderInput = document.getElementById('tAddGender');
     const emailInput = document.getElementById('tAddEmail');
+    const contactNumberInput = document.getElementById('tAddContactNumber');
+    const birthDateInput = document.getElementById('tAddBirthDate');
+    const ageInput = document.getElementById('tAddAge');
+    const placeOfBirthInput = document.getElementById('tAddPlaceOfBirth');
+    const civilStatusInput = document.getElementById('tAddCivilStatus');
 
     const firstName = (firstNameInput?.value || '').trim();
     const middleName = (middleNameInput?.value || '').trim();
@@ -279,6 +318,11 @@ window.showTeacherCreateStudent = function() {
     const section = teacherSection;
     const company = 'Not assigned';
     const email = (emailInput?.value || '').trim();
+    const contactNumber = (contactNumberInput?.value || '').trim();
+    const birthDate = (birthDateInput?.value || '').trim();
+    const age = (ageInput?.value || '').trim();
+    const placeOfBirth = (placeOfBirthInput?.value || '').trim();
+    const civilStatus = (civilStatusInput?.value || '').trim();
 
     if (!firstName || !lastName || !lrn || !gender) {
       showToast('Please complete required fields (First Name, Last Name, LRN, Gender).', 'warning');
@@ -329,6 +373,12 @@ window.showTeacherCreateStudent = function() {
           section,
           companyAssignment: company,
           email,
+          contactNumber,
+          dob: birthDate,
+          birthDate,
+          age,
+          placeOfBirth,
+          civilStatus,
           teacherId,
           teacherUsername: teacherUser,
           teacherName,
@@ -355,6 +405,12 @@ window.showTeacherCreateStudent = function() {
             section,
             companyAssignment: company,
             email,
+            contactNumber,
+            dob: birthDate,
+            birthDate,
+            age,
+            placeOfBirth,
+            civilStatus,
             teacherId,
             teacherUsername: teacherUser,
             teacherName,
@@ -495,6 +551,16 @@ window.showTeacherCreateStudent = function() {
                     if (lrnInput) lrnInput.value = selected.lrn;
                     if (genderInput && selected.gender) genderInput.value = selected.gender;
                     if (emailInput) emailInput.value = selected.email || `${selected.fullName.toLowerCase().replace(/[^a-z0-9]/g, '.')}@gmail.com`;
+                    const cNumEl = document.getElementById('tAddContactNumber');
+                    const dobEl = document.getElementById('tAddBirthDate');
+                    const ageEl = document.getElementById('tAddAge');
+                    const pobEl = document.getElementById('tAddPlaceOfBirth');
+                    const civEl = document.getElementById('tAddCivilStatus');
+                    if (cNumEl) cNumEl.value = selected.contactNumber || '';
+                    if (dobEl) dobEl.value = selected.birthDate || selected.dob || '';
+                    if (ageEl) ageEl.value = selected.age !== undefined && selected.age !== null && selected.age !== '' ? String(selected.age) : '';
+                    if (pobEl) pobEl.value = selected.placeOfBirth || '';
+                    if (civEl && selected.civilStatus) civEl.value = selected.civilStatus;
                   }
                   dropdown.style.display = 'none';
                   dropdown.innerHTML = '';
@@ -557,12 +623,11 @@ window.showTeacherCreateStudent = function() {
 };
 
 window.exportTeacherStudentList = function() {
-  const headers = ['Submission Timestamp', 'Full Name', 'Learner Reference Number (LRN)', 'Contact Email'];
-  const bannerRows = [['TAGOLOAN SENIOR HIGH SCHOOL', '', '', ''], ['WORK IMMERSION | STUDENT INFORMATION DATABASE', '', '', ''], ['Official student information collected through the Work Immersion Data Information Collection Form', '', '', ''], ['', '', '', '']];
+  const headers = ['Submission Timestamp', 'First Name', 'Last Name', 'Learner Reference Number (LRN)', 'Contact Email', 'Birthdate', 'Age', 'Place of Birth', 'Sex', 'Civil Status', 'Contact Number'];
+  const bannerRows = [['TAGOLOAN SENIOR HIGH SCHOOL', '', '', '', '', '', '', '', '', '', ''], ['WORK IMMERSION | STUDENT INFORMATION DATABASE', '', '', '', '', '', '', '', '', '', ''], ['Official student information collected through the Work Immersion Data Information Collection Form', '', '', '', '', '', '', '', '', '', ''], ['', '', '', '', '', '', '', '', '', '', '']];
   const sampleRows = [
-    ['2026-11-11 22:31:19', 'Juan Dela Cruz', '123456789001', 'juan.delacruz@gmail.com'],
-    ['2026-11-11 22:32:05', 'Maria Santos', '123456789002', 'maria.santos@gmail.com'],
-    ['2026-11-11 22:33:12', 'Pedro Penduko', '123456789003', 'pedro.penduko@gmail.com']
+    ['2026-12-08 10:10:29', 'Juan', 'Dela Cruz', '123456789001', 'juan.delacruz@gmail.com', '2005-03-15', '21', 'Tagoloan, Misamis Oriental', 'M', 'Single', '09171234567'],
+    ['2026-12-08 10:11:05', 'Maria', 'Santos', '123456789002', 'maria.santos@gmail.com', '2006-07-22', '20', 'Cagayan de Oro City', 'F', 'Single', '09181234568']
   ];
 
   const csvContent = [...bannerRows, headers, ...sampleRows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -579,12 +644,12 @@ window.exportTeacherStudentList = function() {
 
 window.showTeacherBulkImport = function() {
   openModal('Import Students from Excel Roster', `
-    <div class="space-y-4" style="max-width:650px; padding:8px;">
+    <div class="space-y-4" style="max-width:960px; padding:8px;">
       <div style="background:rgba(16,185,129,0.06); padding:12px 14px; border-radius:8px; border:1px solid rgba(16,185,129,0.2);">
         <p style="margin:0; font-size:12.5px; color:#065f46; line-height:1.4;">
           <i class="fa-solid fa-file-excel" style="color:#10b981; margin-right:4px;"></i>
-          <strong>Option B - Bulk Excel Import:</strong> Upload your Work Immersion Google Form / Excel workbook (.xlsx) or CSV file (<code>Timestamp</code> / <code>Submission Timestamp</code>, <code>First Name</code>, <code>Last Name</code>, <code>LRN</code> / <code>Learner Reference Number (LRN)</code>, <code>Contact Email</code>, <code>SEX (Gender)</code>).
-          Overview and Form Field Guide sheets are skipped automatically while records are validated and previewed before import.
+          <strong>Option B - Bulk Excel Import:</strong> Upload your Work Immersion Google Form / Excel workbook (.xlsx) or CSV file (<code>Timestamp</code>, <code>First Name</code>, <code>Last Name</code>, <code>LRN</code>, <code>Contact Email</code>, <code>Birth Date</code>, <code>Age</code>, <code>Place Of Birth</code>, <code>SEX (Gender)</code>, <code>Civil Status</code>, <code>Contact Number</code>).
+          Overview and Form Field Guide sheets are skipped automatically while all fields are validated and previewed before import.
         </p>
       </div>
 
@@ -609,16 +674,22 @@ window.showTeacherBulkImport = function() {
       <!-- Preview Table Container -->
       <div id="bulkImportPreviewContainer" style="display:none; margin-top:14px;">
         <div id="bulkImportSummaryBadge" style="padding:10px 14px; border-radius:8px; font-size:13px; margin-bottom:10px;"></div>
-        <div style="max-height:220px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:8px;">
-          <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
+        <div style="max-height:260px; overflow:auto; border:1px solid #e2e8f0; border-radius:8px;">
+          <table style="width:100%; min-width:920px; border-collapse:collapse; font-size:12px; text-align:left;">
             <thead style="background:#f1f5f9; position:sticky; top:0;">
               <tr>
-                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1;">#</th>
-                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1;">Learner Name</th>
-                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1;">LRN</th>
-                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1;">Email</th>
-                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1;">Sex</th>
-                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1;">Validation Status</th>
+                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1; white-space:nowrap;">#</th>
+                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1; white-space:nowrap;">First Name</th>
+                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1; white-space:nowrap;">Last Name</th>
+                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1; white-space:nowrap;">LRN</th>
+                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1; white-space:nowrap;">Contact Email</th>
+                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1; white-space:nowrap;">Birth Date</th>
+                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1; white-space:nowrap;">Age</th>
+                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1; white-space:nowrap;">Place Of Birth</th>
+                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1; white-space:nowrap;">Sex</th>
+                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1; white-space:nowrap;">Civil Status</th>
+                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1; white-space:nowrap;">Contact Number</th>
+                <th style="padding:8px 10px; border-bottom:1px solid #cbd5e1; white-space:nowrap;">Validation Status</th>
               </tr>
             </thead>
             <tbody id="bulkImportPreviewRows"></tbody>
@@ -804,12 +875,18 @@ window.processBulkStudentImport = async function() {
             const badgeBg = r.status === 'new' ? '#dcfce7' : r.status === 'update' ? '#dbeafe' : '#fee2e2';
             return `
               <tr style="border-bottom:1px solid #f1f5f9;">
-                <td style="padding:6px 10px;">${r.row}</td>
-                <td style="padding:6px 10px;font-weight:600;">${sanitizeHTML(r.name || '—')}</td>
-                <td style="padding:6px 10px;">${sanitizeHTML(r.lrn || '—')}</td>
-                <td style="padding:6px 10px;">${sanitizeHTML(r.email || '—')}</td>
-                <td style="padding:6px 10px;">${sanitizeHTML(r.gender || '—')}</td>
-                <td style="padding:6px 10px;">
+                <td style="padding:6px 10px;white-space:nowrap;">${r.row}</td>
+                <td style="padding:6px 10px;font-weight:600;white-space:nowrap;">${sanitizeHTML(r.firstName || r.name || '—')}</td>
+                <td style="padding:6px 10px;font-weight:600;white-space:nowrap;">${sanitizeHTML(r.lastName || '—')}</td>
+                <td style="padding:6px 10px;font-family:monospace;white-space:nowrap;">${sanitizeHTML(r.lrn || '—')}</td>
+                <td style="padding:6px 10px;white-space:nowrap;">${sanitizeHTML(r.email || '—')}</td>
+                <td style="padding:6px 10px;white-space:nowrap;">${sanitizeHTML(r.birthDate || '—')}</td>
+                <td style="padding:6px 10px;white-space:nowrap;">${sanitizeHTML(r.age !== undefined && r.age !== null && r.age !== '' ? String(r.age) : '—')}</td>
+                <td style="padding:6px 10px;white-space:nowrap;">${sanitizeHTML(r.placeOfBirth || '—')}</td>
+                <td style="padding:6px 10px;white-space:nowrap;">${sanitizeHTML(r.gender || '—')}</td>
+                <td style="padding:6px 10px;white-space:nowrap;">${sanitizeHTML(r.civilStatus || '—')}</td>
+                <td style="padding:6px 10px;font-family:monospace;white-space:nowrap;">${sanitizeHTML(r.contact || '—')}</td>
+                <td style="padding:6px 10px;white-space:nowrap;">
                   <span style="background:${badgeBg};color:${badgeColor};padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600;">
                     ${sanitizeHTML(r.reason || r.status)}
                   </span>
@@ -1086,32 +1163,44 @@ function renderTeacherUploadedRosterModal(records, fileMeta) {
           </button>
         </div>
       ` : `
-        <div style="max-height: 290px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px;">
-          <table class="w-full text-sm" style="width: 100%; border-collapse: collapse; text-align: left;">
+        <div style="max-height: 290px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 8px;">
+          <table class="w-full text-sm" style="width: 100%; min-width: 920px; border-collapse: collapse; text-align: left;">
             <thead style="position: sticky; top: 0; background: #f1f5f9; z-index: 1;">
               <tr style="border-bottom: 1px solid #cbd5e1;">
-                <th style="padding: 8px 12px; font-size: 12px; color: #475569;">#</th>
-                <th style="padding: 8px 12px; font-size: 12px; color: #475569;">Learner Full Name</th>
-                <th style="padding: 8px 12px; font-size: 12px; color: #475569;">Gmail / Email</th>
-                <th style="padding: 8px 12px; font-size: 12px; color: #475569;">Status</th>
-                <th style="padding: 8px 12px; font-size: 12px; color: #475569; text-align: center;">Action</th>
+                <th style="padding: 8px 12px; font-size: 12px; color: #475569; white-space: nowrap;">#</th>
+                <th style="padding: 8px 12px; font-size: 12px; color: #475569; white-space: nowrap;">Learner Full Name / LRN</th>
+                <th style="padding: 8px 12px; font-size: 12px; color: #475569; white-space: nowrap;">Gmail / Email</th>
+                <th style="padding: 8px 12px; font-size: 12px; color: #475569; white-space: nowrap;">Birth Date</th>
+                <th style="padding: 8px 12px; font-size: 12px; color: #475569; white-space: nowrap;">Age</th>
+                <th style="padding: 8px 12px; font-size: 12px; color: #475569; white-space: nowrap;">Place of Birth</th>
+                <th style="padding: 8px 12px; font-size: 12px; color: #475569; white-space: nowrap;">Sex</th>
+                <th style="padding: 8px 12px; font-size: 12px; color: #475569; white-space: nowrap;">Civil Status</th>
+                <th style="padding: 8px 12px; font-size: 12px; color: #475569; white-space: nowrap;">Contact No.</th>
+                <th style="padding: 8px 12px; font-size: 12px; color: #475569; white-space: nowrap;">Status</th>
+                <th style="padding: 8px 12px; font-size: 12px; color: #475569; text-align: center; white-space: nowrap;">Action</th>
               </tr>
             </thead>
             <tbody id="uploadedRosterTableBody">
               ${records.map((r, idx) => `
                 <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s ease;" class="uploaded-roster-row" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#ffffff'">
-                  <td style="padding: 8px 12px; color: #94a3b8; font-size: 12px;">${idx + 1}</td>
-                  <td style="padding: 8px 12px; font-weight: 600; color: #1e293b;">
+                  <td style="padding: 8px 12px; color: #94a3b8; font-size: 12px; white-space: nowrap;">${idx + 1}</td>
+                  <td style="padding: 8px 12px; font-weight: 600; color: #1e293b; white-space: nowrap;">
                     <div>${sanitizeHTML(r.fullName)}</div>
                     <div style="font-size: 11px; color: #64748b; margin-top: 2px; font-weight: 500; white-space:nowrap; display:inline-block;">LRN:&nbsp;<span style="font-family: monospace; color: #2563eb;">${sanitizeHTML(r.lrn || '—')}</span></div>
                   </td>
-                  <td style="padding: 8px 12px; color: #475569; font-size: 12px;">${sanitizeHTML(r.email || '—')}</td>
-                  <td style="padding: 8px 12px;">
+                  <td style="padding: 8px 12px; color: #475569; font-size: 12px; white-space: nowrap;">${sanitizeHTML(r.email || '—')}</td>
+                  <td style="padding: 8px 12px; color: #475569; font-size: 12px; white-space: nowrap;">${sanitizeHTML(r.birthDate || r.dob || '—')}</td>
+                  <td style="padding: 8px 12px; color: #475569; font-size: 12px; white-space: nowrap;">${sanitizeHTML(r.age !== undefined && r.age !== null && r.age !== '' ? String(r.age) : '—')}</td>
+                  <td style="padding: 8px 12px; color: #475569; font-size: 12px; white-space: nowrap;">${sanitizeHTML(r.placeOfBirth || '—')}</td>
+                  <td style="padding: 8px 12px; color: #475569; font-size: 12px; white-space: nowrap;">${sanitizeHTML(r.gender || '—')}</td>
+                  <td style="padding: 8px 12px; color: #475569; font-size: 12px; white-space: nowrap;">${sanitizeHTML(r.civilStatus || '—')}</td>
+                  <td style="padding: 8px 12px; color: #475569; font-size: 12px; font-family: monospace; white-space: nowrap;">${sanitizeHTML(r.contactNumber || '—')}</td>
+                  <td style="padding: 8px 12px; white-space: nowrap;">
                     <span class="teacher-badge ${r.isClaimed ? 'success' : 'warning'}" style="font-size: 11px; padding: 2px 8px;">
                       ${r.isClaimed ? 'Claimed' : 'Unclaimed'}
                     </span>
                   </td>
-                  <td style="padding: 8px 12px; text-align: center;">
+                  <td style="padding: 8px 12px; text-align: center; white-space: nowrap;">
                     <button type="button" class="btn btn-danger btn-small" onclick="window.deleteUploadedRosterItem(${r.id}, '${sanitizeHTML(r.fullName)}')" title="Delete this student from uploaded Excel" style="padding: 4px 8px; background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; border-radius: 5px;">
                       <i class="fa-solid fa-trash-can"></i>
                     </button>
