@@ -1,5 +1,5 @@
 import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from './studentState.js?v=20261208_v2';
-import { getHoursFromRange, areAllRequirementsApproved, areAllRequirementsSubmitted, getCurrentImmersionDay, getDocumentSummary, resolveAttendanceShiftInfo, formatTime } from './studentHelpers.js?v=20261128_v11';
+import { getHoursFromRange, areAllRequirementsApproved, areAllRequirementsSubmitted, getCurrentImmersionDay, getDocumentSummary, resolveAttendanceShiftInfo, formatTime, getLocalDateYYYYMMDD } from './studentHelpers.js?v=20261128_v11';
 import { sanitizeHTML, showToast } from '../../utils/security.js?v=20261208_v1';
 import { avatarDataUri } from '../../utils/icons.js?v=20260922_v1';
 import { getFilesByUser } from '../../storage/fileStorage.js?v=20260922_v1';
@@ -11,7 +11,7 @@ import { renderStudentDashboard, renderStudentExecutiveOverview } from './sectio
 import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261206_v2';
 import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261205_v8';
 import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261208_v2';
-import { renderStudentReports } from './sections/studentJournalSection.js?v=20261205_v8';
+import { renderStudentReports } from './sections/studentJournalSection.js?v=20261208_v4';
 import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261206_v15';
 import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261205_v8';
 import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261205_v8';
@@ -22,6 +22,14 @@ let currentUser = window.currentUser || null;
 let currentSection = window.currentSection || 'Dashboard';
 let workspaceContent = document.getElementById('workspaceContent');
 let isStudentSyncing = false;
+
+export function isStudentJournalFormActive() {
+  if (typeof document === 'undefined') return false;
+  const formEl = document.getElementById('studentJournalForm');
+  if (!formEl) return false;
+  const sec = window.currentSection || currentSection || '';
+  return (sec === 'Accomplishment Report' || sec === 'Reports') && studentState.journalView === 'add';
+}
 
 function renderStudentWorkspace(user = null, sec = null, shouldFetch = false) {
   if (typeof user === 'boolean') {
@@ -336,6 +344,12 @@ function renderStudentWorkspace(user = null, sec = null, shouldFetch = false) {
           if (document.activeElement?.id === 'studentInlineReflectionText') {
             return;
           }
+        }
+        if (isStudentJournalFormActive()) {
+          if (typeof window.__refreshStudentJournalAttendance === 'function') {
+            window.__refreshStudentJournalAttendance();
+          }
+          return;
         }
         if (typeof window.renderNav === 'function') {
           window.renderNav();
@@ -799,15 +813,64 @@ function bindStudentWorkspaceEvents(section, currentUser) {
         updateFromAttendance(dateInput.value);
       }
 
+      if (typeof window !== 'undefined') {
+        window.__refreshStudentJournalAttendance = () => {
+          if (dateInput) updateFromAttendance(dateInput.value);
+        };
+      }
+
+      const syncLiveDraft = () => {
+        const base = (studentState.journalDraft && typeof studentState.journalDraft === 'object')
+          ? studentState.journalDraft
+          : {};
+        const nextDate = dateInput?.value || getLocalDateYYYYMMDD();
+        const nextIn = timeInInput?.value || '';
+        const nextOut = timeOutInput?.value || '';
+        const nextHours = Number(hoursInput?.value || 0) || getHoursFromRange(nextIn, nextOut);
+        studentState.journalDraft = {
+          ...base,
+          id: studentState.journalEditId || base.id || null,
+          date: nextDate,
+          timeIn: nextIn,
+          timeOut: nextOut,
+          timeInAutofilled: timeInInput?.dataset.autofilled === '1',
+          timeOutAutofilled: timeOutInput?.dataset.autofilled === '1',
+          hoursRendered: nextHours,
+          activitySummary: document.getElementById('journalActivity')?.value || '',
+          dailyActivity: document.getElementById('journalActivity')?.value || '',
+          skillsLearned: document.getElementById('journalSkills')?.value || '',
+          problemsEncountered: document.getElementById('journalProblems')?.value || '',
+          solutionsApplied: document.getElementById('journalSolutions')?.value || '',
+          reflection: document.getElementById('journalReflection')?.value || ''
+        };
+      };
+
+      [
+        dateInput,
+        timeInInput,
+        timeOutInput,
+        document.getElementById('journalActivity'),
+        document.getElementById('journalSkills'),
+        document.getElementById('journalProblems'),
+        document.getElementById('journalSolutions'),
+        document.getElementById('journalReflection')
+      ].forEach((fieldEl) => {
+        if (!fieldEl) return;
+        fieldEl.addEventListener('input', syncLiveDraft);
+        fieldEl.addEventListener('change', syncLiveDraft);
+      });
+
       [timeInInput, timeOutInput].forEach((input) => {
         if (input) {
           input.addEventListener('change', () => {
             delete input.dataset.autofilled;
             updateJournalHours(true);
+            syncLiveDraft();
           });
           input.addEventListener('input', () => {
             delete input.dataset.autofilled;
             updateJournalHours(true);
+            syncLiveDraft();
           });
         }
       });
@@ -962,6 +1025,7 @@ window.changeStudentModuleView = function(section, viewId) {
 
 if (typeof window !== 'undefined') {
   window.renderStudentWorkspace = renderStudentWorkspace;
+  window.isStudentJournalFormActive = isStudentJournalFormActive;
 }
 
 export { renderStudentWorkspace };

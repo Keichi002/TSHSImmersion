@@ -90,6 +90,8 @@ export function renderStudentReports(ctx = {}) {
 
         const timeIn = draft.timeIn ? normalizeTimeToHHMM(draft.timeIn) : (shiftInfo.timeIn || '');
         const timeOut = draft.timeOut ? normalizeTimeToHHMM(draft.timeOut) : (shiftInfo.isShiftFinished ? shiftInfo.timeOut : '');
+        const isTimeInAuto = Boolean(draft.timeInAutofilled || ((isShiftFinished || isClockedInOnly) && !draft.timeIn));
+        const isTimeOutAuto = Boolean(draft.timeOutAutofilled || (isShiftFinished && !draft.timeOut));
         const computedHours = (draft.hoursRendered !== undefined && Number(draft.hoursRendered) > 0)
           ? Number(draft.hoursRendered)
           : (timeIn && timeOut
@@ -139,11 +141,11 @@ export function renderStudentReports(ctx = {}) {
                   </div>
                   <div class="form-group">
                     <label>Time In</label>
-                    <input type="time" id="journalTimeIn" class="form-input" value="${sanitizeHTML(timeIn)}" required ${(isShiftFinished || isClockedInOnly) && !draft.timeIn ? 'data-autofilled="1"' : ''} />
+                    <input type="time" id="journalTimeIn" class="form-input" value="${sanitizeHTML(timeIn)}" required ${isTimeInAuto ? 'data-autofilled="1"' : ''} />
                   </div>
                   <div class="form-group">
                     <label>Time Out</label>
-                    <input type="time" id="journalTimeOut" class="form-input" value="${sanitizeHTML(timeOut)}" required ${isShiftFinished && !draft.timeOut ? 'data-autofilled="1"' : ''} />
+                    <input type="time" id="journalTimeOut" class="form-input" value="${sanitizeHTML(timeOut)}" required ${isTimeOutAuto ? 'data-autofilled="1"' : ''} />
                   </div>
                   <div class="form-group">
                     <label>Hours Rendered</label>

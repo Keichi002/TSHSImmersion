@@ -3,7 +3,7 @@ import teacherConfig from './config/teacher.js?v=20261127_v2';
 import monitorConfig from './config/monitor.js?v=20261127_v2';
 import supervisorConfig from './config/supervisor.js?v=20261127_v2';
 import adminConfig from './config/admin.js?v=20261206_v5';
-import { BRIDGE_EVENTS, onBridgeEvent } from './storage/connectivityBridge.js?v=20261025_v1';
+import { BRIDGE_EVENTS, onBridgeEvent } from './storage/connectivityBridge.js?v=20261208_v4';
 
 
 import { sanitizeHTML, checkRateLimit, recordAttempt, setSession, getSession, clearSession, validateInput, openModal, closeModal, showToast } from './utils/security.js?v=20261208_v1';
@@ -11,12 +11,13 @@ import { sanitizeHTML, checkRateLimit, recordAttempt, setSession, getSession, cl
 import {
   handleStudentAction,
   renderStudentWorkspace,
+  isStudentJournalFormActive,
   checkStudentInfoSheetStatus,
   resetStudentState,
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261207_v11';
+} from './handlers/studentHandler.js?v=20261208_v4';
 
 import {
   handleTeacherAction,
@@ -466,6 +467,7 @@ window.addEventListener('teacher-data-updated', () => {
 window.addEventListener('student-data-updated', () => {
   if (currentUser && currentUser.role === 'student') {
     if (currentSection === 'Digital Portfolio') return;
+    if (isStudentJournalFormActive()) return;
     if (typeof window.renderWorkspace === 'function') {
       window.renderWorkspace();
     }
@@ -593,7 +595,7 @@ async function showApp() {
           if (typeof getCurrentImmersionDay === 'function') {
             window.__studentCurrentDay = getCurrentImmersionDay(studentState.attendanceRecords, studentState.reports);
           }
-          if (currentSection !== 'Digital Portfolio') renderWorkspace();
+          if (currentSection !== 'Digital Portfolio' && !isStudentJournalFormActive()) renderWorkspace();
         })
         .catch(() => {});
       if (!window.__studentLivePollInterval) {

@@ -5,7 +5,7 @@ import {
   viewStudentInfoSheet,
   showNeedHelpModal
 } from './student/studentInfoSheet.js?v=20261205_v8';
-import { renderStudentWorkspace } from './student/studentWorkspace.js?v=20261208_v2';
+import { renderStudentWorkspace, isStudentJournalFormActive } from './student/studentWorkspace.js?v=20261208_v4';
 import {
   studentState,
   resetStudentState,
@@ -50,6 +50,7 @@ export function handleStudentAction(action, currentUser) {
 
 export {
   renderStudentWorkspace,
+  isStudentJournalFormActive,
   checkStudentInfoSheetStatus,
   openStudentInfoSheetModal,
   viewStudentInfoSheet,
