@@ -499,8 +499,6 @@ function renderDtrVerification(currentUser) {
     return matchesQuery && matchesStatus && matchesYear;
   });
 
-  const pendingCount = scopedRecords.filter((r) => String(r.verificationStatus || '').toLowerCase() === 'pending').length;
-
   const content = `
     <section class="supervisor-card">
       <div class="supervisor-card-header">

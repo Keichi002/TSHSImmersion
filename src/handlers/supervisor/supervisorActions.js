@@ -4,9 +4,6 @@ import { getUserByUsername, updateUser } from '../../storage/userStorage.js?v=20
 import {
   getAssignedStudents,
   getAllDtrRecords,
-  approveDtrRecord,
-  flagDtrRecord,
-  batchApprovePendingDtr,
   getJournals,
   saveJournalRemarks,
   getMilestones,
@@ -17,7 +14,7 @@ import {
   getRecentActivity,
   getSupervisorKpis
 } from '../../storage/supervisorStorage.js?v=20261208_v3';
-import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261207_v24';
+import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261208_v7';
 import {
   renderSectionShell,
   renderKpiCard,
@@ -28,9 +25,9 @@ import {
   getDtrForStudent,
   getJournalsForStudent,
   getMilestonesForStudent
-} from './supervisorSections.js?v=20261208_v6';
+} from './supervisorSections.js?v=20261208_v7';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
-import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261207_v24';
+import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261208_v7';
 import { matchesYearFilter } from '../../utils/yearFilter.js?v=20261207_v24';
 import { getMoaSubmissions, receiveMoaSubmission } from '../../storage/moaStorage.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
@@ -38,8 +35,6 @@ import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
   validateAction,
-  notifyDtrApproved,
-  notifyDtrReturned,
   notifySupervisorEvalSealed,
   syncStudentHoursCache
 } from '../../storage/connectivityBridge.js';

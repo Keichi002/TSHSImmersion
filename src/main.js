@@ -1,7 +1,7 @@
 import studentConfig from './config/student.js?v=20261128_v2';
 import teacherConfig from './config/teacher.js?v=20261127_v2';
 import monitorConfig from './config/monitor.js?v=20261127_v2';
-import supervisorConfig from './config/supervisor.js?v=20261208_v6';
+import supervisorConfig from './config/supervisor.js?v=20261208_v7';
 import adminConfig from './config/admin.js?v=20261208_v6';
 import { BRIDGE_EVENTS, onBridgeEvent } from './storage/connectivityBridge.js?v=20261208_v4';
 
@@ -30,7 +30,7 @@ import {
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261208_v6';
+} from './handlers/supervisorHandler.js?v=20261208_v7';
 
 import {
   handleAdminAction,
