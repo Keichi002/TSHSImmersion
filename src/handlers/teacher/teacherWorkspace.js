@@ -282,6 +282,12 @@ function renderTeacherLockedEvaluationModalHtml(studentName, lockState) {
   `;
 }
 
+function isMonitorUser(u) {
+  const role = String(u?.role || '').toLowerCase().trim();
+  const sub = String(u?.sub_role || u?.subRole || '').toLowerCase().trim();
+  return role === 'monitor' || role === 'teacher_monitor' || role === 'teacher monitor' || sub === 'monitor';
+}
+
 export function renderTeacherWorkspace(currentUser, currentSection) {
   const sectionData = currentUser?.config?.sections?.[currentSection] || {};
   window.__teacherActiveUser = currentUser;
@@ -3108,6 +3114,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
     }
 
     case 'Monitoring': {
+      const isMonitor = isMonitorUser(currentUser);
       const monitorFiles = getTeacherFiles(currentUser);
       const allStudentNames = getTeacherMonitoringStudentNames(currentUser, monitorFiles);
       const attendance = getAttendanceRecords(currentUser);
