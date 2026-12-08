@@ -431,6 +431,9 @@ export function syncSectionFromHash() {
   if (currentUser.role === 'supervisor' && !validSections.includes('Attendance DTR Verification')) {
     validSections.push('Attendance DTR Verification');
   }
+  if (['monitor', 'teacher_monitor', 'teacher monitor'].includes(String(currentUser.role || '').toLowerCase().trim()) && !validSections.includes('DTR & Attendance Monitoring')) {
+    validSections.push('DTR & Attendance Monitoring');
+  }
   const match = validSections.find(section => slugify(section) === hash);
   if (match && match !== ctx.getSection()) {
     navigateToSection(match);

@@ -24,7 +24,7 @@ import {
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase,
   clearTeacherInMemoryCache
-} from './handlers/teacherHandler.js?v=20261209_v3';
+} from './handlers/teacherHandler.js?v=20261209_v4';
 
 import {
   handleSupervisorAction,
@@ -53,7 +53,7 @@ import {
   buildSidebarBrand,
   renderNav,
   syncSectionFromHash
-} from './components/navigation.js?v=20261209_v3';
+} from './components/navigation.js?v=20261209_v4';
 
 import {
   initializeNotifications,
@@ -330,6 +330,9 @@ async function startAppFromAuth(userData, isFreshLogin = false) {
     }
     if (user.role === 'supervisor') {
       if (!validSections.includes('Attendance DTR Verification')) validSections.push('Attendance DTR Verification');
+    }
+    if (['monitor', 'teacher_monitor', 'teacher monitor'].includes(String(user.role || '').toLowerCase().trim())) {
+      if (!validSections.includes('DTR & Attendance Monitoring')) validSections.push('DTR & Attendance Monitoring');
     }
 
     let restoredSection = null;

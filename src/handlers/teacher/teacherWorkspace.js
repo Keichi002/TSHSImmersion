@@ -3346,7 +3346,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                       </td>
                       <td style="padding:10px 16px; text-align:center;">
                         <div style="display:inline-flex; align-items:center; gap:6px;">
-                          <button class="btn btn-secondary btn-small" type="button" onclick="window.navigateToSection('DTR &amp; Attendance Monitoring')" title="View Shifts &amp; Daily Time Records" style="padding:4px 8px; font-size:13.5px; font-weight:600; display:inline-flex; align-items:center; gap:4px; border-color:#cbd5e1;">
+                          <button class="btn btn-secondary btn-small" type="button" onclick="window.openStudentAttendanceModal('${safeName}', { skipClearanceCheck: true })" title="View Shifts &amp; Daily Time Records" style="padding:4px 8px; font-size:13.5px; font-weight:600; display:inline-flex; align-items:center; gap:4px; border-color:#cbd5e1;">
                             <i class="fa-solid fa-clock" style="color:#2563eb;"></i> Shifts
                           </button>
                           <button class="btn btn-secondary btn-small" type="button" onclick="window.openTeacherStudentDossier('${safeName}')" title="Inspect Full Dossier" style="padding:4px 8px; font-size:13.5px; font-weight:600; display:inline-flex; align-items:center; gap:4px; border-color:#cbd5e1;">
@@ -3461,7 +3461,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
 
                   <!-- Footer Buttons -->
                   <div style="display:flex; gap:8px; border-top:1px solid #f1f5f9; padding-top:12px;">
-                    <button class="btn btn-secondary btn-small" type="button" onclick="window.navigateToSection('DTR &amp; Attendance Monitoring')" title="View Shifts &amp; Attendance" style="flex:1; justify-content:center; font-size:13.5px; font-weight:600; display:inline-flex; align-items:center; gap:5px; padding:6px 8px; border-color:#cbd5e1;">
+                    <button class="btn btn-secondary btn-small" type="button" onclick="window.openStudentAttendanceModal('${safeName}', { skipClearanceCheck: true })" title="View Shifts &amp; Attendance" style="flex:1; justify-content:center; font-size:13.5px; font-weight:600; display:inline-flex; align-items:center; gap:5px; padding:6px 8px; border-color:#cbd5e1;">
                       <i class="fa-solid fa-clock" style="color:#2563eb;"></i> Shifts
                     </button>
                     <button class="btn btn-secondary btn-small" type="button" onclick="window.openTeacherStudentDossier('${safeName}')" title="Inspect Full Dossier" style="flex:1; justify-content:center; font-size:13.5px; font-weight:600; display:inline-flex; align-items:center; gap:5px; padding:6px 8px; border-color:#cbd5e1;">
@@ -5832,12 +5832,12 @@ window.printSingleStudentDTR = function(studentName) {
   setTimeout(() => { printWindow.print(); }, 400);
 };
 
-window.openStudentAttendanceModal = function(studentName) {
+window.openStudentAttendanceModal = function(studentName, options = {}) {
   if (!hasStudentAccount(studentName)) {
     showToast(`Cannot view attendance: "${studentName}" does not have an active portal account yet. Please create their account in Student Management first.`, 'warning');
     return;
   }
-  if (!isStudentClearedForImmersion(studentName)) {
+  if (!options?.skipClearanceCheck && !isStudentClearedForImmersion(studentName)) {
     showToast(`Cannot view attendance: "${studentName}" has not filled up all required immersion documents (8 documents required). Immersion clearance must be completed before viewing shift records.`, 'warning');
     return;
   }
