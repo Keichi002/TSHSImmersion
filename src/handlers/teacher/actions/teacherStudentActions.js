@@ -36,7 +36,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261208_v6';
+} from '../teacherData.js?v=20261208_v7';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -47,16 +47,16 @@ import {
 import {
   collectCheckedStudents,
   openTeacherBulkDeleteStudentsModal,
-} from './teacherStudentBulkDelete.js?v=20261207_v18';
+} from './teacherStudentBulkDelete.js?v=20261208_v1';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261208_v1';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261208_v2';
 import {
   showBulkDeployStudentsModal,
   normalizeCompanyMatchKey,
   parseCompanyAssignmentsList,
   syncMonitorSelectForCompany
-} from './teacherStudentBulkDeploy.js?v=20261208_v4';
+} from './teacherStudentBulkDeploy.js?v=20261208_v5';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {
@@ -2628,7 +2628,40 @@ window.submitTeacherCompanyAssignment = async function(studentId, studentName) {
       } catch (ne) {}
 
       try {
-        localStorage.setItem(`capstone_teacher_synced_students_${teacherUser}`, JSON.stringify(studentProfiles));
+        const capstoneUsers = JSON.parse(localStorage.getItem('capstone_users') || '[]');
+        let usersChanged = false;
+        const normStudentName = String(studentName || '').toLowerCase().trim();
+        capstoneUsers.forEach(u => {
+          if (String(u.role || '').toLowerCase() !== 'student') return;
+          const uName = String(u.fullName || u.full_name || '').toLowerCase().trim();
+          if ((studentId && (u.student_id === studentId || u.studentProfileId === studentId)) || (normStudentName && uName === normStudentName)) {
+            u.companyAssignment = companyVal || '';
+            u.company_assignment = companyVal || '';
+            u.supervisorId = supervisorId;
+            u.supervisor_id = supervisorId;
+            u.supervisorName = supervisorName;
+            u.supervisor_name = supervisorName;
+            u.supervisorUsername = supervisorUsername;
+            u.supervisor_username = supervisorUsername;
+            u.monitorId = monitorId;
+            u.monitor_id = monitorId;
+            u.monitorName = monitorName;
+            u.monitor_name = monitorName;
+            u.monitorUsername = monitorUsername;
+            u.monitor_username = monitorUsername;
+            usersChanged = true;
+          }
+        });
+        if (usersChanged) {
+          localStorage.setItem('capstone_users', JSON.stringify(capstoneUsers));
+        }
+      } catch (cuErr) {}
+
+      try {
+        const teacherKey = String(teacherUser || '').trim().toLowerCase();
+        if (teacherKey) {
+          localStorage.setItem(`capstone_teacher_synced_students_${teacherKey}`, JSON.stringify(studentProfiles));
+        }
       } catch (e) {}
 
       const msg = companyVal 
@@ -2639,7 +2672,7 @@ window.submitTeacherCompanyAssignment = async function(studentId, studentName) {
 
       window.dispatchEvent(new CustomEvent('teacher-data-updated'));
       if (typeof window.syncTeacherDataFromDatabase === 'function') {
-        window.syncTeacherDataFromDatabase();
+        window.syncTeacherDataFromDatabase(null, true);
       }
       if (typeof window.renderTeacherRosterTable === 'function') {
         window.renderTeacherRosterTable();

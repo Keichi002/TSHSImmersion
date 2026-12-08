@@ -40,9 +40,10 @@ import {
   hasStudentCompletedDocs,
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns,
+  getTeacherMonitoringStudentNames,
   getTeacherStudentRenderedHours
-} from './teacherData.js?v=20261208_v6';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261208_v3';
+} from './teacherData.js?v=20261208_v7';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261208_v4';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261208_v1';
@@ -56,9 +57,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261207_v18';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261208_v1';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261208_v4';
+} from './actions/teacherStudentBulkDelete.js?v=20261208_v1';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261208_v2';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261208_v5';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,
@@ -3107,15 +3108,8 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
     }
 
     case 'Monitoring': {
-      const isMonitor = currentUser?.role === 'monitor' || currentUser?.sub_role === 'monitor' || currentUser?.subRole === 'monitor';
       const monitorFiles = getTeacherFiles(currentUser);
-      const allStudentNames = isMonitor
-        ? getTeacherAdvisoryStudentNames(currentUser).filter(name => {
-            const p = studentProfiles[name]?.profile || {};
-            const comp = String(p.company || p.companyAssignment || '').trim().toLowerCase();
-            return hasStudentCompletedDocs(name, monitorFiles) || (comp !== '' && comp !== 'not assigned' && comp !== 'unassigned');
-          })
-        : getTeacherAdvisoryClearedInterns(currentUser);
+      const allStudentNames = getTeacherMonitoringStudentNames(currentUser, monitorFiles);
       const attendance = getAttendanceRecords(currentUser);
       const evaluations = getStudentEvaluations();
       const teacherUser = currentUser?.username || window.__teacherActiveUser?.username || 'teacher1';

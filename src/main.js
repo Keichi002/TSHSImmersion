@@ -22,8 +22,9 @@ import {
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
-  syncTeacherDataFromDatabase
-} from './handlers/teacherHandler.js?v=20261208_v7';
+  syncTeacherDataFromDatabase,
+  clearTeacherInMemoryCache
+} from './handlers/teacherHandler.js?v=20261208_v8';
 
 import {
   handleSupervisorAction,
@@ -701,6 +702,7 @@ function performLogout() {
   clearSession('user');
   resetNavState();
   resetStudentState();
+  clearTeacherInMemoryCache();
 
   try {
     if (window.location.hash) {

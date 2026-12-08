@@ -14,13 +14,66 @@ import { isOnline } from '../../storage/connectivityMonitor.js?v=20260921_v2';
 import { saveToQueue, getQueue, STORES } from '../../storage/offlineDB.js?v=20260921_v2';
 
 
+export function isMonitorRoleUser(user) {
+  if (!user) return false;
+  const role = String(user.role || '').trim().toLowerCase();
+  const subRole = String(user.subRole || user.sub_role || '').trim().toLowerCase();
+  return role === 'monitor' || subRole === 'monitor';
+}
+
+export function hasAssignedMonitor(prof) {
+  if (!prof) return false;
+  const mId = Number(prof.monitorId ?? prof.monitor_id ?? 0);
+  const mUser = String(prof.monitorUsername ?? prof.monitor_username ?? '').trim();
+  const mName = String(prof.monitorName ?? prof.monitor_name ?? '').trim();
+  return mId > 0 || mUser !== '' || mName !== '';
+}
+
+export function doesStudentMatchMonitor(prof, user) {
+  if (!prof || !user) return false;
+  const teacherId = Number(user.id || user.userId || user.dbId || 0);
+  const teacherUser = String(user.username || '').trim().toLowerCase();
+  const teacherName = String(user.displayName || user.fullName || user.full_name || '').trim().toLowerCase();
+
+  const mId = Number(prof.monitorId ?? prof.monitor_id ?? 0);
+  const mUser = String(prof.monitorUsername ?? prof.monitor_username ?? '').trim().toLowerCase();
+  const mName = String(prof.monitorName ?? prof.monitor_name ?? '').trim().toLowerCase();
+
+  if (teacherId > 0 && mId > 0 && mId === teacherId) return true;
+  if (teacherUser && mUser && mUser === teacherUser) return true;
+  if (!mId && !mUser && teacherName && mName && mName === teacherName) return true;
+  return false;
+}
+
+export function clearTeacherInMemoryCache() {
+  isSyncingTeacherData = false;
+  lastTeacherSyncTime = 0;
+  for (const k of Object.keys(studentProfiles)) {
+    delete studentProfiles[k];
+  }
+  if (typeof window !== 'undefined') {
+    window.__teacherLiveFiles = [];
+    window.__teacherLiveFilesOwner = '';
+    window.__teacherLiveStudents = [];
+    window.__teacherActiveUser = null;
+    window.__teacherSentAnnouncements = [];
+  }
+}
+
 export function getTeacherFiles(currentUser) {
-  if (Array.isArray(window.__teacherLiveFiles) && window.__teacherLiveFiles.length > 0) {
+  const resolved = resolveTeacherUser(currentUser);
+  const teacherUser = String(resolved?.username || currentUser?.username || window.__teacherActiveUser?.username || window.__capstoneCurrentUser?.username || 'teacher1').trim();
+  const teacherUserLower = teacherUser.toLowerCase();
+  if (
+    Array.isArray(window.__teacherLiveFiles)
+    && window.__teacherLiveFiles.length > 0
+    && String(window.__teacherLiveFilesOwner || '').toLowerCase() === teacherUserLower
+  ) {
     return window.__teacherLiveFiles;
   }
-  const teacherUser = currentUser?.username || window.__teacherActiveUser?.username || window.__capstoneCurrentUser?.username || 'teacher1';
   try {
-    const raw = localStorage.getItem(`capstone_teacher_files_${teacherUser}`);
+    const raw = localStorage.getItem(`capstone_teacher_files_${teacherUser}`)
+      || (teacherUserLower !== teacherUser ? localStorage.getItem(`capstone_teacher_files_${teacherUserLower}`) : null);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -214,7 +267,9 @@ function resolveTeacherUser(currentUser) {
 export function getAttendanceRecords(currentUser) {
   const activeUser = resolveTeacherUser(currentUser);
   const teacherUser = activeUser?.username || 'teacher1';
+  const teacherUserLower = String(teacherUser || '').toLowerCase();
   const teacherId = activeUser?.id || activeUser?.userId || activeUser?.dbId || 2;
+  const isMonitor = isMonitorRoleUser(activeUser);
   const storageKey = ATTENDANCE_RECORDS_KEY + '_' + teacherUser;
 
   let records = [];
@@ -222,30 +277,44 @@ export function getAttendanceRecords(currentUser) {
     const scopedRaw = localStorage.getItem(storageKey);
     const sharedRaw = localStorage.getItem(ATTENDANCE_RECORDS_KEY);
     const parsedScoped = scopedRaw ? JSON.parse(scopedRaw) : null;
-    if (Array.isArray(parsedScoped) && parsedScoped.length > 0) {
+    if (Array.isArray(parsedScoped)) {
       records = parsedScoped;
-    } else {
+    } else if (!isMonitor) {
       const parsedShared = sharedRaw ? JSON.parse(sharedRaw) : null;
       records = Array.isArray(parsedShared) ? parsedShared : [];
+    } else {
+      records = [];
     }
-    if (!Array.isArray(records) || records.length === 0) {
-      records = teacherUser === 'teacher1' ? [...SEED_ATTENDANCE_RECORDS] : [];
+    if ((!Array.isArray(records) || records.length === 0) && teacherUser === 'teacher1' && !isMonitor && scopedRaw === null) {
+      records = [...SEED_ATTENDANCE_RECORDS];
     }
   } catch (err) {
-    records = teacherUser === 'teacher1' ? [...SEED_ATTENDANCE_RECORDS] : [];
+    records = (teacherUser === 'teacher1' && !isMonitor) ? [...SEED_ATTENDANCE_RECORDS] : [];
   }
 
-  // Purge any dummy or weekend auto-absent records and filter by this teacher's assigned students
+  // Purge any dummy or weekend auto-absent records and filter by this teacher's or monitor's assigned students
   records = records.filter(r => {
     if (isDummyStudent(r.username, r.studentName)) return false;
     if (isWeekendAutoAbsentRecord(r)) return false;
-    if (r.teacherUsername && r.teacherUsername.toLowerCase() !== teacherUser.toLowerCase()) return false;
+    const syncedOwner = String(r.syncedForTeacher || '').trim().toLowerCase();
+    if (syncedOwner && teacherUserLower) {
+      return syncedOwner === teacherUserLower;
+    }
+    if (isMonitor) {
+      const prof = studentProfiles[r.studentName]?.profile;
+      if (prof) return doesStudentMatchMonitor(prof, activeUser);
+      return false;
+    }
+    if (r.teacherUsername && r.teacherUsername.toLowerCase() !== teacherUserLower) return false;
     if (r.teacherId && Number(r.teacherId) !== Number(teacherId) && r.teacherUsername !== teacherUser) return false;
     return true;
   });
 
-  if (records.length === 0 && teacherUser === 'teacher1') {
-    records = [...SEED_ATTENDANCE_RECORDS];
+  if (records.length === 0 && teacherUser === 'teacher1' && !isMonitor) {
+    const existingScoped = localStorage.getItem(storageKey);
+    if (existingScoped === null) {
+      records = [...SEED_ATTENDANCE_RECORDS];
+    }
   }
   localStorage.setItem(storageKey, JSON.stringify(records));
 
@@ -552,35 +621,45 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
   let sessionUser = {};
   try { sessionUser = JSON.parse(sessionStorage.getItem('user') || '{}'); } catch(e) {}
   const resolvedTeacher = currentUser || window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || sessionUser;
+  if (typeof window !== 'undefined' && resolvedTeacher && resolvedTeacher.username) {
+    window.__teacherActiveUser = resolvedTeacher;
+  }
 
   const teacherUser = String(resolvedTeacher?.username || '').trim();
   const teacherUserLower = teacherUser.toLowerCase();
   const teacherId = resolvedTeacher?.id || resolvedTeacher?.userId || resolvedTeacher?.dbId || '';
   const teacherName = resolvedTeacher?.displayName || resolvedTeacher?.fullName || resolvedTeacher?.full_name || '';
   const teacherRole = String(resolvedTeacher?.role || 'teacher').toLowerCase();
+  const teacherSubRole = String(resolvedTeacher?.subRole || resolvedTeacher?.sub_role || '').toLowerCase();
+  const isStrictMonitor = isMonitorRoleUser(resolvedTeacher);
   const teacherSection = String(resolvedTeacher?.sectionAssignment || resolvedTeacher?.section || resolvedTeacher?.advisorySection || '').trim().toLowerCase();
   const teacherTrack = String(resolvedTeacher?.track || resolvedTeacher?.strand || '').trim().toLowerCase();
-  const teacherQuery = `?teacher_username=${encodeURIComponent(teacherUser)}&teacher_id=${encodeURIComponent(teacherId)}&teacher_name=${encodeURIComponent(teacherName)}&actorUsername=${encodeURIComponent(teacherUser)}&actorRole=${encodeURIComponent(teacherRole)}&actorId=${encodeURIComponent(teacherId)}`;
+  const teacherQuery = `?teacher_username=${encodeURIComponent(teacherUser)}&teacher_id=${encodeURIComponent(teacherId)}&teacher_name=${encodeURIComponent(teacherName)}&actorUsername=${encodeURIComponent(teacherUser)}&actorRole=${encodeURIComponent(teacherRole)}&actorSubRole=${encodeURIComponent(teacherSubRole)}&actorId=${encodeURIComponent(teacherId)}`;
 
   for (const name of DUMMY_NAMES) {
     delete studentProfiles[name];
   }
 
-  // 1. Sync Assigned Students from MySQL for this Teacher
+  // 1. Sync Assigned Students from MySQL for this Teacher / Monitor
   const pStudents = fetch(getApiEndpoint(`api/students.php${teacherQuery}`)).then(r => r.json()).then(res => {
     if (res.success && Array.isArray(res.data)) {
       let changed = false;
       const dbNames = new Set(res.data.map(s => (s.full_name || s.fullName || '').trim().toLowerCase()).filter(Boolean));
 
-      // Prune deleted students that no longer exist in the MySQL database
+      // Prune deleted or reassigned students that no longer belong to this viewer's DB scope
       for (const k of Object.keys(studentProfiles)) {
         if (!k || isDummyStudent(null, k)) continue;
         const prof = studentProfiles[k]?.profile || {};
         const profTrack = String(prof.track || prof.strand || '').trim().toLowerCase().replace(/\s+/g, '');
         const tTrackNorm = teacherTrack.replace(/\s+/g, '');
         const matchesTrackSection = teacherSection && String(prof.section || '').trim().toLowerCase() === teacherSection && (!tTrackNorm || !profTrack || profTrack === tTrackNorm);
-        const isMyMonitorStudent = (prof.monitorUsername && String(prof.monitorUsername).toLowerCase() === teacherUserLower) || (teacherId && prof.monitorId && Number(prof.monitorId) === Number(teacherId));
-        const isMyStudent = (prof.teacherUsername && prof.teacherUsername.toLowerCase() === teacherUserLower) || (teacherId && prof.teacherId && Number(prof.teacherId) === Number(teacherId)) || isMyMonitorStudent || matchesTrackSection;
+        const isMyMonitorStudent = doesStudentMatchMonitor(prof, resolvedTeacher);
+        const matchesCreatorOrSection = !isStrictMonitor && (
+          (prof.teacherUsername && prof.teacherUsername.toLowerCase() === teacherUserLower)
+          || (teacherId && prof.teacherId && Number(prof.teacherId) === Number(teacherId))
+          || matchesTrackSection
+        );
+        const isMyStudent = isStrictMonitor || isMyMonitorStudent || matchesCreatorOrSection;
         if (isMyStudent && !dbNames.has(k.trim().toLowerCase())) {
           delete studentProfiles[k];
           changed = true;
@@ -612,6 +691,12 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
             prof.photo || '',
             prof.teacherUsername || '',
             prof.teacherId || '',
+            prof.supervisorUsername || '',
+            prof.supervisorId || '',
+            prof.monitorUsername || '',
+            prof.monitorId || '',
+            prof.monitorName || '',
+            Boolean(prof.hasAccount),
             Boolean(prof.evaluationEligible),
             (prof.evaluationMissing || []).join('|'),
             Number(studentProfiles[name]?.hours || 0),
@@ -619,14 +704,14 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
             studentProfiles[name].portalAccount?.username || ''
           ]);
           prof.id = s.id || prof.id;
-          prof.userId = s.user_id || prof.userId;
+          prof.userId = s.user_id || null;
           prof.fullName = name;
           prof.lrn = s.lrn || prof.lrn || '';
           prof.track = s.track || s.strand || prof.track || 'TVL-ICT';
           prof.strand = s.strand || s.track || prof.strand || 'TVL-ICT';
           prof.section = s.section || prof.section || 'A';
           prof.schoolYear = s.school_year || prof.schoolYear || '2026-2027';
-          prof.company = s.company_assignment || prof.company || 'Not assigned';
+          prof.company = s.company_assignment || 'Not assigned';
           const rawContact = s.contact_number || s.sis_cellphone || '';
           const existingContact = (prof.contact && !prof.contact.includes('@')) ? prof.contact : '';
           const validContact = (rawContact && !rawContact.includes('@')) ? rawContact : existingContact;
@@ -642,21 +727,23 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           prof.guardianContact = s.guardian_contact || prof.guardianContact || '';
           prof.hasInfoSheet = !!(s.has_info_sheet || s.sis_id);
           prof.sisId = s.sis_id || prof.sisId;
-          prof.teacherId = s.teacher_id || teacherId;
-          prof.teacherUsername = s.teacher_username || teacherUser;
-          prof.teacherName = s.teacher_name || teacherName;
-          prof.supervisorId = s.supervisor_id || prof.supervisorId || null;
-          prof.supervisorUsername = s.supervisor_username || prof.supervisorUsername || '';
-          prof.supervisorName = s.supervisor_name || prof.supervisorName || '';
-          prof.monitorId = s.monitor_id || prof.monitorId || null;
-          prof.monitorUsername = s.monitor_username || prof.monitorUsername || '';
-          prof.monitorName = s.monitor_name || prof.monitorName || '';
+          prof.teacherId = s.teacher_id || null;
+          prof.teacherUsername = s.teacher_username || '';
+          prof.teacherName = s.teacher_name || '';
+          prof.supervisorId = s.supervisor_id || null;
+          prof.supervisorUsername = s.supervisor_username || '';
+          prof.supervisorName = s.supervisor_name || '';
+          prof.monitorId = s.monitor_id || null;
+          prof.monitorUsername = s.monitor_username || '';
+          prof.monitorName = s.monitor_name || '';
           prof.evaluationEligible = s.evaluationEligible !== undefined ? Boolean(s.evaluationEligible) : Boolean(prof.evaluationEligible);
           prof.evaluationMissing = Array.isArray(s.evaluationMissing) ? s.evaluationMissing : (Array.isArray(prof.evaluationMissing) ? prof.evaluationMissing : []);
           prof.evaluationChecklist = s.evaluationChecklist || prof.evaluationChecklist || null;
           const syncedHours = Number(s.hoursRendered ?? s.hours_rendered ?? s.evaluationChecklist?.hoursRendered ?? studentProfiles[name].hours ?? 0) || 0;
           studentProfiles[name].hours = Math.round(syncedHours * 100) / 100;
           prof.hoursRendered = studentProfiles[name].hours;
+          prof.hasAccount = !!(s.user_id && s.portal_username);
+          prof.portalUsername = s.portal_username || '';
           studentProfiles[name].profile = prof;
 
           if (s.user_id && s.portal_username) {
@@ -673,11 +760,18 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
             prof.lrn || '',
             prof.track || '',
             prof.section || '',
+            prof.schoolYear || '',
             prof.company || '',
             prof.email || '',
             prof.photo || '',
             prof.teacherUsername || '',
             prof.teacherId || '',
+            prof.supervisorUsername || '',
+            prof.supervisorId || '',
+            prof.monitorUsername || '',
+            prof.monitorId || '',
+            prof.monitorName || '',
+            Boolean(prof.hasAccount),
             Boolean(prof.evaluationEligible),
             (prof.evaluationMissing || []).join('|'),
             Number(studentProfiles[name]?.hours || 0),
@@ -692,14 +786,18 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
       const myProfiles = {};
       for (const k of Object.keys(studentProfiles)) {
         const prof = studentProfiles[k]?.profile;
+        if (!prof) continue;
+        if (isStrictMonitor) {
+          if (doesStudentMatchMonitor(prof, resolvedTeacher)) {
+            myProfiles[k] = studentProfiles[k];
+          }
+          continue;
+        }
         if (
-          prof
-          && (
-            (prof.teacherUsername && prof.teacherUsername.toLowerCase() === teacherUserLower)
-            || (teacherId && prof.teacherId && Number(prof.teacherId) === Number(teacherId))
-            || (prof.monitorUsername && String(prof.monitorUsername).toLowerCase() === teacherUserLower)
-            || (teacherId && prof.monitorId && Number(prof.monitorId) === Number(teacherId))
-          )
+          (prof.teacherUsername && prof.teacherUsername.toLowerCase() === teacherUserLower)
+          || (teacherId && prof.teacherId && Number(prof.teacherId) === Number(teacherId))
+          || doesStudentMatchMonitor(prof, resolvedTeacher)
+          || dbNames.has(String(k || '').trim().toLowerCase())
         ) {
           myProfiles[k] = studentProfiles[k];
         }
@@ -732,17 +830,21 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
     }
   }).catch(() => {});
 
-  // 2. Sync DTR Records from MySQL for this Teacher's Assigned Students
+  // 2. Sync DTR Records from MySQL for this Teacher's / Monitor's Assigned Students
   const pDtr = fetch(getApiEndpoint(`api/dtr.php${teacherQuery}`)).then(r => r.json()).then(res => {
     const dtrRows = Array.isArray(res?.data) ? res.data : (Array.isArray(res?.data?.records) ? res.data.records : null);
     if (res?.success && Array.isArray(dtrRows)) {
       const scopedStorageKey = teacherUser ? `${ATTENDANCE_RECORDS_KEY}_${teacherUser}` : '';
       const prevRaw = localStorage.getItem(ATTENDANCE_RECORDS_KEY) || '';
       const prevScopedRaw = scopedStorageKey ? (localStorage.getItem(scopedStorageKey) || '') : '';
-      let records = getAttendanceRecords(resolvedTeacher);
+      const existingRecords = getAttendanceRecords(resolvedTeacher);
+      const existingById = new Map(existingRecords.map(r => [String(r.id), r]));
+      const dbIds = new Set();
+      let records = [];
       dtrRows.forEach(dbRec => {
         if (isDummyStudent(dbRec.username, dbRec.studentName || dbRec.student_name)) return;
-        const idx = records.findIndex(r => String(r.id) === String(dbRec.id));
+        dbIds.add(String(dbRec.id));
+        const prevRec = existingById.get(String(dbRec.id)) || {};
         const rawStatus = dbRec.status ? (dbRec.status.charAt(0).toUpperCase() + dbRec.status.slice(1)) : 'Present';
         const lateReason = dbRec.late_reason || dbRec.lateReason || null;
         const remarksText = String(dbRec.remarks || '');
@@ -779,12 +881,16 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           earlyLeave: isEarlyLeave,
           earlyLeaveReason: earlyLeaveReason,
           remarks: remarksText,
-          schoolYear: dbRec.schoolYear || dbRec.school_year || ''
+          schoolYear: dbRec.schoolYear || dbRec.school_year || '',
+          teacherId: dbRec.teacherId ?? dbRec.teacher_id ?? prevRec.teacherId ?? null,
+          teacherUsername: dbRec.teacherUsername ?? dbRec.teacher_username ?? prevRec.teacherUsername ?? '',
+          syncedForTeacher: teacherUserLower
         };
-        if (idx >= 0) {
-          records[idx] = { ...records[idx], ...formatted };
-        } else {
-          records.push(formatted);
+        records.push({ ...prevRec, ...formatted });
+      });
+      existingRecords.forEach(r => {
+        if (!dbIds.has(String(r.id)) && !/^\d+$/.test(String(r.id || '')) && (r.offlinePending || r.isLocalUnsynced)) {
+          records.push({ ...r, syncedForTeacher: teacherUserLower });
         }
       });
       records = records.filter(r => !isDummyStudent(r.username, r.studentName) && !isWeekendAutoAbsentRecord(r));
@@ -902,6 +1008,7 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
       const prevRaw = localStorage.getItem(`capstone_teacher_files_${teacherUser}`) || '';
       const nextRaw = JSON.stringify(res.data);
       window.__teacherLiveFiles = res.data;
+      window.__teacherLiveFilesOwner = teacherUserLower;
       localStorage.setItem(`capstone_teacher_files_${teacherUser}`, nextRaw);
       if (typeof window.refreshTeacherRosterDocBadges === 'function') {
         window.refreshTeacherRosterDocBadges(res.data);
@@ -949,6 +1056,7 @@ export function getTeacherAdvisoryStudentNames(currentUser) {
   const teacherUser = String(activeUser.username || '').toLowerCase();
   const teacherId = Number(activeUser.id || activeUser.userId || activeUser.dbId || 0);
   const teacherName = String(activeUser.displayName || activeUser.fullName || activeUser.full_name || '').toLowerCase();
+  const isStrictMonitor = isMonitorRoleUser(activeUser);
   const teacherSection = String(activeUser.sectionAssignment || activeUser.section || activeUser.advisorySection || '').trim().toLowerCase();
   const teacherTrack = String(activeUser.track || activeUser.strand || '').trim().toLowerCase();
 
@@ -963,9 +1071,11 @@ export function getTeacherAdvisoryStudentNames(currentUser) {
       if (rawCache) {
         const cached = JSON.parse(rawCache);
         for (const [cName, cData] of Object.entries(cached)) {
-          if (!studentProfiles[cName] && !isDummyStudent(null, cName)) {
+          if (isDummyStudent(null, cName)) continue;
+          if (isStrictMonitor && !doesStudentMatchMonitor(cData?.profile, activeUser)) continue;
+          if (!studentProfiles[cName]) {
             studentProfiles[cName] = cData;
-          } else if (studentProfiles[cName] && cData?.profile) {
+          } else if (cData?.profile) {
             studentProfiles[cName].profile = { ...cData.profile, ...studentProfiles[cName].profile };
           }
         }
@@ -984,21 +1094,19 @@ export function getTeacherAdvisoryStudentNames(currentUser) {
 
   const isMatchingTeacher = (p) => {
     if (!p) return false;
+    if (isStrictMonitor) {
+      return doesStudentMatchMonitor(p, activeUser);
+    }
     const pUser = String(p.teacherUsername || p.teacher_username || '').toLowerCase();
     const pId = Number(p.teacherId || p.teacher_id || 0);
     const pName = String(p.teacherName || p.teacher_name || '').toLowerCase();
-    const mUser = String(p.monitorUsername || p.monitor_username || '').toLowerCase();
-    const mId = Number(p.monitorId || p.monitor_id || 0);
-    const mName = String(p.monitorName || p.monitor_name || '').toLowerCase();
     const pSection = String(p.section || '').trim().toLowerCase();
     const pTrack = String(p.track || p.strand || '').trim().toLowerCase();
 
     if (teacherUser && pUser && pUser === teacherUser) return true;
     if (teacherId > 0 && pId > 0 && pId === teacherId) return true;
-    if (teacherName && pName && pName === teacherName) return true;
-    if (teacherUser && mUser && mUser === teacherUser) return true;
-    if (teacherId > 0 && mId > 0 && mId === teacherId) return true;
-    if (teacherName && mName && mName === teacherName) return true;
+    if (!pUser && !pId && teacherName && pName && pName === teacherName) return true;
+    if (doesStudentMatchMonitor(p, activeUser)) return true;
     if (teacherSection && pSection && pSection === teacherSection) {
       const normT = teacherTrack.replace(/\s+/g, '');
       const normP = pTrack.replace(/\s+/g, '');
@@ -1014,6 +1122,11 @@ export function getTeacherAdvisoryStudentNames(currentUser) {
   });
 
   const userNames = liveUsers.filter(u => {
+    const uFullName = u.fullName || u.full_name;
+    const syncedProf = uFullName && studentProfiles[uFullName]?.profile;
+    if (syncedProf) {
+      return isMatchingTeacher(syncedProf);
+    }
     return isMatchingTeacher(u);
   }).map(u => u.fullName || u.full_name).filter(name => name && !isDummyStudent(null, name));
 
@@ -1148,6 +1261,22 @@ export function getTeacherAdvisoryClearedInterns(currentUser, submittedFiles = n
   const accountStudents = getTeacherAdvisoryStudentsWithAccounts(currentUser);
   const files = submittedFiles || getTeacherFiles(currentUser) || [];
   return accountStudents.filter(name => hasStudentCompletedDocs(name, files));
+}
+
+export function getTeacherMonitoringStudentNames(currentUser, submittedFiles = null) {
+  const activeUser = resolveTeacherUser(currentUser);
+  const files = submittedFiles || getTeacherFiles(activeUser) || [];
+  if (isMonitorRoleUser(activeUser)) {
+    return getTeacherAdvisoryStudentNames(activeUser).filter(name => {
+      const prof = studentProfiles[name]?.profile || {};
+      return doesStudentMatchMonitor(prof, activeUser);
+    });
+  }
+  return getTeacherAdvisoryClearedInterns(activeUser, files).filter(name => {
+    const prof = studentProfiles[name]?.profile || {};
+    if (!hasAssignedMonitor(prof)) return true;
+    return doesStudentMatchMonitor(prof, activeUser);
+  });
 }
 
 export function getTeacherStudentRenderedHours(studentName, attendanceRecords = null, matchedProfile = null) {

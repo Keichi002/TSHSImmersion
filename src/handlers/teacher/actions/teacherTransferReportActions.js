@@ -35,7 +35,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261208_v6';
+} from '../teacherData.js?v=20261208_v7';
 
 export function initTeacherTransferAndReportActions() {
 window.approveTransferRequest = function(requestId) {
