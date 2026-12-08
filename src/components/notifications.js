@@ -9,7 +9,7 @@ import {
   getAnnouncementPriorityMeta,
   isTeacherAuthoredAnnouncement,
   findRawAnnouncementById
-} from '../storage/announcementStorage.js?v=20261208_v12';
+} from '../storage/announcementStorage.js?v=20261208_v14';
 import { getFlaggedAttendanceForStudentCached, getFlaggedAttendanceCache } from '../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { navigateToSection } from './navigation.js?v=20260922_v1';
 

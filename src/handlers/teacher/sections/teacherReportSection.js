@@ -11,7 +11,7 @@ import {
   getTeacherFiles,
   formatAttendanceDate,
   getTeacherStudentRenderedHours
-} from '../teacherData.js?v=20261208_v12';
+} from '../teacherData.js?v=20261208_v14';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherCompanyChangeRequests(currentUser, sectionData) {

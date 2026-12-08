@@ -12,12 +12,12 @@
  * 7. Generate & Download
  */
 
-import { studentState, saveStudentState } from '../studentState.js?v=20261208_v12';
+import { studentState, saveStudentState } from '../studentState.js?v=20261208_v14';
 import { formatDate, formatTime, round } from '../studentHelpers.js';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { generatePortfolioPdf, generateDtrPdf, generateOfficialPortfolioHtml } from '../../../storage/portfolioStorage.js?v=20261208_v3';
-import '../actions/studentPortfolioActions.js?v=20261208_v12';
+import '../actions/studentPortfolioActions.js?v=20261208_v14';
 
 const DEPED_ACTIVITIES_MAP = {
   1: 'The Worker',

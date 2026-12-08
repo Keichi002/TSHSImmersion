@@ -1,5 +1,5 @@
 import { openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
-import { escapeHtml } from '../adminTables.js?v=20261208_v12';
+import { escapeHtml } from '../adminTables.js?v=20261208_v14';
 
 function showToast(message, type = 'success') {
   let container = document.getElementById('adminToastContainer');

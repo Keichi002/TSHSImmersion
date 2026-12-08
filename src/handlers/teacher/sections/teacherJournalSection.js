@@ -6,7 +6,7 @@ import {
   getTeacherAccomplishments,
   saveTeacherAccomplishment,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261208_v12';
+} from '../teacherData.js?v=20261208_v14';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherDailyJournals(currentUser, sectionData) {

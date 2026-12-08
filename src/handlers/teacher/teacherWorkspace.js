@@ -6,7 +6,7 @@ import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261205_
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
-import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements, prepareAnnouncementImageFile } from '../../storage/announcementStorage.js?v=20261208_v12';
+import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements, prepareAnnouncementImageFile } from '../../storage/announcementStorage.js?v=20261208_v14';
 import { addFlaggedAttendanceNotification, getFlaggedAttendanceCache } from '../../storage/flaggedAttendanceStorage.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260921_v2';
@@ -42,9 +42,9 @@ import {
   getTeacherAdvisoryClearedInterns,
   getTeacherMonitoringStudentNames,
   getTeacherStudentRenderedHours
-} from './teacherData.js?v=20261208_v12';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261208_v12';
-import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
+} from './teacherData.js?v=20261208_v14';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261208_v14';
+import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261208_v14';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261208_v1';
 import {
@@ -57,9 +57,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261208_v12';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261208_v12';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261208_v12';
+} from './actions/teacherStudentBulkDelete.js?v=20261208_v14';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261208_v14';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261208_v14';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,

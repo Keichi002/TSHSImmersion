@@ -1,4 +1,4 @@
-import { studentState, saveStudentState, loadStudentState } from '../studentState.js?v=20261208_v12';
+import { studentState, saveStudentState, loadStudentState } from '../studentState.js?v=20261208_v14';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,
@@ -27,7 +27,7 @@ import { saveToQueue, saveImage, STORES, getQueue } from '../../../storage/offli
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
-import { getAnnouncementsForRole, markAnnouncementAsRead } from '../../../storage/announcementStorage.js?v=20261208_v12';
+import { getAnnouncementsForRole, markAnnouncementAsRead } from '../../../storage/announcementStorage.js?v=20261208_v14';
 import { apiRequest } from '../../../storage/apiClient.js?v=20260921_v2';
 
 function getUser() { return window.currentUser || null; }

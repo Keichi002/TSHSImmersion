@@ -6,13 +6,13 @@ import {
   createAnnouncement,
   getAnnouncementNotificationsForRole,
   prepareAnnouncementImageFile
-} from '../../../storage/announcementStorage.js?v=20261208_v12';
+} from '../../../storage/announcementStorage.js?v=20261208_v14';
 import {
   getTeacherNotificationPreferences,
   getTeacherReadNotificationIds,
   getTeacherLiveNotifications,
   setTeacherNotificationReadState
-} from '../teacherData.js?v=20261208_v12';
+} from '../teacherData.js?v=20261208_v14';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherAnnouncements(currentUser, sectionData) {

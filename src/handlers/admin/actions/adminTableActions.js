@@ -1,4 +1,4 @@
-import { escapeHtml, adminTableRefresh, adminTablePage, adminTableFilterRole, adminTableFilterSchoolYear, adminTableFilterStrand, adminTableFilterStatus } from '../adminTables.js?v=20261208_v12';
+import { escapeHtml, adminTableRefresh, adminTablePage, adminTableFilterRole, adminTableFilterSchoolYear, adminTableFilterStrand, adminTableFilterStatus } from '../adminTables.js?v=20261208_v14';
 import { openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
 
 if (typeof window !== 'undefined') {

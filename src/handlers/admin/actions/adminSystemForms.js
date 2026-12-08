@@ -1,9 +1,9 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
-import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement } from '../../../storage/announcementStorage.js?v=20261208_v12';
+import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement } from '../../../storage/announcementStorage.js?v=20261208_v14';
 import { logAction } from '../../../storage/auditStorage.js';
-import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v12';
-import { showToast, openInteractiveModal } from '../adminModals.js?v=20261208_v12';
+import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v14';
+import { showToast, openInteractiveModal } from '../adminModals.js?v=20261208_v14';
 import { BRIDGE_EVENTS, emitBridgeEvent, isAnnouncementDuplicate } from '../../../storage/connectivityBridge.js';
 
 function getUser() { return window.currentUser || null; }
