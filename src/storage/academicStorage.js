@@ -107,6 +107,7 @@ export async function createAcademicRecord(data = {}, currentUser) {
   const strandCode = (data.strandCode || 'TVL-ICT').trim();
   const strandName = (data.strandName || '').trim();
   const sectionName = (data.sectionName || '').trim();
+  const teacherName = (data.teacherName || data.teacher_name || data.teacher || '').trim();
   const schoolYear = (data.schoolYear || '2026-2027').trim();
   const requiredHours = Number(data.requiredHours) || 80;
   const status = data.status || 'active';
@@ -120,6 +121,7 @@ export async function createAcademicRecord(data = {}, currentUser) {
           strandCode,
           strandName,
           sectionName,
+          teacherName,
           schoolYear,
           requiredHours,
           status,
@@ -155,11 +157,23 @@ export async function createAcademicRecord(data = {}, currentUser) {
     throw new Error(`Section "${sectionName}" already exists under ${strandCode} for school year ${schoolYear}.`);
   }
 
+  let resolvedFallbackTeacher = teacherName;
+  if (!resolvedFallbackTeacher && sectionName) {
+    const sibling = records.find(r =>
+      String(r.sectionName || r.section_name || '').trim().toLowerCase() === sectionName.toLowerCase() &&
+      String(r.teacherName || r.teacher_name || r.teacher || '').trim() !== ''
+    );
+    if (sibling) {
+      resolvedFallbackTeacher = String(sibling.teacherName || sibling.teacher_name || sibling.teacher || '').trim();
+    }
+  }
+
   const record = {
     id: nextId(records),
     strandCode,
     strandName,
     sectionName,
+    teacherName: resolvedFallbackTeacher,
     schoolYear,
     requiredHours,
     status,
@@ -181,6 +195,7 @@ export async function updateAcademicRecord(id, data = {}, currentUser) {
           strandCode: data.strandCode,
           strandName: data.strandName,
           sectionName: data.sectionName,
+          teacherName: data.teacherName ?? data.teacher_name ?? data.teacher,
           schoolYear: data.schoolYear,
           requiredHours: data.requiredHours,
           status: data.status,

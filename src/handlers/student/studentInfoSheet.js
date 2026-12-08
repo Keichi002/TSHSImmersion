@@ -1,4 +1,4 @@
-import { openModal, closeModal, showToast, sanitizeHTML } from '../../utils/security.js?v=20260921_v2';
+import { openModal, closeModal, showToast, sanitizeHTML } from '../../utils/security.js?v=20261208_v1';
 import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20260921_v2';
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20260921_v2';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260921_v2';

@@ -1,4 +1,4 @@
-import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword, openAppConfirm } from '../../../utils/security.js?v=20261206_v3';
+import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword, openAppConfirm } from '../../../utils/security.js?v=20261208_v1';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../../storage/fileStorage.js?v=20260921_v2';
@@ -36,7 +36,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261207_v24';
+} from '../teacherData.js?v=20261208_v1';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -50,7 +50,7 @@ import {
 } from './teacherStudentBulkDelete.js?v=20261207_v18';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261207_v18';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261208_v1';
 import { showBulkDeployStudentsModal } from './teacherStudentBulkDeploy.js?v=20261207_v18';
 
 export function initTeacherStudentActions() {
@@ -1272,7 +1272,7 @@ window.createStudentAccount = async function(studentName) {
         <div>
           <strong style="color:#15803d; font-size:13px; display:block;">Gmail Credentials Notification Active</strong>
           <span style="color:#166534; font-size:12px; line-height:1.4; display:block; margin-top:2px;">
-            When submitted, the student's username and complex login password will be automatically dispatched to their registered email inbox via secure live SMTP.
+            When submitted, the student's username and login password will be automatically dispatched to their registered email inbox via secure live SMTP.
           </span>
         </div>
       </div>
@@ -1296,8 +1296,8 @@ window.createStudentAccount = async function(studentName) {
             <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate
           </button>
         </div>
-        <input type="text" id="accPassword" class="form-input" value="${sanitizeHTML(defaultPassword)}" minlength="8" title="Must be at least 8 characters with uppercase, lowercase, number, and symbol" required />
-        <span style="font-size:11.5px; color:#64748b; margin-top:3px; display:block;">Min 8 chars with uppercase, lowercase, a number, and a special character.</span>
+        <input type="text" id="accPassword" class="form-input" value="${sanitizeHTML(defaultPassword)}" minlength="8" title="Must be at least 8 characters" required />
+        <span style="font-size:11.5px; color:#64748b; margin-top:3px; display:block;">Minimum 8 characters.</span>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
@@ -1420,7 +1420,7 @@ window.resetStudentPassword = function(studentName) {
           </button>
         </div>
         <input type="text" id="resetNewPassword" class="form-input" value="${sanitizeHTML(defaultResetPassword)}" minlength="8" required />
-        <span style="font-size:11.5px; color:#64748b; margin-top:3px; display:block;">Min 8 chars with uppercase, lowercase, a number, and a special character.</span>
+        <span style="font-size:11.5px; color:#64748b; margin-top:3px; display:block;">Minimum 8 characters.</span>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>

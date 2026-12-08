@@ -1,4 +1,4 @@
-import { sanitizeHTML } from '../../utils/security.js?v=20260921_v2';
+import { sanitizeHTML } from '../../utils/security.js?v=20261208_v1';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
@@ -6,7 +6,7 @@ import { getAnnouncementsForRole } from '../../storage/announcementStorage.js?v=
 import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261207_v24';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
 import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261206_v15';
-import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
+import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261208_v1';
 import { collectSchoolYearOptions, resolveRecordSchoolYear, matchesYearFilter, renderYearOptionsHtml } from '../../utils/yearFilter.js?v=20261207_v24';
 
 function renderSectionShell(title, intro, content) {
@@ -812,7 +812,7 @@ function renderSupervisorSettings(currentUser) {
             </div>
             <div style="display: flex; flex-direction: column; gap: 4px;">
               <label style="font-size: 14px; font-weight: 600; color: #334155;">New Password (Min 8 Characters)</label>
-              <input id="supNewPassword" type="password" minlength="8" autocomplete="off" placeholder="Min 8 chars (upper, lower, number, symbol)" style="padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15.5px; width: 100%; box-sizing: border-box;" />
+              <input id="supNewPassword" type="password" minlength="8" autocomplete="off" placeholder="Minimum 8 characters" style="padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15.5px; width: 100%; box-sizing: border-box;" />
             </div>
             <div style="display: flex; flex-direction: column; gap: 4px;">
               <label style="font-size: 14px; font-weight: 600; color: #334155;">Confirm New Password</label>

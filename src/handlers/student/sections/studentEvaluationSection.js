@@ -17,7 +17,7 @@ import {
   getJournalStats,
   getHoursFromRange
 } from '../studentHelpers.js';
-import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20260922_v1';
+import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
@@ -65,7 +65,7 @@ export function renderStudentEvaluations(ctx = {}) {
     const ts = Number(liveEval.teacherScore);
     if (ts > 0) teacherScoreVal = ts;
   }
-  if (teacherScoreVal === null && evalSection.teacher?.score && evalSection.teacher.score !== '—') {
+  if (teacherScoreVal === null && evalSection.teacher?.score && evalSection.teacher.score !== 'ï¿½') {
     const rawScore = parseFloat(String(evalSection.teacher.score).replace(/[^0-9.]/g, ''));
     if (!isNaN(rawScore) && rawScore > 0) teacherScoreVal = rawScore;
   }
@@ -76,7 +76,7 @@ export function renderStudentEvaluations(ctx = {}) {
     const ss = Number(liveEval.supervisorScore);
     if (ss > 0) supervisorScoreVal = ss;
   }
-  if (supervisorScoreVal === null && evalSection.supervisor?.score && evalSection.supervisor.score !== '—') {
+  if (supervisorScoreVal === null && evalSection.supervisor?.score && evalSection.supervisor.score !== 'ï¿½') {
     const rawScore = parseFloat(String(evalSection.supervisor.score).replace(/[^0-9.]/g, ''));
     if (!isNaN(rawScore) && rawScore > 0) supervisorScoreVal = rawScore;
   }
@@ -177,7 +177,7 @@ export function renderStudentEvaluations(ctx = {}) {
           </div>
         </article>
 
-        <!-- Final Grade Card — DepEd Final Immersion Grade -->
+        <!-- Final Grade Card ï¿½ DepEd Final Immersion Grade -->
         <article class="evaluation-card" style="border-top: 4px solid #f59e0b; grid-column: 1 / -1; background: linear-gradient(135deg, #fffbeb 0%, #ffffff 100%);">
           <div class="section-heading-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
             <div>
@@ -203,11 +203,11 @@ export function renderStudentEvaluations(ctx = {}) {
           <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-top:14px; background:#fff; padding:14px; border-radius:8px; border:1px solid #fde68a;">
             <div>
               <span style="font-size:13px; color:#64748b; text-transform:uppercase; font-weight:600;">Supervisor Share (60%)</span>
-              <strong style="display:block; font-size:16px; color:#10b981; margin-top:2px;">${supervisorScoreVal !== null ? `${(supervisorScoreVal * 0.60).toFixed(2)} pts` : '—'}</strong>
+              <strong style="display:block; font-size:16px; color:#10b981; margin-top:2px;">${supervisorScoreVal !== null ? `${(supervisorScoreVal * 0.60).toFixed(2)} pts` : 'ï¿½'}</strong>
             </div>
             <div>
               <span style="font-size:13px; color:#64748b; text-transform:uppercase; font-weight:600;">Teacher Share (40%)</span>
-              <strong style="display:block; font-size:16px; color:#3b82f6; margin-top:2px;">${teacherScoreVal !== null ? `${(teacherScoreVal * 0.40).toFixed(2)} pts` : '—'}</strong>
+              <strong style="display:block; font-size:16px; color:#3b82f6; margin-top:2px;">${teacherScoreVal !== null ? `${(teacherScoreVal * 0.40).toFixed(2)} pts` : 'ï¿½'}</strong>
             </div>
             <div>
               <span style="font-size:13px; color:#64748b; text-transform:uppercase; font-weight:600;">Overall Status</span>
@@ -369,7 +369,7 @@ export function renderStudentCertificate(ctx = {}) {
 
           <div class="certificate-actions" style="margin-top:16px;">
             <button class="btn btn-secondary" type="button" disabled style="opacity:0.65; cursor:not-allowed; display:inline-flex; align-items:center; gap:6px;">
-              <i class="fa-solid fa-lock"></i> Certificate Locked — Complete Immersion Requirements First
+              <i class="fa-solid fa-lock"></i> Certificate Locked ï¿½ Complete Immersion Requirements First
             </button>
           </div>
         </section>

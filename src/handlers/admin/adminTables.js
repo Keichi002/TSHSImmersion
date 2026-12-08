@@ -1,10 +1,10 @@
 import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
-import { openModal, closeModal, generateComplexPassword, validateComplexPassword, openAppPrompt } from '../../utils/security.js?v=20261206_v3';
+import { openModal, closeModal, generateComplexPassword, validateComplexPassword, openAppPrompt } from '../../utils/security.js?v=20261208_v1';
 import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus, invalidateUsersCache } from '../../storage/userStorage.js?v=20261206_v12';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, isPartnerMoaExpired } from '../../storage/partnerStorage.js?v=20261206_v16';
 import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../storage/auditStorage.js';
-import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../storage/academicStorage.js?v=20261206_v6';
+import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../storage/academicStorage.js?v=20261208_v1';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../storage/transferStorage.js';
 import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js?v=20261207_v24';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../storage/evaluationStorage.js?v=20261207_v24';
@@ -2688,9 +2688,9 @@ if (typeof window !== 'undefined') {
     const generatedPassword = generateComplexPassword();
     const inputPassword = await openAppPrompt({
       title: 'Reset User Password',
-      message: `Enter new complex password (min 8 chars: upper, lower, number, symbol) for ${fullName || username}:`,
+      message: `Enter new password (min 8 characters) for ${fullName || username}:`,
       defaultValue: generatedPassword,
-      placeholder: 'Enter complex password',
+      placeholder: 'Minimum 8 characters',
       confirmLabel: 'Reset Password',
       required: true,
       validator: (val) => validateComplexPassword(String(val || '').trim())

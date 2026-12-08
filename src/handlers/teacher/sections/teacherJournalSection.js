@@ -1,4 +1,4 @@
-import { sanitizeHTML, openModal, closeModal, showToast } from '../../../utils/security.js?v=20260921_v2';
+import { sanitizeHTML, openModal, closeModal, showToast } from '../../../utils/security.js?v=20261208_v1';
 import { faIcon } from '../../../utils/icons.js?v=20260921_v2';
 import {
   getTeacherJournals,
@@ -6,7 +6,7 @@ import {
   getTeacherAccomplishments,
   saveTeacherAccomplishment,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261207_v24';
+} from '../teacherData.js?v=20261208_v1';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherDailyJournals(currentUser, sectionData) {

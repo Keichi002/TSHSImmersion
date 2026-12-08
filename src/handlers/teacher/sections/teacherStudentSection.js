@@ -1,4 +1,4 @@
-import { sanitizeHTML, openModal, closeModal, showToast } from '../../../utils/security.js?v=20260921_v2';
+import { sanitizeHTML, openModal, closeModal, showToast } from '../../../utils/security.js?v=20261208_v1';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260921_v2';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import {
@@ -6,7 +6,7 @@ import {
   getTeacherAdvisoryStudentNames,
   isDummyStudent,
   getAttendanceRecords
-} from '../teacherData.js?v=20261207_v24';
+} from '../teacherData.js?v=20261208_v1';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherStudentManagement(currentUser, sectionData) {

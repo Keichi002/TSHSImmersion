@@ -1,11 +1,11 @@
-import { openModal, closeModal, sanitizeHTML, showToast, generateComplexPassword, validateComplexPassword } from '../../../utils/security.js?v=20261205_v2';
+import { openModal, closeModal, sanitizeHTML, showToast, generateComplexPassword, validateComplexPassword } from '../../../utils/security.js?v=20261208_v1';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import {
   isDummyStudent,
   getTeacherAdvisoryStudentNames,
   syncTeacherDataFromDatabase
-} from '../teacherData.js?v=20261207_v24';
+} from '../teacherData.js?v=20261208_v1';
 
 /**
  * Normalize an entered student Gmail/email address so bare usernames or partial
@@ -343,11 +343,11 @@ export function showBulkCreateStudentAccountsModal() {
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
           <label for="bulkCreatePasswordMode" style="font-size:12px; font-weight:600; color:#475569;">Password Mode:</label>
           <select id="bulkCreatePasswordMode" class="form-input" style="font-size:12.5px; padding:6px 10px; width:auto;">
-            <option value="auto" selected>Auto-Generate Complex Passwords</option>
+            <option value="auto" selected>Auto-Generate Passwords</option>
             <option value="custom">Shared Default Password</option>
           </select>
           <div id="bulkCreateCustomPasswordWrap" style="display:none; align-items:center; gap:6px;">
-            <input type="text" id="bulkCreateCustomPassword" class="form-input" value="${sanitizeHTML(generateComplexPassword())}" minlength="8" placeholder="Min 8 complex chars" style="width:150px; text-align:center; font-family:monospace; font-weight:700; font-size:13px;" />
+            <input type="text" id="bulkCreateCustomPassword" class="form-input" value="${sanitizeHTML(generateComplexPassword())}" minlength="8" placeholder="Min 8 chars" style="width:150px; text-align:center; font-family:monospace; font-weight:700; font-size:13px;" />
           </div>
         </div>
       </div>

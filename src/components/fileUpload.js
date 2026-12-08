@@ -1,7 +1,7 @@
 
 
 import { saveFile, deleteFile } from '../storage/fileStorage.js';
-import { showToast, confirmAction, sanitizeHTML } from '../utils/security.js';
+import { showToast, confirmAction, sanitizeHTML } from '../utils/security.js?v=20261208_v1';
 
 export function createFileUploadHTML(userId, category, documentName, existingFiles = []) {
   const safeDocumentName = String(documentName || '')

@@ -6,7 +6,7 @@ import adminConfig from './config/admin.js?v=20261206_v5';
 import { BRIDGE_EVENTS, onBridgeEvent } from './storage/connectivityBridge.js?v=20261025_v1';
 
 
-import { sanitizeHTML, checkRateLimit, recordAttempt, setSession, getSession, clearSession, validateInput, openModal, closeModal, showToast } from './utils/security.js?v=20261206_v3';
+import { sanitizeHTML, checkRateLimit, recordAttempt, setSession, getSession, clearSession, validateInput, openModal, closeModal, showToast } from './utils/security.js?v=20261208_v1';
 
 import {
   handleStudentAction,

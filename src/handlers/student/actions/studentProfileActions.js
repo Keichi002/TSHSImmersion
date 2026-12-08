@@ -19,7 +19,7 @@ import {
   checkStudentCompliance,
   getHoursFromRange
 } from '../studentHelpers.js';
-import { sanitizeHTML, showToast, openModal, closeModal, setSession, validateComplexPassword } from '../../../utils/security.js?v=20261205_v2';
+import { sanitizeHTML, showToast, openModal, closeModal, setSession, validateComplexPassword } from '../../../utils/security.js?v=20261208_v1';
 import { openFaceAttendanceModal, openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
 import { isOnline } from '../../../storage/connectivityMonitor.js?v=20260922_v1';

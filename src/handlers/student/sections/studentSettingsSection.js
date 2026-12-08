@@ -17,7 +17,7 @@ import {
   getJournalStats,
   getHoursFromRange
 } from '../studentHelpers.js';
-import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20260922_v1';
+import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
@@ -158,7 +158,7 @@ export function renderStudentSettings(ctx = {}) {
               </div>
               <div class="form-group">
                 <label>New Password</label>
-                <input type="password" id="newPassword" class="form-input" minlength="8" placeholder="Min 8 chars (upper, lower, number, symbol)" required />
+                <input type="password" id="newPassword" class="form-input" minlength="8" placeholder="Minimum 8 characters" required />
               </div>
               <div class="form-group">
                 <label>Confirm New Password</label>

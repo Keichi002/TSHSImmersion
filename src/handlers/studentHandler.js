@@ -1,4 +1,4 @@
-import { openModal } from '../utils/security.js?v=20261205_v2';
+import { openModal } from '../utils/security.js?v=20261208_v1';
 import {
   checkStudentInfoSheetStatus,
   openStudentInfoSheetModal,

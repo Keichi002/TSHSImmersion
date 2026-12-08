@@ -1,8 +1,8 @@
-import { openModal, closeModal, sanitizeHTML, showToast } from '../../../utils/security.js?v=20260921_v2';
+import { openModal, closeModal, sanitizeHTML, showToast } from '../../../utils/security.js?v=20261208_v1';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../../storage/connectivityMonitor.js?v=20260921_v2';
-import { syncTeacherDataFromDatabase } from '../teacherData.js?v=20261207_v24';
+import { syncTeacherDataFromDatabase } from '../teacherData.js?v=20261208_v1';
 import { purgeLocalStudentCaches } from '../../../utils/studentBulkCleanup.js';
 
 export function collectCheckedStudents(selector) {

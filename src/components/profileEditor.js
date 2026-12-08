@@ -7,7 +7,7 @@ import {
   closeModal,
   setSession,
   validateComplexPassword
-} from '../utils/security.js?v=20261205_v2';
+} from '../utils/security.js?v=20261208_v1';
 import { renderThemeSettingsCard } from '../utils/theme.js?v=20261205_v9';
 
 const ADMIN_PROFILE_STORAGE_KEY = 'capstone_admin_profile';
@@ -714,7 +714,7 @@ export function openUnifiedChangePasswordModal(passedUser = null) {
         <div class="upf-field">
           <label for="upfNewPassword">New Password</label>
           <div class="upf-pw-input-wrap">
-            <input id="upfNewPassword" name="newPassword" type="password" minlength="8" class="upf-input" placeholder="Min 8 chars with upper, lower, number, symbol" required autocomplete="new-password" />
+            <input id="upfNewPassword" name="newPassword" type="password" minlength="8" class="upf-input" placeholder="Minimum 8 characters" required autocomplete="new-password" />
             <button type="button" class="upf-pw-eye" data-target="upfNewPassword" aria-label="Show password"><i class="fa-solid fa-eye"></i></button>
           </div>
         </div>
@@ -725,7 +725,7 @@ export function openUnifiedChangePasswordModal(passedUser = null) {
             <button type="button" class="upf-pw-eye" data-target="upfConfirmPassword" aria-label="Show password"><i class="fa-solid fa-eye"></i></button>
           </div>
         </div>
-        <div class="upf-field-hint">Must be at least 8 characters with uppercase, lowercase, a number, and a special character.</div>
+        <div class="upf-field-hint">Must be at least 8 characters.</div>
         <div class="upf-form-footer">
           <button type="button" class="upf-btn-secondary" data-upf-pw-cancel>Cancel</button>
           <button type="submit" id="upfSavePasswordBtn" class="upf-btn-primary">

@@ -18,7 +18,7 @@ export {
   renderJournalsAccomplishments,
   renderSupervisorProfile,
   renderSupervisorSettings
-} from './supervisor/supervisorSections.js?v=20261207_v24';
+} from './supervisor/supervisorSections.js?v=20261208_v1';
 
 export {
   handleSupervisorAction,

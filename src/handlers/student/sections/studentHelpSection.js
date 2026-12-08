@@ -1,5 +1,5 @@
 import { studentState } from '../studentState.js?v=20261112_v1';
-import { sanitizeHTML } from '../../../utils/security.js?v=20260922_v1';
+import { sanitizeHTML } from '../../../utils/security.js?v=20261208_v1';
 
 /**
  * Student Work Immersion Help & Guidelines Section

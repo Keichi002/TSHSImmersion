@@ -1,4 +1,4 @@
-import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword, openAppConfirm, openAppPrompt } from '../../utils/security.js?v=20261206_v3';
+import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword, openAppConfirm, openAppPrompt } from '../../utils/security.js?v=20261208_v1';
 import { studentProfiles } from '../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../storage/fileStorage.js?v=20260921_v2';
@@ -40,11 +40,11 @@ import {
   hasStudentCompletedDocs,
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns
-} from './teacherData.js?v=20261207_v24';
+} from './teacherData.js?v=20261208_v1';
 import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261207_v24';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
-import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261206_v2';
+import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261208_v1';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -56,7 +56,7 @@ import {
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
 } from './actions/teacherStudentBulkDelete.js?v=20261207_v18';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261207_v18';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261208_v1';
 import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261207_v18';
 import {
   collectSchoolYearOptions,
@@ -3911,7 +3911,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
               </div>
               <div>
                 <label style="font-size:14.5px; font-weight:600;">New Password (Min 8 chars)</label>
-                <input id="teacherNewPassword" type="password" class="form-input" minlength="8" placeholder="Min 8 chars (upper, lower, number, symbol)" required />
+                <input id="teacherNewPassword" type="password" class="form-input" minlength="8" placeholder="Minimum 8 characters" required />
               </div>
               <div>
                 <label style="font-size:14.5px; font-weight:600;">Confirm New Password</label>
@@ -8013,7 +8013,7 @@ window.createStudentAccount = async function(studentName) {
         <div>
           <strong style="color:#15803d; font-size:14.5px; display:block;">Gmail Credentials Notification Active</strong>
           <span style="color:#166534; font-size:13.5px; line-height:1.4; display:block; margin-top:2px;">
-            When submitted, the student's username and complex login password will be automatically dispatched to their registered email inbox via secure live SMTP.
+            When submitted, the student's username and login password will be automatically dispatched to their registered email inbox via secure live SMTP.
           </span>
         </div>
       </div>
@@ -8032,7 +8032,7 @@ window.createStudentAccount = async function(studentName) {
       </div>
       <div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;"><label style="font-weight:600; font-size:14.5px; margin:0;">Assign Password <span style="color:#ef4444;">*</span></label><button type="button" id="btnTeacherGenStudentPass" class="btn btn-secondary btn-small" style="font-size:12px; padding:3px 8px;"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate</button></div>
-        <input type="text" id="accPassword" class="form-input" value="${sanitizeHTML(defaultPassword)}" minlength="8" title="Must be at least 8 characters with uppercase, lowercase, number, and symbol" required /><span style="font-size:12px; color:#64748b; margin-top:3px; display:block;">Min 8 chars with uppercase, lowercase, a number, and a special character.</span>
+        <input type="text" id="accPassword" class="form-input" value="${sanitizeHTML(defaultPassword)}" minlength="8" title="Must be at least 8 characters" required /><span style="font-size:12px; color:#64748b; margin-top:3px; display:block;">Minimum 8 characters.</span>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
@@ -8142,7 +8142,7 @@ window.resetStudentPassword = function(studentName) {
     <form id="resetPasswordForm" class="teacher-form space-y-4" style="padding:8px;">
       <div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;"><label style="font-weight:600; font-size:14.5px; margin:0;">Enter New Password for ${sanitizeHTML(studentName)}</label><button type="button" id="btnGenResetStudentPass" class="btn btn-secondary btn-small" style="font-size:12px; padding:3px 8px;"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate</button></div>
-        <input type="text" id="resetNewPassword" class="form-input" value="${sanitizeHTML(defaultResetPassword)}" minlength="8" required /><span style="font-size:12px; color:#64748b; margin-top:3px; display:block;">Min 8 chars with uppercase, lowercase, a number, and a special character.</span>
+        <input type="text" id="resetNewPassword" class="form-input" value="${sanitizeHTML(defaultResetPassword)}" minlength="8" required /><span style="font-size:12px; color:#64748b; margin-top:3px; display:block;">Minimum 8 characters.</span>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>

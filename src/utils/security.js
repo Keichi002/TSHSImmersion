@@ -59,9 +59,6 @@ export function validateComplexPassword(password) {
   if (value.length < 8) {
     return 'Password must be at least 8 characters long.';
   }
-  if (!/[A-Z]/.test(value) || !/[a-z]/.test(value) || !/[0-9]/.test(value) || !/[^a-zA-Z0-9\s]/.test(value)) {
-    return 'Password must include uppercase, lowercase, a number, and a special character.';
-  }
   return null;
 }
 

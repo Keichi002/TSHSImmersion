@@ -1,4 +1,4 @@
-import { sanitizeHTML, showToast, openModal, closeModal } from '../utils/security.js?v=20260922_v1';
+import { sanitizeHTML, showToast, openModal, closeModal } from '../utils/security.js?v=20261208_v1';
 import { faIcon, notificationIcon } from '../utils/icons.js?v=20260922_v1';
 import {
   getInboxAnnouncements,

@@ -17,7 +17,7 @@ import {
   getJournalStats,
   getHoursFromRange
 } from '../studentHelpers.js';
-import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20260922_v1';
+import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
@@ -27,7 +27,7 @@ import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
 import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261205_v8';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
-import { renderUnifiedProfilePage } from '../../../components/profileEditor.js?v=20261206_v2';
+import { renderUnifiedProfilePage } from '../../../components/profileEditor.js?v=20261208_v1';
 
 /**
  * Renders the Student Profile section.
