@@ -104,6 +104,9 @@ export function closeMobileSidebar() {
     sidebarOverlay.classList.add('hidden');
     sidebarOverlay.setAttribute('aria-hidden', 'true');
   }
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.classList.remove('mobile-sidebar-open');
+  }
 }
 
 function slugify(text) {

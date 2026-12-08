@@ -53,7 +53,7 @@ import {
   buildSidebarBrand,
   renderNav,
   syncSectionFromHash
-} from './components/navigation.js?v=20261209_v4';
+} from './components/navigation.js?v=20261209_v5';
 
 import {
   initializeNotifications,
@@ -857,13 +857,27 @@ function initApp() {
   if (menuToggle) {
     menuToggle.addEventListener('click', (event) => {
       event.stopPropagation();
-      if (sidebar) sidebar.classList.toggle('open');
+      const isOpen = sidebar ? sidebar.classList.toggle('open') : false;
       if (sidebarOverlay) {
-        sidebarOverlay.classList.toggle('hidden');
-        sidebarOverlay.setAttribute('aria-hidden', sidebarOverlay.classList.contains('hidden') ? 'true' : 'false');
+        sidebarOverlay.classList.toggle('hidden', !isOpen);
+        sidebarOverlay.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+      }
+      if (document.body) {
+        document.body.classList.toggle('mobile-sidebar-open', isOpen);
       }
     });
   }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sidebar && sidebar.classList.contains('open')) {
+      closeMobileSidebar();
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 1024 && sidebar && sidebar.classList.contains('open')) {
+      closeMobileSidebar();
+    }
+  });
 
   if (sidebarOverlay) {
     sidebarOverlay.addEventListener('click', closeMobileSidebar);

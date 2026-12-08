@@ -11,7 +11,7 @@ import {
   findRawAnnouncementById
 } from '../storage/announcementStorage.js?v=20261208_v14';
 import { getFlaggedAttendanceForStudentCached, getFlaggedAttendanceCache } from '../storage/flaggedAttendanceStorage.js?v=20260922_v1';
-import { navigateToSection } from './navigation.js?v=20261209_v4';
+import { navigateToSection } from './navigation.js?v=20261209_v5';
 
 const $ = (id) => document.getElementById(id);
 const DEFAULT_NOTIFICATIONS = [];
