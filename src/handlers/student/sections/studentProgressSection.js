@@ -397,10 +397,10 @@ function buildPortfolioActivitiesHtml(data = {}) {
       statusLabel = 'APPROVED';
       btnLabel = 'View Output';
       btnIcon = 'fa-check';
-    } else if (rawStatus === 'submitted') {
+    } else if (rawStatus === 'submitted' || rawStatus === 'reviewed') {
       badgeClass = 'student-badge-primary';
       statusLabel = 'SUBMITTED';
-      btnLabel = 'View / Update';
+      btnLabel = 'View / Unsubmit';
       btnIcon = 'fa-eye';
     } else if (rawStatus === 'draft') {
       badgeClass = 'student-badge-info';
@@ -550,6 +550,11 @@ window.uploadStudentModalActivityPhotos = async function(actId) {
   const user = window.currentUser || (typeof getUser === 'function' ? getUser() : null);
   const data = window.__studentPortfolioData || {};
   const act = (data.teacherActivities || []).find(a => Number(a.id) === Number(actId));
+  const curSubStatus = String(act?.submission_status || '').toLowerCase();
+  if (['approved', 'submitted', 'reviewed'].includes(curSubStatus)) {
+    showToast('This activity is locked while submitted/approved. Click Unsubmit first before uploading photos.', 'warning');
+    return;
+  }
   const imageLimit = Math.max(1, Number(act?.image_limit) || (act?.response_type === 'photo_only' ? 5 : 3));
   const existingCount = Array.isArray(act?.attachments) ? act.attachments.length : 0;
 
@@ -611,6 +616,13 @@ window.uploadStudentModalActivityPhotos = async function(actId) {
 
 window.deleteStudentModalActivityPhoto = async function(actId, attachId) {
   const user = window.currentUser || (typeof getUser === 'function' ? getUser() : null);
+  const data = window.__studentPortfolioData || {};
+  const act = (data.teacherActivities || []).find(a => Number(a.id) === Number(actId));
+  const curSubStatus = String(act?.submission_status || '').toLowerCase();
+  if (['approved', 'submitted', 'reviewed'].includes(curSubStatus)) {
+    showToast('This activity is locked while submitted/approved. Click Unsubmit first before removing photos.', 'warning');
+    return;
+  }
   const qs = new URLSearchParams({ id: String(attachId) });
   if (user?.username) qs.set('actorUsername', user.username);
   if (user?.role) qs.set('actorRole', user.role);
@@ -698,7 +710,10 @@ window.openStudentActivityModal = async function(actId, source = 'teacher') {
 
   const actNum = Number(act.activityNumber || act.id);
   const title = act.activityTitle || act.title || `Activity ${actNum}`;
-  const status = (act.status || act.submission_status || 'not_started').toLowerCase();
+  const rawSubStatus = isDepEd
+    ? (act.status || 'not_started')
+    : (act.submission_status || (act.status && String(act.status).toLowerCase() !== 'active' ? act.status : 'not_started'));
+  const status = String(rawSubStatus).toLowerCase();
   const remarks = act.teacherRemarks || act.teacher_feedback || '';
   const instructions = (isDepEd ? DEPED_ACTIVITY_INSTRUCTIONS[actNum] : act.description) || act.description || 'Complete the assigned work immersion activity guidelines.';
   const answerText = act.content || act.answer_text || '';
@@ -708,8 +723,8 @@ window.openStudentActivityModal = async function(actId, source = 'teacher') {
   const textareaRows = boxSize === 'small' ? 4 : (boxSize === 'large' ? 12 : 7);
   const allowsImages = !isDepEd && (Number(act.allow_images) === 1 || responseType === 'photo_only');
   const isApproved = status === 'approved';
-  const isSubmitted = status === 'submitted';
-  const isLocked = isApproved;
+  const isSubmitted = status === 'submitted' || status === 'reviewed';
+  const isLocked = isApproved || isSubmitted;
   const dueDateLabel = act.due_at ? formatDate(act.due_at) : 'No deadline';
   const isRequired = Number(act.required_for_clearance) === 1;
 
@@ -854,6 +869,13 @@ window.openStudentActivityModal = async function(actId, source = 'teacher') {
         </div>
       ` : ''}
 
+      ${isSubmitted ? `
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:11px 14px; color:#1e40af; font-size:13.5px; display:flex; align-items:center; gap:9px;">
+          <i class="fa-solid fa-paper-plane" style="flex-shrink:0;"></i>
+          <span><strong>Submitted for Review:</strong> Editing and re-submission are locked. Click <strong>Unsubmit</strong> below if you need to change your response or photos.</span>
+        </div>
+      ` : ''}
+
       <!-- Instructions Box -->
       <div style="background:#f8fafc; border-left:4px solid #1e3a5f; border-radius:0 8px 8px 0; padding:12px 16px;">
         <span style="font-size:13px; font-weight:700; text-transform:uppercase; color:#64748b; display:block; margin-bottom:3px;">Task Instructions &amp; Requirements</span>
@@ -867,7 +889,7 @@ window.openStudentActivityModal = async function(actId, source = 'teacher') {
       ${allowsImages ? buildStudentActivityPhotosHtml(act, isLocked) : ''}
 
       <!-- Action Buttons -->
-      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px; border-top:1px solid #e2e8f0; padding-top:14px;">
+      <div style="display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-top:6px; border-top:1px solid #e2e8f0; padding-top:14px;">
         <button type="button" class="btn btn-outline" onclick="closeModal()">
           Close
         </button>
@@ -876,13 +898,17 @@ window.openStudentActivityModal = async function(actId, source = 'teacher') {
             <i class="fa-solid fa-floppy-disk mr-1"></i> Save Draft
           </button>
           <button type="button" class="btn btn-primary" onclick="window.submitStudentActivity(${actNum}, '${isDepEd ? 'deped' : 'teacher'}')" style="background:#1e3a5f; border-color:#1e3a5f;">
-            <i class="fa-solid fa-paper-plane mr-1"></i> ${isSubmitted ? 'Update &amp; Resubmit' : 'Submit for Review'}
+            <i class="fa-solid fa-paper-plane mr-1"></i> Submit for Review
+          </button>
+        ` : (isSubmitted ? `
+          <button type="button" id="btnModalUnsubmitActivity" class="btn btn-primary" onclick="window.unsubmitStudentActivity(${actNum}, '${isDepEd ? 'deped' : 'teacher'}')" style="background:#b45309; border-color:#b45309; color:#ffffff;">
+            <i class="fa-solid fa-rotate-left mr-1"></i> Unsubmit
           </button>
         ` : `
           <span class="student-badge student-badge-success" style="padding:6px 14px; font-size:13.5px;">
             <i class="fa-solid fa-lock mr-1"></i> Approved &amp; Sealed
           </span>
-        `}
+        `)}
       </div>
 
     </div>
@@ -894,7 +920,14 @@ window.openStudentActivityModal = async function(actId, source = 'teacher') {
 window.saveStudentActivityDraft = async function(actNum, source = 'teacher') {
   const isTeacher = (source === 'teacher' || Number(actNum) > 24);
   const data = window.__studentPortfolioData || {};
-  const act = isTeacher ? (data.teacherActivities || []).find(a => Number(a.id) === Number(actNum)) : null;
+  const act = isTeacher
+    ? (data.teacherActivities || []).find(a => Number(a.id) === Number(actNum))
+    : (data.activities || []).find(a => Number(a.activityNumber) === Number(actNum));
+  const curSubStatus = String(isTeacher ? (act?.submission_status || '') : (act?.status || '')).toLowerCase();
+  if (['approved', 'submitted', 'reviewed'].includes(curSubStatus)) {
+    showToast('This activity is locked while submitted/approved. Click Unsubmit first before editing.', 'warning');
+    return;
+  }
   const answerText = isTeacher ? getModalActivityAnswerPayload(act) : ((document.getElementById('studentModalActivityAnswer')?.value || '').trim());
   const user = window.currentUser || (typeof getUser === 'function' ? getUser() : null);
 
@@ -1048,7 +1081,14 @@ window.saveStudentActivityDraft = async function(actNum, source = 'teacher') {
 window.submitStudentActivity = async function(actNum, source = 'teacher') {
   const isTeacher = (source === 'teacher' || Number(actNum) > 24);
   const data = window.__studentPortfolioData || {};
-  const act = isTeacher ? (data.teacherActivities || []).find(a => Number(a.id) === Number(actNum)) : null;
+  const act = isTeacher
+    ? (data.teacherActivities || []).find(a => Number(a.id) === Number(actNum))
+    : (data.activities || []).find(a => Number(a.activityNumber) === Number(actNum));
+  const curSubStatus = String(isTeacher ? (act?.submission_status || '') : (act?.status || '')).toLowerCase();
+  if (['approved', 'submitted', 'reviewed'].includes(curSubStatus)) {
+    showToast('This activity is already submitted. Click Unsubmit first before submitting again.', 'warning');
+    return;
+  }
   const answerText = isTeacher ? getModalActivityAnswerPayload(act) : ((document.getElementById('studentModalActivityAnswer')?.value || '').trim());
   const rt = String(act?.response_type || 'long_text').toLowerCase();
 
@@ -1256,6 +1296,100 @@ window.submitStudentActivity = async function(actNum, source = 'teacher') {
     }
   } catch (e) {
     showToast('Network error submitting activity.', 'error');
+  }
+};
+
+window.unsubmitStudentActivity = async function(actNum, source = 'teacher') {
+  const isTeacher = (source === 'teacher' || Number(actNum) > 24);
+  const user = window.currentUser || (typeof getUser === 'function' ? getUser() : null);
+  const btn = document.getElementById('btnModalUnsubmitActivity');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Unsubmitting...';
+  }
+
+  try {
+    let res;
+    if (isTeacher) {
+      res = await fetch('api/activity-submissions.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          activity_id: actNum,
+          action: 'unsubmit',
+          unsubmit: true,
+          username: user?.username || 'student',
+          actorUsername: user?.username || 'student',
+          actorRole: user?.role || 'student',
+          actorId: user?.id || '',
+          student_id: user?.studentProfileId || window.__studentLiveProfile?.id || user?.id || 20
+        })
+      });
+    } else {
+      res = await fetch('api/portfolio.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'unsubmit_activity',
+          activityNumber: actNum,
+          username: user?.username || 'student',
+          student_id: user?.studentProfileId || window.__studentLiveProfile?.id || user?.id || null,
+          studentName: user?.displayName || user?.fullName || user?.username || ''
+        })
+      });
+    }
+
+    const json = await res.json();
+    if (json && (json.success || json.status === 'draft')) {
+      if (!window.__studentPortfolioData) {
+        window.__studentPortfolioData = { activities: [], teacherActivities: [] };
+      }
+      if (isTeacher) {
+        const tMatch = (window.__studentPortfolioData.teacherActivities || []).find(a => Number(a.id) === Number(actNum));
+        if (tMatch) {
+          tMatch.submission_status = 'draft';
+          tMatch.submitted_at = null;
+        }
+      } else {
+        const existing = (window.__studentPortfolioData.activities || []).find(a => Number(a.activityNumber) === Number(actNum));
+        if (existing) {
+          existing.status = 'draft';
+          existing.submittedAt = null;
+        }
+        if (Number(actNum) >= 11 && Number(actNum) <= 20) {
+          const dayNum = Number(actNum) - 10;
+          const accRep = (window.__studentPortfolioData.accomplishments?.reports || []).find(r => Number(r.dayNumber || r.day_number) === dayNum);
+          if (accRep && String(accRep.status || '').toLowerCase() !== 'approved') accRep.status = 'draft';
+          const sRep = (window.studentState?.reports || []).find(r => Number(r.dayNumber || r.day_number) === dayNum);
+          if (sRep && String(sRep.status || '').toLowerCase() !== 'approved') {
+            sRep.status = 'draft';
+            if (typeof saveStudentState === 'function') saveStudentState(user);
+          }
+        }
+      }
+
+      if (typeof window.initPortfolioActivities === 'function') {
+        window.initPortfolioActivities();
+      }
+      await loadStudentPortfolioData(true);
+      if (typeof window.initPortfolioActivities === 'function') {
+        window.initPortfolioActivities();
+      }
+      showToast('Activity unsubmitted. You can now edit and submit again.', 'info');
+      await window.openStudentActivityModal(actNum, isTeacher ? 'teacher' : 'deped');
+    } else {
+      showToast(json?.error || 'Failed to unsubmit activity.', 'error');
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-rotate-left mr-1"></i> Unsubmit';
+      }
+    }
+  } catch (e) {
+    showToast('Network error unsubmitting activity.', 'error');
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-rotate-left mr-1"></i> Unsubmit';
+    }
   }
 };
 
@@ -1499,8 +1633,10 @@ if (!window.initPortfolioActivities) {
       const wordLimit = act.max_words ? parseInt(act.max_words) : 0;
       const safeAnswer = sanitizeHTML(answerText);
       const isApproved = rawStatus === 'approved';
-      const readOnlyAttr = isApproved ? 'readonly' : '';
-      const disabledAttr = isApproved ? 'disabled' : '';
+      const isSubmitted = rawStatus === 'submitted' || rawStatus === 'reviewed';
+      const isLocked = isApproved || isSubmitted;
+      const readOnlyAttr = isLocked ? 'readonly' : '';
+      const disabledAttr = isLocked ? 'disabled' : '';
       
       if (act.response_type === 'long_text') {
           responseArea = `
@@ -1576,7 +1712,7 @@ if (!window.initPortfolioActivities) {
                  <h5 style="margin:0 0 8px 0; font-size:15.5px; color:#0f172a; font-weight:700;"><i class="fa-solid fa-camera mr-1 text-blue-600"></i> Evidence &amp; Photo Attachments</h5>
                  <p style="margin:0 0 12px 0; font-size:14px; color:#64748b;">Upload photographic proof or scanned documentation (JPG, PNG, GIF, WEBP up to 5MB).</p>
                  
-                 ${!isApproved ? `
+                 ${!isLocked ? `
                  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
                    <input type="file" id="act-file-${act.id}" accept="image/jpeg,image/png,image/gif,image/webp" class="form-input" style="font-size:13.5px;">
                    <button type="button" class="btn btn-secondary btn-small" onclick="window.uploadActivityImages(${act.id})" style="padding:6px 14px;">
@@ -1634,18 +1770,22 @@ if (!window.initPortfolioActivities) {
               </button>
               
               <div style="display:flex; gap:10px;">
-                ${!isApproved ? `
+                ${!isLocked ? `
                   <button type="button" id="btn-save-draft-${act.id}" class="btn btn-outline" onclick="window.saveActivityDraft(${act.id})">
                     <i class="fa-solid fa-floppy-disk mr-1"></i> Save Draft
                   </button>
                   <button type="button" id="btn-submit-act-${act.id}" class="btn btn-primary" onclick="window.submitActivity(${act.id})">
-                    <i class="fa-solid fa-paper-plane mr-1"></i> ${rawStatus === 'submitted' ? 'Resubmit Activity' : 'Submit Activity'}
+                    <i class="fa-solid fa-paper-plane mr-1"></i> Submit Activity
+                  </button>
+                ` : (isSubmitted ? `
+                  <button type="button" id="btn-unsubmit-act-${act.id}" class="btn btn-primary" onclick="window.unsubmitActivity(${act.id})" style="background:#b45309; border-color:#b45309; color:#ffffff;">
+                    <i class="fa-solid fa-rotate-left mr-1"></i> Unsubmit
                   </button>
                 ` : `
                   <span class="badge badge-success" style="font-size:14.5px; padding:8px 16px;">
                     <i class="fa-solid fa-lock mr-1"></i> Approved &amp; Sealed
                   </span>
-                `}
+                `)}
               </div>
            </div>
         </div>
@@ -1777,20 +1917,49 @@ if (!window.initPortfolioActivities) {
       }
   };
 
+  window.unsubmitActivity = async function(actId) {
+      const btn = document.getElementById('btn-unsubmit-act-' + actId);
+      const originalHtml = btn ? btn.innerHTML : 'Unsubmit';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Unsubmitting...';
+      }
+      try {
+          const res = await fetch('api/activity-submissions.php', {
+              method: 'POST',
+              headers: {'Content-Type': 'application/json'},
+              body: JSON.stringify({
+                  activity_id: actId,
+                  action: 'unsubmit',
+                  unsubmit: true
+              })
+          });
+          const data = await res.json();
+          if (data.success || data.status === 'draft') {
+              showToast('Activity unsubmitted. You can now edit and submit again.', 'info');
+              await window.loadPortfolioActivities();
+          } else {
+              showToast(data.error || data.message || 'Failed to unsubmit activity.', 'error');
+          }
+      } catch (e) {
+          showToast('Network error unsubmitting activity.', 'error');
+      } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+          }
+      }
+  };
+
   window.submitActivity = async function(actId) {
       const act = (window.__studentActivitiesData || []).find(a => Number(a.id) === Number(actId));
       if (!act) return;
       
       const sub = window.getStudentSubmissionForActivity(actId) || {};
-      if (sub.status === 'submitted') {
-          const confirmed = await openAppConfirm({
-              title: 'Resubmit Activity',
-              message: 'You have already submitted this activity. Are you sure you want to resubmit your answer?',
-              confirmLabel: 'Resubmit'
-          });
-          if (!confirmed) {
-              return;
-          }
+      const curSt = String(sub.status || '').toLowerCase();
+      if (['approved', 'submitted', 'reviewed'].includes(curSt)) {
+          showToast('This activity is already submitted. Click Unsubmit first before submitting again.', 'warning');
+          return;
       }
       
       const answerText = window.getActivityAnswerText(act);

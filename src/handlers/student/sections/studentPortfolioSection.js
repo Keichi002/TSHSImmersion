@@ -1410,14 +1410,17 @@ window.openStudentActivityModal = async function(actId, source = 'teacher') {
   const actNum = Number(act.activityNumber || act.id);
   const srcArg = isDepEd ? 'deped' : 'teacher';
   const title = act.activityTitle || act.title || `Activity ${actNum}`;
-  const status = (act.status || act.submission_status || 'not_started').toLowerCase();
+  const rawSubStatus = isDepEd
+    ? (act.status || 'not_started')
+    : (act.submission_status || (act.status && String(act.status).toLowerCase() !== 'active' ? act.status : 'not_started'));
+  const status = String(rawSubStatus).toLowerCase();
   const remarks = act.teacherRemarks || act.teacher_feedback || '';
   const instructions = act.content || act.description || 'Complete the assigned work immersion activity guidelines.';
   const answerText = act.answer_text || (act.content && act.content.startsWith('Standard') ? '' : act.content) || '';
   const wordLimit = act.max_words ? parseInt(act.max_words) : 0;
   const isApproved = status === 'approved';
-  const isSubmitted = status === 'submitted';
-  const isLocked = isApproved;
+  const isSubmitted = status === 'submitted' || status === 'reviewed';
+  const isLocked = isApproved || isSubmitted;
 
   let modalHtml = `
     <div style="display:flex; flex-direction:column; gap:16px;">
@@ -1495,11 +1498,15 @@ window.openStudentActivityModal = async function(actId, source = 'teacher') {
           <button type="button" class="btn btn-primary" onclick="window.submitStudentActivity(${actNum}, '${srcArg}')" style="background:#1e3a5f;">
             <i class="fa-solid fa-paper-plane mr-1"></i> Submit for Review
           </button>
+        ` : (isSubmitted ? `
+          <button type="button" id="btnModalUnsubmitActivity" class="btn btn-primary" onclick="window.unsubmitStudentActivity(${actNum}, '${srcArg}')" style="background:#b45309; border-color:#b45309; color:#ffffff;">
+            <i class="fa-solid fa-rotate-left mr-1"></i> Unsubmit
+          </button>
         ` : `
           <span class="student-badge student-badge-success" style="padding:6px 14px; font-size:13.5px;">
-            <i class="fa-solid fa-lock mr-1"></i> ${isApproved ? 'Approved & Sealed' : 'Submitted (Under Review)'}
+            <i class="fa-solid fa-lock mr-1"></i> Approved &amp; Sealed
           </span>
-        `}
+        `)}
       </div>
 
     </div>
