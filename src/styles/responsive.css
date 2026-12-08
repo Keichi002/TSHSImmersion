@@ -2876,3 +2876,119 @@ body.mobile-sidebar-open {
     grid-template-columns: 1fr !important;
   }
 }
+
+/* ==========================================================================
+   Mobile Toolbar Flex-Basis Fix & Attendance History Card Polish
+   ========================================================================== */
+@media (max-width: 768px) {
+  /* Prevent inline flex-basis (e.g. flex: 1 1 260px) from turning into giant heights in column flex toolbars */
+  .student-toolbar,
+  .teacher-toolbar,
+  .supervisor-toolbar,
+  .admin-toolbar {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 10px !important;
+  }
+
+  .student-toolbar > .form-input,
+  .student-toolbar > input,
+  .student-toolbar > select,
+  .teacher-toolbar > .form-input,
+  .teacher-toolbar > input,
+  .teacher-toolbar > select,
+  .supervisor-toolbar > .form-input,
+  .supervisor-toolbar > input,
+  .supervisor-toolbar > select,
+  .admin-toolbar > .form-input,
+  .admin-toolbar > input,
+  .admin-toolbar > select {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 46px !important;
+    padding: 8px 12px !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Attendance History: remove clipping max-height and polish labeled mobile cards */
+  .attendance-history-card .student-attendance-scroll-wrap {
+    max-height: none !important;
+    overflow: visible !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+  }
+
+  .attendance-history-card .data-table {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  .attendance-history-card .data-table tbody {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    width: 100% !important;
+  }
+
+  .attendance-history-card .data-table tr {
+    display: block !important;
+    margin-bottom: 0 !important;
+    padding: 10px 14px !important;
+    border-radius: 10px !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  }
+
+  .attendance-history-card .data-table td {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 12px !important;
+    padding: 7px 0 !important;
+    font-size: 13.5px !important;
+    text-align: right !important;
+    border-bottom: 1px dashed rgba(148, 163, 184, 0.22) !important;
+  }
+
+  .attendance-history-card .data-table td:last-child {
+    border-bottom: none !important;
+    padding-bottom: 2px !important;
+  }
+
+  .attendance-history-card .data-table td::before {
+    content: attr(data-label);
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+    font-size: 11px !important;
+    color: var(--c-text-muted, #94a3b8) !important;
+    text-align: left !important;
+    flex-shrink: 0 !important;
+  }
+
+  .attendance-history-card .data-table td .attendance-status-stack {
+    align-items: flex-end !important;
+  }
+
+  .attendance-history-card .data-table td[colspan] {
+    display: block !important;
+    text-align: center !important;
+    border-bottom: none !important;
+  }
+
+  .attendance-history-card .data-table td[colspan]::before {
+    display: none !important;
+  }
+
+  .student-pagination {
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+  }
+}

@@ -128,6 +128,16 @@ export function renderStudentAttendance(ctx = {}) {
                 </thead>
                 <tbody>
                   ${pageRecords.length ? pageRecords.map(record => {
+                    const statusLower = String(record.status || '').trim().toLowerCase();
+                    const isAbsenceStatus = ['absent', 'unexcused', 'excused', 'make-up duty', 'make-up completed'].includes(statusLower);
+                    const rawTimeIn = String(record.timeIn || record.time_in || '').trim();
+                    const hasValidIn = Boolean(rawTimeIn && rawTimeIn !== '00:00:00' && rawTimeIn !== '00:00' && rawTimeIn !== '--' && rawTimeIn !== '—');
+                    const rawTimeOut = String(record.timeOut || record.time_out || '').trim();
+                    const hasValidOut = Boolean(rawTimeOut && rawTimeOut !== '00:00:00' && rawTimeOut !== '00:00' && rawTimeOut !== '--' && rawTimeOut !== '—');
+                    const timeInDisplay = (isAbsenceStatus || !hasValidIn) ? '—' : sanitizeHTML(formatTime(rawTimeIn));
+                    const timeOutDisplay = isAbsenceStatus
+                      ? '—'
+                      : (hasValidOut ? sanitizeHTML(formatTime(rawTimeOut)) : (hasValidIn ? '<span class="muted">Active Session</span>' : '—'));
                     const isLateOrFlagged = record.status === 'Late' || record.status === 'Flagged' || record.teacherStatus === 'flagged' || record.supervisorStatus === 'flagged';
                     const reasonText = (record.lateReason || record.late_reason || record.reason || '').trim();
                     const isEarlyLeaveRec = Boolean(record.earlyLeave || record.early_leave || record.earlyLeaveReason || /\bearly leave\b/i.test(String(record.remarks || '')));
@@ -136,13 +146,13 @@ export function renderStudentAttendance(ctx = {}) {
                     const recDate = record.date || record.shiftDate || '';
                     return `
                     <tr class="table-row">
-                      <td class="table-cell"><strong>${sanitizeHTML(formatDate(record.date))}</strong></td>
-                      <td class="table-cell">${sanitizeHTML(formatTime(record.timeIn))}</td>
-                      <td class="table-cell">${record.timeOut ? sanitizeHTML(formatTime(record.timeOut)) : '<span class="muted">Active Session</span>'}</td>
-                      <td class="table-cell"><strong>${sanitizeHTML(String(getHoursFromRecord(record)))}h</strong></td>
-                      <td class="table-cell">${sanitizeHTML(record.locationIn || record.location || '—')}</td>
-                      <td class="table-cell text-center">
-                        <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
+                      <td class="table-cell" data-label="Date"><strong>${sanitizeHTML(formatDate(record.date))}</strong></td>
+                      <td class="table-cell" data-label="Time In">${timeInDisplay}</td>
+                      <td class="table-cell" data-label="Time Out">${timeOutDisplay}</td>
+                      <td class="table-cell" data-label="Hours"><strong>${sanitizeHTML(String(getHoursFromRecord(record)))}h</strong></td>
+                      <td class="table-cell" data-label="Location">${sanitizeHTML(record.locationIn || record.location || '—')}</td>
+                      <td class="table-cell text-center" data-label="Status">
+                        <div class="attendance-status-stack" style="display:flex; flex-direction:column; align-items:center; gap:4px;">
                           <span class="student-badge ${record.status === 'Verified' || record.status === 'Present' || record.status === 'approved' || record.status === 'Approved' ? 'student-badge-success' : record.status === 'Late' ? 'student-badge-warning' : record.status === 'Absent' || record.status === 'Flagged' ? 'student-badge-danger' : 'student-badge-info'}">
                             ${sanitizeHTML(record.status || (record.timeOut ? 'Present' : 'Active'))}
                           </span>
