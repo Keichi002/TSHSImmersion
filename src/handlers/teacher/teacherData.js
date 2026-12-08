@@ -7,7 +7,7 @@ import { createUser, deleteUser } from '../../storage/userStorage.js?v=20260921_
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
-import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements } from '../../storage/announcementStorage.js?v=20261128_v7';
+import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements } from '../../storage/announcementStorage.js?v=20261208_v6';
 import { addFlaggedAttendanceNotification, getFlaggedAttendanceCache } from '../../storage/flaggedAttendanceStorage.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260921_v2';
@@ -579,7 +579,8 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
         const profTrack = String(prof.track || prof.strand || '').trim().toLowerCase().replace(/\s+/g, '');
         const tTrackNorm = teacherTrack.replace(/\s+/g, '');
         const matchesTrackSection = teacherSection && String(prof.section || '').trim().toLowerCase() === teacherSection && (!tTrackNorm || !profTrack || profTrack === tTrackNorm);
-        const isMyStudent = (prof.teacherUsername && prof.teacherUsername.toLowerCase() === teacherUserLower) || (teacherId && prof.teacherId && Number(prof.teacherId) === Number(teacherId)) || matchesTrackSection;
+        const isMyMonitorStudent = (prof.monitorUsername && String(prof.monitorUsername).toLowerCase() === teacherUserLower) || (teacherId && prof.monitorId && Number(prof.monitorId) === Number(teacherId));
+        const isMyStudent = (prof.teacherUsername && prof.teacherUsername.toLowerCase() === teacherUserLower) || (teacherId && prof.teacherId && Number(prof.teacherId) === Number(teacherId)) || isMyMonitorStudent || matchesTrackSection;
         if (isMyStudent && !dbNames.has(k.trim().toLowerCase())) {
           delete studentProfiles[k];
           changed = true;
@@ -691,7 +692,15 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
       const myProfiles = {};
       for (const k of Object.keys(studentProfiles)) {
         const prof = studentProfiles[k]?.profile;
-        if (prof && ((prof.teacherUsername && prof.teacherUsername.toLowerCase() === teacherUserLower) || (teacherId && prof.teacherId && Number(prof.teacherId) === Number(teacherId)))) {
+        if (
+          prof
+          && (
+            (prof.teacherUsername && prof.teacherUsername.toLowerCase() === teacherUserLower)
+            || (teacherId && prof.teacherId && Number(prof.teacherId) === Number(teacherId))
+            || (prof.monitorUsername && String(prof.monitorUsername).toLowerCase() === teacherUserLower)
+            || (teacherId && prof.monitorId && Number(prof.monitorId) === Number(teacherId))
+          )
+        ) {
           myProfiles[k] = studentProfiles[k];
         }
       }
@@ -763,7 +772,9 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           verified: isRecVerified,
           teacherStatus: dbRec.teacherStatus || dbRec.teacher_status || 'pending',
           supervisorStatus: dbRec.supervisorStatus || dbRec.supervisor_status || 'pending',
-          reason: lateReason || dbRec.reason || null,
+          reason: lateReason || dbRec.reason || dbRec.absenceReason || null,
+          absenceReason: dbRec.absenceReason || dbRec.absence_reason || null,
+          makeUpLocation: dbRec.makeUpLocation || dbRec.make_up_location || null,
           lateReason: lateReason,
           earlyLeave: isEarlyLeave,
           earlyLeaveReason: earlyLeaveReason,
@@ -976,12 +987,18 @@ export function getTeacherAdvisoryStudentNames(currentUser) {
     const pUser = String(p.teacherUsername || p.teacher_username || '').toLowerCase();
     const pId = Number(p.teacherId || p.teacher_id || 0);
     const pName = String(p.teacherName || p.teacher_name || '').toLowerCase();
+    const mUser = String(p.monitorUsername || p.monitor_username || '').toLowerCase();
+    const mId = Number(p.monitorId || p.monitor_id || 0);
+    const mName = String(p.monitorName || p.monitor_name || '').toLowerCase();
     const pSection = String(p.section || '').trim().toLowerCase();
     const pTrack = String(p.track || p.strand || '').trim().toLowerCase();
 
     if (teacherUser && pUser && pUser === teacherUser) return true;
     if (teacherId > 0 && pId > 0 && pId === teacherId) return true;
     if (teacherName && pName && pName === teacherName) return true;
+    if (teacherUser && mUser && mUser === teacherUser) return true;
+    if (teacherId > 0 && mId > 0 && mId === teacherId) return true;
+    if (teacherName && mName && mName === teacherName) return true;
     if (teacherSection && pSection && pSection === teacherSection) {
       const normT = teacherTrack.replace(/\s+/g, '');
       const normP = pTrack.replace(/\s+/g, '');

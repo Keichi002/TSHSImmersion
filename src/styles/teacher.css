@@ -2432,3 +2432,254 @@
 [data-theme='dark'] .tac-footer {
   border-top-color: #334155;
 }
+
+/* --------------------------------------------------------------------------
+   46. Teacher Add New Student Modal (.teacher-add-student-modal)
+   -------------------------------------------------------------------------- */
+.modal-content:has(.teacher-add-student-modal) {
+  max-width: min(620px, calc(100vw - 28px));
+  width: 100%;
+}
+
+.teacher-add-student-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.tas-info-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--c-info-bg, #eff6ff);
+  border: 1px solid var(--c-info-border, #bfdbfe);
+  color: var(--c-info, #1e40af);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tas-info-banner i {
+  font-size: 15px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.tas-autocomplete-wrap {
+  position: relative;
+}
+
+.tas-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tas-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.tas-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-text, #1e293b);
+}
+
+.tas-required {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.tas-locked-pill {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--c-text-muted, #64748b);
+}
+
+.tas-input-spinner-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.tas-input-spinner-wrap .form-input {
+  padding-right: 34px;
+}
+
+.tas-spinner-icon {
+  position: absolute;
+  right: 12px;
+  color: var(--c-info, #2563eb);
+  display: none;
+  pointer-events: none;
+}
+
+.tas-field .form-input[readonly] {
+  background: var(--c-surface-alt, #f8fafc);
+  color: var(--c-text-muted, #64748b);
+  cursor: not-allowed;
+}
+
+.tas-locked-card {
+  background: var(--c-surface-alt, #f8fafc);
+  border: 1px solid var(--c-border, #e2e8f0);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.tas-dropdown {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 210px;
+  overflow-y: auto;
+  background: var(--c-surface, #ffffff);
+  border: 1px solid var(--c-border-strong, #cbd5e1);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+  z-index: 1050;
+  margin-top: 4px;
+}
+
+.roster-autocomplete-row {
+  padding: 10px 14px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--c-border, #f1f5f9);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: var(--c-surface, #ffffff);
+  transition: background-color 0.15s ease;
+}
+
+.roster-autocomplete-row:last-child {
+  border-bottom: none;
+}
+
+.roster-autocomplete-row:hover {
+  background: var(--c-surface-alt, #f8fafc);
+}
+
+.roster-autocomplete-name {
+  color: var(--c-text, #1e293b);
+  font-size: 13.5px;
+  font-weight: 700;
+  display: block;
+}
+
+.roster-autocomplete-meta {
+  font-size: 12px;
+  color: var(--c-text-muted, #64748b);
+  margin-top: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.roster-autocomplete-lrn {
+  font-family: monospace;
+  color: var(--c-info, #2563eb);
+  font-weight: 600;
+}
+
+.roster-autocomplete-select {
+  font-size: 11px;
+  color: var(--c-info, #2563eb);
+  font-weight: 700;
+  background: var(--c-info-bg, rgba(37, 99, 235, 0.1));
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.tas-dropdown-empty {
+  padding: 12px 14px;
+  font-size: 12.5px;
+  color: var(--c-text-muted, #64748b);
+  background: var(--c-surface-alt, #fffbeb);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tas-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  margin-top: 4px;
+  border-top: 1px solid var(--c-border, #e2e8f0);
+}
+
+@media (max-width: 540px) {
+  .tas-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .tas-footer {
+    justify-content: stretch;
+  }
+  .tas-footer .btn {
+    flex: 1 1 auto;
+  }
+}
+
+[data-theme='dark'] .tas-info-banner {
+  background: rgba(37, 99, 235, 0.14);
+  border-color: rgba(96, 165, 250, 0.3);
+  color: #bfdbfe;
+}
+
+[data-theme='dark'] .tas-locked-card,
+[data-theme='dark'] .tas-dropdown,
+[data-theme='dark'] .roster-autocomplete-row {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+[data-theme='dark'] .roster-autocomplete-row:hover {
+  background: #1e293b;
+}
+
+[data-theme='dark'] .tas-field .form-input[readonly] {
+  background: #1e293b;
+  color: #94a3b8;
+}
+
+[data-theme='dark'] .tas-label,
+[data-theme='dark'] .roster-autocomplete-name {
+  color: #f1f5f9;
+}
+
+[data-theme='dark'] .tas-locked-pill,
+[data-theme='dark'] .roster-autocomplete-meta,
+[data-theme='dark'] .tas-dropdown-empty {
+  color: #94a3b8;
+}
+
+[data-theme='dark'] .tas-dropdown-empty {
+  background: rgba(245, 158, 11, 0.12);
+}
+
+[data-theme='dark'] .tas-footer {
+  border-top-color: #334155;
+}

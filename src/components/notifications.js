@@ -7,7 +7,7 @@ import {
   getAnnouncementById,
   markAnnouncementAsRead,
   getAnnouncementPriorityMeta
-} from '../storage/announcementStorage.js?v=20261129_v1';
+} from '../storage/announcementStorage.js?v=20261208_v6';
 import { getFlaggedAttendanceForStudentCached, getFlaggedAttendanceCache } from '../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { navigateToSection } from './navigation.js?v=20260922_v1';
 

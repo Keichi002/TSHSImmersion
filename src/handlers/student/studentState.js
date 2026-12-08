@@ -217,8 +217,24 @@ export async function syncStudentDataFromDatabase(currentUser, force = false) {
           user.company = comp;
           user.placement_status = 'assigned';
           user.placementStatus = 'assigned';
-          if (user.config?.sections?.Profile) user.config.sections.Profile.company = comp;
-          if (user.config?.sections?.Dashboard) user.config.sections.Dashboard.assignedIndustry = comp;
+          if (user.config?.sections?.Profile) {
+            const pSec = user.config.sections.Profile;
+            pSec.company = comp;
+            pSec.companyAddress = sp.company_address || sp.companyAddress || pSec.companyAddress || '';
+            pSec.industrySector = sp.industry_sector || sp.industrySector || sp.sector || pSec.industrySector || '';
+            pSec.companyContact = sp.company_contact || sp.companyContact || sp.company_email || pSec.companyContact || '';
+            pSec.workplaceSupervisor = sp.workplace_supervisor || sp.workplaceSupervisor || sp.supervisor_name || sp.supervisorName || sp.company_contact_person || sp.companyContactPerson || pSec.workplaceSupervisor || '';
+            pSec.supervisorContact = sp.supervisor_contact || sp.supervisorContact || sp.supervisor_email || sp.supervisorEmail || sp.company_contact || sp.companyContact || pSec.supervisorContact || '';
+            pSec.coordinator = sp.teacher_name || sp.teacherName || pSec.coordinator || '';
+            pSec.teacherAdviser = sp.teacher_name || sp.teacherName || pSec.teacherAdviser || '';
+            pSec.jobTitle = sp.job_title || sp.jobTitle || pSec.jobTitle || '';
+            pSec.jobDescription = sp.job_description || sp.jobDescription || pSec.jobDescription || '';
+            pSec.shiftStartTime = sp.shift_start_time || sp.shiftStartTime || pSec.shiftStartTime || '';
+          }
+          if (user.config?.sections?.Dashboard) {
+            user.config.sections.Dashboard.assignedIndustry = comp;
+            user.config.sections.Dashboard.assignedCoordinator = sp.teacher_name || sp.teacherName || user.config.sections.Dashboard.assignedCoordinator || '';
+          }
         } else {
           user.placement_status = 'unassigned';
           user.placementStatus = 'unassigned';

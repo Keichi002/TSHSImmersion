@@ -1,4 +1,4 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261208_v2';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261208_v6';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,
@@ -21,10 +21,10 @@ import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/s
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
-import { getAnnouncementsForRole, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20260922_v1';
+import { getAnnouncementsForRole, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20261208_v6';
 import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
-import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261205_v8';
+import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261208_v6';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
 import { renderUnifiedProfilePage } from '../../../components/profileEditor.js?v=20261208_v1';
@@ -156,48 +156,84 @@ export function renderStudentProfile(ctx = {}) {
       </section>
 
       <!-- Assigned Partner / Workplace Deployment -->
-      <section class="profile-card" style="padding:20px 22px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff; border-left:3px solid #2563eb;">
+      ${(() => {
+        const liveSp = (typeof window !== 'undefined' && window.__studentLiveProfile) ? window.__studentLiveProfile : {};
+        const compName = profile.company || liveSp.company_assignment || liveSp.companyAssignment || currentUser.companyAssignment || '';
+        const hasComp = Boolean(compName && !['not assigned', 'unassigned', 'none', 'null'].includes(String(compName).trim().toLowerCase()));
+        const compAddress = profile.companyAddress || liveSp.company_address || liveSp.companyAddress || '';
+        const compSector = profile.industrySector || liveSp.industry_sector || liveSp.industrySector || liveSp.sector || '';
+        const compSupervisor = profile.workplaceSupervisor || liveSp.workplace_supervisor || liveSp.workplaceSupervisor || liveSp.supervisor_name || liveSp.supervisorName || liveSp.company_contact_person || '';
+        const compSupContact = profile.supervisorContact || liveSp.supervisor_contact || liveSp.supervisorContact || liveSp.supervisor_email || liveSp.company_contact || '';
+        const compEmailContact = profile.companyContact || liveSp.company_contact || liveSp.company_email || '';
+        const compCoordinator = profile.coordinator || profile.teacherAdviser || liveSp.teacher_name || liveSp.teacherName || '';
+        const compTrack = profile.track || profile.strand || liveSp.track || liveSp.strand || '';
+        const jobTitle = profile.jobTitle || liveSp.job_title || liveSp.jobTitle || '';
+        const jobDesc = profile.jobDescription || liveSp.job_description || liveSp.jobDescription || '';
+        const shiftStartRaw = profile.shiftStartTime || liveSp.shift_start_time || '08:00:00';
+        const shiftEndRaw = profile.shiftEndTime || currentUser.shiftEndTime || '17:00:00';
+        const fmtShift = (t) => {
+          const m = String(t || '').match(/^(\d{1,2}):(\d{2})/);
+          if (!m) return t;
+          const h24 = parseInt(m[1], 10);
+          const ampm = h24 >= 12 ? 'PM' : 'AM';
+          const h12 = h24 % 12 || 12;
+          return `${String(h12).padStart(2, '0')}:${m[2]} ${ampm}`;
+        };
+        return `
+      <section class="profile-card" style="padding:20px 22px; border-radius:12px; border:1px solid var(--c-border, #e2e8f0); background:var(--c-surface, #ffffff); border-left:3px solid #2563eb;">
         <div class="section-heading-row" style="margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div style="display:flex; align-items:center; gap:8px;">
-            <div style="width:32px; height:32px; border-radius:8px; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; font-size:15.5px;">
+            <div style="width:32px; height:32px; border-radius:8px; background:var(--c-info-bg, #eff6ff); color:var(--c-info, #2563eb); display:flex; align-items:center; justify-content:center; font-size:15.5px;">
               <i class="fa-solid fa-building"></i>
             </div>
-            <h4 style="margin:0; font-size:16px; font-weight:700; color:#0f172a;">Assigned Partner Company</h4>
+            <h4 style="margin:0; font-size:16px; font-weight:700; color:var(--c-text, #0f172a);">Assigned Partner Company</h4>
           </div>
-          ${profile.company ? '<span class="student-badge student-badge-success">Active Placement</span>' : '<span class="student-badge student-badge-warning">Not Assigned</span>'}
+          ${hasComp ? '<span class="student-badge student-badge-success">Active Placement</span>' : '<span class="student-badge student-badge-warning">Not Assigned</span>'}
         </div>
-        ${profile.company ? `
+        ${hasComp ? `
         <div class="details-list" style="display:flex; flex-direction:column; gap:10px;">
-          <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
-            <dt style="color:#64748b; font-size:14.5px;">Company Name</dt>
-            <dd style="font-weight:700; color:#1e3a8a; font-size:15.5px;">${sanitizeHTML(profile.company)}</dd>
+          <div class="detail-item" style="display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--c-border, #f1f5f9);">
+            <dt style="color:var(--c-text-muted, #64748b); font-size:14.5px;">Company Name</dt>
+            <dd style="font-weight:700; color:var(--c-primary, #1e3a8a); font-size:15.5px; text-align:right;">${sanitizeHTML(compName)}</dd>
           </div>
-          <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
-            <dt style="color:#64748b; font-size:14.5px;">Company Address</dt>
-            <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML(profile.companyAddress || 'Not set')}</dd>
+          <div class="detail-item" style="display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--c-border, #f1f5f9);">
+            <dt style="color:var(--c-text-muted, #64748b); font-size:14.5px;">Company Address / Location</dt>
+            <dd style="font-weight:600; color:var(--c-text, #1e293b); text-align:right;">${sanitizeHTML(compAddress || 'Not set')}</dd>
           </div>
-          <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
-            <dt style="color:#64748b; font-size:14.5px;">Industry Supervisor</dt>
-            <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML(profile.workplaceSupervisor || 'Not set')}</dd>
+          ${compSector ? `
+          <div class="detail-item" style="display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--c-border, #f1f5f9);">
+            <dt style="color:var(--c-text-muted, #64748b); font-size:14.5px;">Industry / Sector</dt>
+            <dd style="font-weight:600; color:var(--c-text, #1e293b); text-align:right;">${sanitizeHTML(compSector)}</dd>
           </div>
-          <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
-            <dt style="color:#64748b; font-size:14.5px;">Supervisor Contact</dt>
-            <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML(profile.supervisorContact || 'Not set')}</dd>
+          ` : ''}
+          <div class="detail-item" style="display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--c-border, #f1f5f9);">
+            <dt style="color:var(--c-text-muted, #64748b); font-size:14.5px;">Industry Supervisor</dt>
+            <dd style="font-weight:600; color:var(--c-text, #1e293b); text-align:right;">${sanitizeHTML(compSupervisor || 'Not set')}</dd>
           </div>
-          <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
-            <dt style="color:#64748b; font-size:14.5px;">WI Coordinator</dt>
-            <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML(profile.coordinator || profile.teacherAdviser || 'Not set')}</dd>
+          <div class="detail-item" style="display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--c-border, #f1f5f9);">
+            <dt style="color:var(--c-text-muted, #64748b); font-size:14.5px;">Supervisor Contact</dt>
+            <dd style="font-weight:600; color:var(--c-text, #1e293b); text-align:right;">${sanitizeHTML(compSupContact || 'Not set')}</dd>
           </div>
-          <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0;">
-            <dt style="color:#64748b; font-size:14.5px;">Deployment Track</dt>
-            <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML(profile.track || profile.strand || 'Not set')}</dd>
+          ${compEmailContact && compEmailContact !== compSupContact ? `
+          <div class="detail-item" style="display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--c-border, #f1f5f9);">
+            <dt style="color:var(--c-text-muted, #64748b); font-size:14.5px;">Company Contact</dt>
+            <dd style="font-weight:600; color:var(--c-text, #1e293b); text-align:right;">${sanitizeHTML(compEmailContact)}</dd>
+          </div>
+          ` : ''}
+          <div class="detail-item" style="display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--c-border, #f1f5f9);">
+            <dt style="color:var(--c-text-muted, #64748b); font-size:14.5px;">WI Coordinator</dt>
+            <dd style="font-weight:600; color:var(--c-text, #1e293b); text-align:right;">${sanitizeHTML(compCoordinator || 'Not set')}</dd>
+          </div>
+          <div class="detail-item" style="display:flex; justify-content:space-between; gap:12px; padding:8px 0;">
+            <dt style="color:var(--c-text-muted, #64748b); font-size:14.5px;">Deployment Track</dt>
+            <dd style="font-weight:600; color:var(--c-text, #1e293b); text-align:right;">${sanitizeHTML(compTrack || 'Not set')}</dd>
           </div>
         </div>
         ` : '<p class="muted" style="margin:8px 0 0 0; font-size:15px;">No partner company assigned yet. Your coordinator will assign a company before your immersion begins.</p>'}
       </section>
 
       <!-- Job Description (Collapsible) -->
-      <section class="profile-card" style="padding:20px 22px; border-radius:12px; border:1px solid #e2e8f0; background:#ffffff;">
+      <section class="profile-card" style="padding:20px 22px; border-radius:12px; border:1px solid var(--c-border, #e2e8f0); background:var(--c-surface, #ffffff);">
         <button type="button"
           onclick="const body=document.getElementById('jobDescBody');const icon=document.getElementById('jobDescIcon');if(body.style.display==='none'){body.style.display='block';icon.classList.replace('fa-chevron-down','fa-chevron-up');}else{body.style.display='none';icon.classList.replace('fa-chevron-up','fa-chevron-down');}"
           style="width:100%; display:flex; justify-content:space-between; align-items:center; background:none; border:none; cursor:pointer; padding:0; text-align:left;">
@@ -206,25 +242,33 @@ export function renderStudentProfile(ctx = {}) {
               <i class="fa-solid fa-briefcase"></i>
             </div>
             <div>
-              <h4 style="margin:0; font-size:16px; font-weight:700; color:#0f172a;">Job Description</h4>
-              <p style="margin:0; font-size:13.5px; color:#64748b;">Your assigned duties and responsibilities at the partner company</p>
+              <h4 style="margin:0; font-size:16px; font-weight:700; color:var(--c-text, #0f172a);">Job Description</h4>
+              <p style="margin:0; font-size:13.5px; color:var(--c-text-muted, #64748b);">Your assigned duties and responsibilities at the partner company</p>
             </div>
           </div>
-          <i id="jobDescIcon" class="fa-solid fa-chevron-down" style="color:#64748b; font-size:15.5px;"></i>
+          <i id="jobDescIcon" class="fa-solid fa-chevron-down" style="color:var(--c-text-muted, #64748b); font-size:15.5px;"></i>
         </button>
-        <div id="jobDescBody" style="display:none; margin-top:16px; padding-top:16px; border-top:1px solid #f1f5f9;">
+        <div id="jobDescBody" style="display:none; margin-top:16px; padding-top:16px; border-top:1px solid var(--c-border, #f1f5f9);">
           <div class="details-list" style="display:flex; flex-direction:column; gap:10px;">
-            <div class="detail-item" style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f1f5f9;">
-              <dt style="color:#64748b; font-size:14.5px;">Required Shift Schedule</dt>
-              <dd style="font-weight:600; color:#1e293b;">${sanitizeHTML(profile.shiftStartTime || '08:00 AM')} - 05:00 PM (Monday - Friday)</dd>
+            ${jobTitle ? `
+            <div class="detail-item" style="display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--c-border, #f1f5f9);">
+              <dt style="color:var(--c-text-muted, #64748b); font-size:14.5px;">Assigned Role / Title</dt>
+              <dd style="font-weight:600; color:var(--c-text, #1e293b); text-align:right;">${sanitizeHTML(jobTitle)}</dd>
+            </div>
+            ` : ''}
+            <div class="detail-item" style="display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--c-border, #f1f5f9);">
+              <dt style="color:var(--c-text-muted, #64748b); font-size:14.5px;">Required Shift Schedule</dt>
+              <dd style="font-weight:600; color:var(--c-text, #1e293b); text-align:right;">${sanitizeHTML(fmtShift(shiftStartRaw))} - ${sanitizeHTML(fmtShift(shiftEndRaw))} (Monday - Friday)</dd>
             </div>
             <div style="padding:10px 0;">
-              <dt style="color:#64748b; font-size:14.5px; font-weight:600; display:block; margin-bottom:6px;">Assigned Duties & Responsibilities</dt>
-              <dd style="color:#1e293b; font-size:15px; line-height:1.6;">${sanitizeHTML(profile.jobDescription || 'Your specific duties and responsibilities will be defined by your Industry Supervisor upon deployment. They will align with your track and strand.')}</dd>
+              <dt style="color:var(--c-text-muted, #64748b); font-size:14.5px; font-weight:600; display:block; margin-bottom:6px;">Assigned Duties & Responsibilities</dt>
+              <dd style="color:var(--c-text, #1e293b); font-size:15px; line-height:1.6;">${sanitizeHTML(jobDesc || 'Your specific duties and responsibilities will be defined by your Industry Supervisor upon deployment. They will align with your track and strand.')}</dd>
             </div>
           </div>
         </div>
       </section>
+      `;
+      })()}
     </div>
   `;
 

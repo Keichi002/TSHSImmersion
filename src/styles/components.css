@@ -1340,6 +1340,10 @@ td .btn,
   max-width: min(980px, calc(100vw - 32px));
   width: 100%;
 }
+.modal-content:has(.supervisor-dossier) {
+  max-width: min(820px, calc(100vw - 28px));
+  width: 100%;
+}
 @keyframes modalIn {
   from {
     opacity: 0;
@@ -1368,7 +1372,8 @@ td .btn,
   color: var(--c-text, #0f172a);
   margin: 0;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
   letter-spacing: -0.01em;
 }
 .modal-close {

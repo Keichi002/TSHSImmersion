@@ -3,7 +3,7 @@ import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20260
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20260921_v2';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260921_v2';
 import { saveToQueue, STORES } from '../../storage/offlineDB.js?v=20260921_v2';
-import { studentState } from './studentState.js?v=20261208_v2';
+import { studentState } from './studentState.js?v=20261208_v6';
 import { getStudentRenderedHours } from './studentHelpers.js?v=20261127_v6';
 
 function showNeedHelpModal(currentUser) {
@@ -940,55 +940,58 @@ export async function viewStudentInfoSheet(studentId, studentName = 'Student', m
     }
 
     const s = data.data.sheet;
+    const sheetDisplayName = s.name || studentName;
     const viewHtml = `
-      <div style="display:flex; flex-direction:column; gap:16px; max-height:75vh; overflow-y:auto; padding:4px 6px;">
-        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px 16px; display:flex; justify-content:space-between; align-items:center;">
-          <div>
-            <h4 style="margin:0; font-size:16px; color:#1e293b; font-weight:700;">${sanitizeHTML(s.name || studentName)}</h4>
-            <span style="font-size:13.5px; color:#64748b;">Submitted: ${sanitizeHTML(s.submitted_at || 'Recorded')}</span>
+      <div style="max-height:75vh; overflow-y:auto; padding:4px 6px;">
+        <div id="studentInfoSheetPrintContent" data-student-name="${sanitizeHTML(sheetDisplayName)}" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="sis-print-card" style="background:var(--c-surface-alt, #f8fafc); border:1px solid var(--c-border, #e2e8f0); border-radius:10px; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+            <div>
+              <h4 style="margin:0; font-size:16px; color:var(--c-text, #1e293b); font-weight:700;">${sanitizeHTML(sheetDisplayName)}</h4>
+              <span style="font-size:13.5px; color:var(--c-text-muted, #64748b);">Submitted: ${sanitizeHTML(s.submitted_at || 'Recorded')}</span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-small sis-no-print" onclick="window.printStudentInfoSheet()" style="display:inline-flex; align-items:center; gap:6px; font-size:13.5px;">
+              <i class="fa-solid fa-print"></i> Print
+            </button>
           </div>
-          <button type="button" class="btn btn-secondary btn-small" onclick="window.print()" style="display:inline-flex; align-items:center; gap:6px; font-size:13.5px;">
-            <i class="fa-solid fa-print"></i> Print
-          </button>
-        </div>
 
-        <div style="border:1px solid #e2e8f0; border-radius:10px; padding:16px; background:#fff;">
-          <h5 style="margin:0 0 10px 0; font-size:14.5px; font-weight:700; color:#1e3a8a;">I. PERSONAL &amp; FAMILY INFORMATION</h5>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; font-size:14px;">
-            <div><strong>Date of Birth:</strong> ${sanitizeHTML(s.date_of_birth || 'N/A')}</div>
-            <div><strong>Age:</strong> ${sanitizeHTML(s.age || 'N/A')}</div>
-            <div><strong>Sex:</strong> ${sanitizeHTML(s.sex || 'N/A')}</div>
-            <div><strong>Civil Status:</strong> ${sanitizeHTML(s.civil_status || 'N/A')}</div>
-            <div><strong>Place of Birth:</strong> ${sanitizeHTML(s.place_of_birth || 'N/A')}</div>
-            <div><strong>Father:</strong> ${sanitizeHTML(s.father_name || 'N/A')}</div>
-            <div><strong>Mother:</strong> ${sanitizeHTML(s.mother_name || 'N/A')}</div>
-            <div><strong>Guardian:</strong> ${sanitizeHTML(s.guardian_name || 'N/A')}</div>
-            <div><strong>Email:</strong> ${sanitizeHTML(s.email_address || 'N/A')}</div>
-            <div><strong>Cellphone:</strong> ${sanitizeHTML(s.cellphone_number || 'N/A')}</div>
-            <div><strong>Religion:</strong> ${sanitizeHTML(s.religion || 'N/A')}</div>
-            <div><strong>Allergies:</strong> ${sanitizeHTML(s.allergies || 'N/A')}</div>
-            <div><strong>Hobbies:</strong> ${sanitizeHTML(s.hobbies || 'N/A')}</div>
-            <div style="grid-column:1 / -1;"><strong>Address:</strong> ${sanitizeHTML(s.permanent_address || 'N/A')}</div>
+          <div class="sis-print-card" style="border:1px solid var(--c-border, #e2e8f0); border-radius:10px; padding:16px; background:var(--c-surface, #ffffff);">
+            <h5 style="margin:0 0 10px 0; font-size:14.5px; font-weight:700; color:#1e3a8a;">I. PERSONAL &amp; FAMILY INFORMATION</h5>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; font-size:14px;">
+              <div><strong>Date of Birth:</strong> ${sanitizeHTML(s.date_of_birth || 'N/A')}</div>
+              <div><strong>Age:</strong> ${sanitizeHTML(s.age || 'N/A')}</div>
+              <div><strong>Sex:</strong> ${sanitizeHTML(s.sex || 'N/A')}</div>
+              <div><strong>Civil Status:</strong> ${sanitizeHTML(s.civil_status || 'N/A')}</div>
+              <div><strong>Place of Birth:</strong> ${sanitizeHTML(s.place_of_birth || 'N/A')}</div>
+              <div><strong>Father:</strong> ${sanitizeHTML(s.father_name || 'N/A')}</div>
+              <div><strong>Mother:</strong> ${sanitizeHTML(s.mother_name || 'N/A')}</div>
+              <div><strong>Guardian:</strong> ${sanitizeHTML(s.guardian_name || 'N/A')}</div>
+              <div><strong>Email:</strong> ${sanitizeHTML(s.email_address || 'N/A')}</div>
+              <div><strong>Cellphone:</strong> ${sanitizeHTML(s.cellphone_number || 'N/A')}</div>
+              <div><strong>Religion:</strong> ${sanitizeHTML(s.religion || 'N/A')}</div>
+              <div><strong>Allergies:</strong> ${sanitizeHTML(s.allergies || 'N/A')}</div>
+              <div><strong>Hobbies:</strong> ${sanitizeHTML(s.hobbies || 'N/A')}</div>
+              <div style="grid-column:1 / -1;"><strong>Address:</strong> ${sanitizeHTML(s.permanent_address || 'N/A')}</div>
+            </div>
           </div>
-        </div>
 
-        <div style="border:1px solid #e2e8f0; border-radius:10px; padding:16px; background:#fff;">
-          <h5 style="margin:0 0 10px 0; font-size:14.5px; font-weight:700; color:#d97706;">II. REFLECTIONS &amp; IMMERSION PREPAREDNESS</h5>
-          <div style="display:flex; flex-direction:column; gap:10px; font-size:14px;">
-            <div><strong>Extra-curricular Activities:</strong><p style="margin:2px 0 0 0; color:#475569;">${sanitizeHTML(s.extracurricular_activities || 'None specified')}</p></div>
-            <div><strong>One word or object describing yourself:</strong><p style="margin:2px 0 0 0; color:#475569;">${sanitizeHTML(s.self_description_word || 'None specified')}</p></div>
-            <div><strong>Memorable subject/class &amp; why:</strong><p style="margin:2px 0 0 0; color:#475569;">${sanitizeHTML(s.memorable_subject || 'None specified')}</p></div>
-            <div><strong>Career path:</strong><p style="margin:2px 0 0 0; color:#475569;">${sanitizeHTML(s.career_path || 'None specified')}</p></div>
-            <div><strong>Philosophy in life:</strong><p style="margin:2px 0 0 0; color:#475569;">${sanitizeHTML(s.life_philosophy || 'None specified')}</p></div>
-            <div><strong>Plans to go abroad:</strong><p style="margin:2px 0 0 0; color:#475569;">${sanitizeHTML(s.abroad_plans || 'None specified')}</p></div>
-            <div><strong>Dreams &amp; ambitions:</strong><p style="margin:2px 0 0 0; color:#475569;">${sanitizeHTML(s.dreams_ambitions || 'None specified')}</p></div>
-            <div><strong>Plan to achieve goals:</strong><p style="margin:2px 0 0 0; color:#475569;">${sanitizeHTML(s.ambition_plan || 'None specified')}</p></div>
-            <div><strong>Immersion expectations &amp; apprehensions:</strong><p style="margin:2px 0 0 0; color:#475569;">${sanitizeHTML(s.immersion_expectations || 'None specified')}</p></div>
+          <div class="sis-print-card" style="border:1px solid var(--c-border, #e2e8f0); border-radius:10px; padding:16px; background:var(--c-surface, #ffffff);">
+            <h5 style="margin:0 0 10px 0; font-size:14.5px; font-weight:700; color:#d97706;">II. REFLECTIONS &amp; IMMERSION PREPAREDNESS</h5>
+            <div style="display:flex; flex-direction:column; gap:10px; font-size:14px;">
+              <div><strong>Extra-curricular Activities:</strong><p style="margin:2px 0 0 0; color:var(--c-text-muted, #475569);">${sanitizeHTML(s.extracurricular_activities || 'None specified')}</p></div>
+              <div><strong>One word or object describing yourself:</strong><p style="margin:2px 0 0 0; color:var(--c-text-muted, #475569);">${sanitizeHTML(s.self_description_word || 'None specified')}</p></div>
+              <div><strong>Memorable subject/class &amp; why:</strong><p style="margin:2px 0 0 0; color:var(--c-text-muted, #475569);">${sanitizeHTML(s.memorable_subject || 'None specified')}</p></div>
+              <div><strong>Career path:</strong><p style="margin:2px 0 0 0; color:var(--c-text-muted, #475569);">${sanitizeHTML(s.career_path || 'None specified')}</p></div>
+              <div><strong>Philosophy in life:</strong><p style="margin:2px 0 0 0; color:var(--c-text-muted, #475569);">${sanitizeHTML(s.life_philosophy || 'None specified')}</p></div>
+              <div><strong>Plans to go abroad:</strong><p style="margin:2px 0 0 0; color:var(--c-text-muted, #475569);">${sanitizeHTML(s.abroad_plans || 'None specified')}</p></div>
+              <div><strong>Dreams &amp; ambitions:</strong><p style="margin:2px 0 0 0; color:var(--c-text-muted, #475569);">${sanitizeHTML(s.dreams_ambitions || 'None specified')}</p></div>
+              <div><strong>Plan to achieve goals:</strong><p style="margin:2px 0 0 0; color:var(--c-text-muted, #475569);">${sanitizeHTML(s.ambition_plan || 'None specified')}</p></div>
+              <div><strong>Immersion expectations &amp; apprehensions:</strong><p style="margin:2px 0 0 0; color:var(--c-text-muted, #475569);">${sanitizeHTML(s.immersion_expectations || 'None specified')}</p></div>
+            </div>
           </div>
-        </div>
 
-        <div style="display:flex; justify-content:flex-end; padding-top:6px;">
-          <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
+          <div class="sis-no-print" style="display:flex; justify-content:flex-end; padding-top:6px;">
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
+          </div>
         </div>
       </div>
     `;
@@ -1000,6 +1003,62 @@ export async function viewStudentInfoSheet(studentId, studentName = 'Student', m
     closeModal();
   }
 }
+
+export function printStudentInfoSheet() {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  const source = document.getElementById('studentInfoSheetPrintContent');
+  if (!source) {
+    window.print();
+    return;
+  }
+
+  let printArea = document.getElementById('sisPrintArea');
+  if (!printArea) {
+    printArea = document.createElement('div');
+    printArea.id = 'sisPrintArea';
+    document.body.appendChild(printArea);
+  }
+
+  const clone = source.cloneNode(true);
+  clone.removeAttribute('id');
+  clone.querySelectorAll('.sis-no-print, button').forEach(el => el.remove());
+
+  const printedDate = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const headerEl = document.createElement('div');
+  headerEl.style.cssText = 'text-align:center; margin-bottom:14px; border-bottom:2px solid #182f4c; padding-bottom:10px;';
+  headerEl.innerHTML = `
+    <div style="font-size:12px; font-weight:700; text-transform:uppercase; color:#64748b; letter-spacing:0.05em;">Republic of the Philippines &bull; Department of Education</div>
+    <div style="font-size:16px; font-weight:800; color:#182f4c; margin:2px 0;">TAGOLOAN SENIOR HIGH SCHOOL</div>
+    <div style="font-size:13.5px; font-weight:700; color:#0f172a; margin-top:4px; text-transform:uppercase;">Student Information Sheet — Work Immersion</div>
+    <div style="font-size:11.5px; color:#64748b; margin-top:4px;">Printed: ${sanitizeHTML(printedDate)}</div>
+  `;
+
+  printArea.innerHTML = '';
+  printArea.appendChild(headerEl);
+  printArea.appendChild(clone);
+
+  const cleanup = () => {
+    try {
+      document.body.classList.remove('printing-student-info-sheet');
+      const area = document.getElementById('sisPrintArea');
+      if (area) area.remove();
+    } catch (e) {}
+  };
+
+  document.body.classList.remove('admin-printing');
+  document.body.classList.add('printing-student-info-sheet');
+  window.addEventListener('afterprint', cleanup, { once: true });
+  setTimeout(cleanup, 4000);
+  setTimeout(() => {
+    try {
+      window.print();
+    } catch (err) {
+      cleanup();
+      showToast('Unable to open print dialog.', 'error');
+    }
+  }, 60);
+}
+window.printStudentInfoSheet = printStudentInfoSheet;
 window.viewStudentInfoSheet = viewStudentInfoSheet;
 
 

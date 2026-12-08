@@ -8,16 +8,16 @@ import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, upd
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../storage/transferStorage.js';
 import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../storage/evaluationStorage.js?v=20261207_v24';
-import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20260921_v2';
+import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20261208_v6';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
 import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261208_v4';
-import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261123_v2';
+import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261208_v6';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack,
   openAcademicStudentsModal, printAcademicAdvisoryList
-} from './adminModals.js?v=20261206_v16';
+} from './adminModals.js?v=20261208_v6';
 import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261208_v1';
 import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261208_v4';
 import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261208_v3';
@@ -527,63 +527,11 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
           const cells = tr ? Array.from(tr.querySelectorAll('td')).map(td => td.textContent.trim()) : [];
           const partnerId = button.dataset.partnerId || tr?.dataset?.rowId || '';
           const companyName = button.dataset.companyName || cells[0] || 'Partner Industry';
-          Promise.all([getAllPartners(), getAllUsers()]).then(([partners, allUsers]) => {
-            const p = (partners || []).find(x => (partnerId && String(x.id) === String(partnerId)) || String(x.companyName || x.company_name || '').trim().toLowerCase() === companyName.toLowerCase()) || {};
-            const comp = p.companyName || p.company_name || cells[0] || companyName;
-            const moaTitle = p.moaTitle || p.agreement_title || 'Work Immersion Partnership Agreement';
-            const sy = p.schoolYear || '2026-2027';
-            const status = p.moaStatus || p.moa_status || cells[7] || 'Active';
-
-            const assignedStudents = (allUsers || []).filter(u =>
-              String(u.role || '').toLowerCase() === 'student' &&
-              String(u.companyAssignment || u.company || '').trim().toLowerCase() === comp.trim().toLowerCase()
-            );
-
-            openInteractiveModal(`MOA Details — ${escapeHtml(comp)}`, `
-              <div class="admin-modal-body">
-                <h4>MOA Details</h4>
-                <p>Memorandum of Agreement for <strong>${escapeHtml(comp)}</strong>.</p>
-                <div class="admin-status-box">
-                  <strong>Contract Title: ${escapeHtml(moaTitle)}</strong>
-                  <span>School Year: ${escapeHtml(sy)}</span>
-                  <span>Status: <strong>${escapeHtml(status)}</strong></span>
-                  <span>Assigned Students: <strong>${assignedStudents.length}</strong></span>
-                </div>
-                <div class="admin-action-row" style="margin-top:12px;">
-                  <button class="admin-btn admin-btn-primary" type="button" data-admin-moa-students>View Assigned Students (${assignedStudents.length})</button>
-                  <button class="admin-btn admin-btn-secondary" type="button" data-admin-cancel-modal>Close</button>
-                </div>
-              </div>
-            `, () => {
-              document.querySelector('[data-admin-moa-students]')?.addEventListener('click', () => {
-                const studentListHtml = assignedStudents.length > 0
-                  ? assignedStudents.map(s => {
-                      const name = s.fullName || s.full_name || s.username || 'Student';
-                      const strand = s.strand || s.section || 'Student Intern';
-                      return `<article class="admin-stack-item"><div><strong>${escapeHtml(name)}</strong><p>${escapeHtml(strand)} &bull; ${escapeHtml(comp)}</p></div></article>`;
-                    }).join('')
-                  : '<p style="color:#64748b; font-style:italic; padding:12px 0;">No students currently assigned to this company.</p>';
-
-                openInteractiveModal(`Assigned Students — ${escapeHtml(comp)}`, `
-                  <div class="admin-modal-body">
-                    <h4>Students Assigned to ${escapeHtml(comp)}</h4>
-                    <div class="admin-stack-list">
-                      ${studentListHtml}
-                    </div>
-                    <div class="admin-action-row" style="margin-top:12px;">
-                      <button class="admin-btn admin-btn-secondary" type="button" data-admin-cancel-modal>Close</button>
-                    </div>
-                  </div>
-                `, () => {
-                  document.querySelector('[data-admin-cancel-modal]')?.addEventListener('click', closeModal);
-                });
-              });
-              document.querySelector('[data-admin-cancel-modal]')?.addEventListener('click', closeModal);
-            });
-          });
+          if (typeof window.adminViewMoaModal === 'function') {
+            window.adminViewMoaModal(partnerId, companyName);
+          }
           break;
         }
-          break;
         case 'edit-industry': {
           const tr = button.closest('tr');
           const cells = tr ? Array.from(tr.querySelectorAll('td')).map(td => td.textContent.trim()) : [];
@@ -1135,8 +1083,9 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
           const rowPriority = cells[2] || 'General Notice';
           const rowStatus = cells[3] || 'Published';
 
-          getAllAnnouncements().then(anns => {
-            const match = anns.find(a => a.title.trim().toLowerCase() === rowTitle.trim().toLowerCase());
+          getAllAnnouncements(currentUser).then(anns => {
+            const systemAnns = (anns || []).filter(a => !['teacher', 'teacher_adviser', 'teacher_monitor', 'adviser', 'monitor'].includes(String(a?.authorRole || a?.author_role || '').toLowerCase()));
+            const match = systemAnns.find(a => a.title.trim().toLowerCase() === rowTitle.trim().toLowerCase());
             openAnnouncementForm('edit', {
               id: match ? match.id : null,
               title: match ? match.title : rowTitle,
@@ -1170,7 +1119,8 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
                   await deleteAnnouncement(annId, currentUser);
                 } else {
                   const anns = await getAllAnnouncements(currentUser);
-                  const target = anns.find(a => a.title.trim().toLowerCase() === annTitle.trim().toLowerCase());
+                  const systemAnns = (anns || []).filter(a => !['teacher', 'teacher_adviser', 'teacher_monitor', 'adviser', 'monitor'].includes(String(a?.authorRole || a?.author_role || '').toLowerCase()));
+                  const target = systemAnns.find(a => a.title.trim().toLowerCase() === annTitle.trim().toLowerCase());
                   if (target?.id) {
                     deletedId = target.id;
                     await deleteAnnouncement(target.id, currentUser);
@@ -1606,7 +1556,7 @@ export async function ensureDatabaseReady(force = false) {
       getAllTransfers().catch(() => []),
       getAllDtrRecords().catch(() => []),
       getAllEvaluations().catch(() => []),
-      getAllAnnouncements().catch(() => []),
+      getAllAnnouncements(user).catch(() => []),
       getAllAcademicRecords(force).catch(() => [])
     ]);
     if (mySyncToken !== ensureSyncToken) {
@@ -1861,11 +1811,14 @@ export async function ensureDatabaseReady(force = false) {
       ];
     }
 
-    // 9. Populate System Announcements
+    // 9. Populate System Announcements (exclude teacher-authored announcements; those remain visible in Audit Logs only)
     if (user.config?.sections?.['System Announcements']) {
+      const systemAnnouncements = (announcements || []).filter(
+        a => !['teacher', 'teacher_adviser', 'teacher_monitor', 'adviser', 'monitor'].includes(String(a?.authorRole || a?.author_role || '').toLowerCase())
+      );
       user.config.sections['System Announcements'].table = {
         columns: ['Title', 'Target Audience', 'Priority', 'Status', 'Created', 'Action'],
-        rows: (announcements || []).map(a => {
+        rows: systemAnnouncements.map(a => {
           const r = [
             a.title || 'Announcement',
             a.audience || 'All',
@@ -1880,10 +1833,10 @@ export async function ensureDatabaseReady(force = false) {
         })
       };
       user.config.sections['System Announcements'].summaryCards = [
-        { icon: 'announcements', label: 'Total Announcements', value: String(announcements.length) },
-        { icon: 'students', label: 'Broadcast to Students', value: String(announcements.filter(a => a.audience === 'Students' || a.audience === 'All').length) },
-        { icon: 'teachers', label: 'Broadcast to Teachers', value: String(announcements.filter(a => a.audience === 'Teachers' || a.audience === 'All').length) },
-        { icon: 'factory', label: 'Broadcast to Supervisors', value: String(announcements.filter(a => a.audience === 'Supervisors' || a.audience === 'All').length) }
+        { icon: 'announcements', label: 'Total Announcements', value: String(systemAnnouncements.length) },
+        { icon: 'students', label: 'Broadcast to Students', value: String(systemAnnouncements.filter(a => a.audience === 'Students' || a.audience === 'All').length) },
+        { icon: 'teachers', label: 'Broadcast to Teachers', value: String(systemAnnouncements.filter(a => a.audience === 'Teachers' || a.audience === 'All').length) },
+        { icon: 'factory', label: 'Broadcast to Supervisors', value: String(systemAnnouncements.filter(a => a.audience === 'Supervisors' || a.audience === 'All').length) }
       ];
     }
 
@@ -1935,20 +1888,10 @@ export async function ensureDatabaseReady(force = false) {
       ];
     }
 
-    // 11. Populate Settings
+    // 11. Settings section is automated (theme + shift schedule)
     if (user.config?.sections?.['Settings']) {
-      user.config.sections['Settings'].summaryCards = [
-        { icon: 'calendar', label: 'Academic Year', value: '2026-2027' },
-        { icon: 'clock', label: 'Required Hours', value: '80 hrs' },
-        { icon: 'box', label: 'Required Documents', value: '7 Items' },
-        { icon: 'bell', label: 'Notifications', value: 'Enabled' }
-      ];
-      user.config.sections['Settings'].settings = [
-        { label: 'System settings', value: 'Configured' },
-        { label: 'Academic year', value: '2026-2027' },
-        { label: 'Work hour requirement', value: '80 hours' },
-        { label: 'Required documents', value: 'Resume, MOA, DTR, Evaluation, Endorsement' }
-      ];
+      user.config.sections['Settings'].summaryCards = [];
+      user.config.sections['Settings'].settings = [];
     }
   } catch (err) {
     console.warn('Unable to sync admin workspace with SQL database:', err);

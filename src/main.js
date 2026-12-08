@@ -1,8 +1,8 @@
 import studentConfig from './config/student.js?v=20261128_v2';
 import teacherConfig from './config/teacher.js?v=20261127_v2';
 import monitorConfig from './config/monitor.js?v=20261127_v2';
-import supervisorConfig from './config/supervisor.js?v=20261127_v2';
-import adminConfig from './config/admin.js?v=20261206_v5';
+import supervisorConfig from './config/supervisor.js?v=20261208_v6';
+import adminConfig from './config/admin.js?v=20261208_v6';
 import { BRIDGE_EVENTS, onBridgeEvent } from './storage/connectivityBridge.js?v=20261208_v4';
 
 
@@ -17,20 +17,20 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261208_v5';
+} from './handlers/studentHandler.js?v=20261208_v6';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase
-} from './handlers/teacherHandler.js?v=20261208_v4';
+} from './handlers/teacherHandler.js?v=20261208_v6';
 
 import {
   handleSupervisorAction,
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261207_v24';
+} from './handlers/supervisorHandler.js?v=20261208_v6';
 
 import {
   handleAdminAction,
@@ -39,8 +39,8 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261208_v4';
-import './handlers/admin/adminExports.js?v=20261128_v4';
+} from './handlers/adminHandler.js?v=20261208_v6';
+import './handlers/admin/adminExports.js?v=20261208_v6';
 
 import {
   initNavigation,

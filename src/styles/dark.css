@@ -227,6 +227,7 @@
 [data-theme='dark'] input[type='text'].form-input,
 [data-theme='dark'] input[type='password'].form-input,
 [data-theme='dark'] input[type='email'].form-input,
+[data-theme='dark'] input[type='number'].form-input,
 [data-theme='dark'] input[type='date'].form-input,
 [data-theme='dark'] input[type='time'].form-input,
 [data-theme='dark'] input[type='file'].form-input,

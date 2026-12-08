@@ -328,10 +328,19 @@ export function printTableReport(columns, rows, filenamePrefix = 'report', title
   }
 
   if (typeof window !== 'undefined' && typeof window.print === 'function') {
+    const cleanupAdminPrint = () => {
+      try {
+        document.body.classList.remove('admin-printing');
+      } catch (e) {}
+    };
     setTimeout(() => {
       try {
+        document.body.classList.add('admin-printing');
+        window.addEventListener('afterprint', cleanupAdminPrint, { once: true });
+        setTimeout(cleanupAdminPrint, 3000);
         window.print();
       } catch (err) {
+        cleanupAdminPrint();
         console.error('Print error:', err);
       }
     }, 100);
@@ -621,10 +630,19 @@ export function printSingleRecordReport(recordTitle, details = []) {
   `;
 
   if (typeof window !== 'undefined' && typeof window.print === 'function') {
+    const cleanupAdminPrint = () => {
+      try {
+        document.body.classList.remove('admin-printing');
+      } catch (e) {}
+    };
     setTimeout(() => {
       try {
+        document.body.classList.add('admin-printing');
+        window.addEventListener('afterprint', cleanupAdminPrint, { once: true });
+        setTimeout(cleanupAdminPrint, 3000);
         window.print();
       } catch (err) {
+        cleanupAdminPrint();
         console.error('Print error:', err);
       }
     }, 100);

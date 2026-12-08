@@ -1,4 +1,4 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261208_v2';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261208_v6';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,
@@ -22,10 +22,10 @@ import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/s
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
-import { getAnnouncementsForRole, getInboxAnnouncements, getAnnouncementPriorityMeta } from '../../../storage/announcementStorage.js?v=20261129_v1';
+import { getAnnouncementsForRole, getInboxAnnouncements, getAnnouncementPriorityMeta } from '../../../storage/announcementStorage.js?v=20261208_v6';
 import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
-import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261205_v8';
+import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261208_v6';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20260922_v1';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20260922_v1';
 

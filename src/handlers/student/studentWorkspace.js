@@ -1,4 +1,4 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from './studentState.js?v=20261208_v2';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from './studentState.js?v=20261208_v6';
 import { getHoursFromRange, areAllRequirementsApproved, areAllRequirementsSubmitted, getCurrentImmersionDay, getDocumentSummary, resolveAttendanceShiftInfo, formatTime, getLocalDateYYYYMMDD } from './studentHelpers.js?v=20261128_v11';
 import { sanitizeHTML, showToast } from '../../utils/security.js?v=20261208_v1';
 import { avatarDataUri } from '../../utils/icons.js?v=20260922_v1';
@@ -8,7 +8,7 @@ import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20261
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20261205_v5';
 
 import { renderStudentDashboard, renderStudentExecutiveOverview } from './sections/studentDashboardSection.js?v=20261208_v2';
-import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261206_v2';
+import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261208_v6';
 import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261205_v8';
 import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261208_v2';
 import { renderStudentReports } from './sections/studentJournalSection.js?v=20261208_v4';
@@ -134,6 +134,13 @@ function renderStudentWorkspace(user = null, sec = null, shouldFetch = false) {
           prof.guardianContact = sp.guardian_contact || sp.guardianContact || prof.guardianContact || '';
           prof.coordinator = sp.teacher_name || sp.teacherName || prof.coordinator || '';
           prof.teacherAdviser = sp.teacher_name || sp.teacherName || prof.teacherAdviser || '';
+          prof.companyAddress = sp.company_address || sp.companyAddress || prof.companyAddress || '';
+          prof.industrySector = sp.industry_sector || sp.industrySector || sp.sector || prof.industrySector || '';
+          prof.companyContact = sp.company_contact || sp.companyContact || sp.company_email || prof.companyContact || '';
+          prof.workplaceSupervisor = sp.workplace_supervisor || sp.workplaceSupervisor || sp.supervisor_name || sp.supervisorName || sp.company_contact_person || sp.companyContactPerson || prof.workplaceSupervisor || '';
+          prof.supervisorContact = sp.supervisor_contact || sp.supervisorContact || sp.supervisor_email || sp.supervisorEmail || sp.company_contact || sp.companyContact || prof.supervisorContact || '';
+          prof.jobTitle = sp.job_title || sp.jobTitle || prof.jobTitle || '';
+          prof.jobDescription = sp.job_description || sp.jobDescription || prof.jobDescription || '';
           // Strict database photo authority: student photo must come from their verified DB profile
           const dbPhoto = (sp.photo && !sp.photo.includes('TEST_') && (!sp.photo.startsWith('data:image') || sp.photo.length >= 100)) ? sp.photo : '';
           const dbFacePhoto = (sp.face_photo && !sp.face_photo.includes('TEST_') && (!sp.face_photo.startsWith('data:image') || sp.face_photo.length >= 100)) ? sp.face_photo : '';

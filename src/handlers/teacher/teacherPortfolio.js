@@ -25,7 +25,7 @@ import {
   getTeacherAdvisoryStudentsWithAccounts,
   getTeacherAdvisoryClearedInterns,
   getTeacherStudentRenderedHours
-} from './teacherData.js?v=20261208_v3';
+} from './teacherData.js?v=20261208_v6';
 import { BRIDGE_EVENTS, emitBridgeEvent } from '../../storage/connectivityBridge.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 

@@ -1,13 +1,13 @@
 import { sanitizeHTML } from '../../../utils/security.js?v=20261208_v1';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260921_v2';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
-import { getAnnouncementsForRole } from '../../../storage/announcementStorage.js?v=20261128_v7';
+import { getAnnouncementsForRole } from '../../../storage/announcementStorage.js?v=20261208_v6';
 import {
   getAttendanceRecords,
   getStudentEvaluations,
   getTeacherAdvisoryStudentNames,
   getTeacherStudentRenderedHours
-} from '../teacherData.js?v=20261208_v3';
+} from '../teacherData.js?v=20261208_v6';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherExecutiveOverview(currentUser, sectionData) {

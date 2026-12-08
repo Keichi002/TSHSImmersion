@@ -2,7 +2,7 @@ import { sanitizeHTML } from '../../utils/security.js?v=20261208_v1';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
-import { getAnnouncementsForRole } from '../../storage/announcementStorage.js?v=20261128_v7';
+import { getAnnouncementsForRole } from '../../storage/announcementStorage.js?v=20261208_v6';
 import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261208_v3';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
 import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261206_v15';
@@ -128,26 +128,7 @@ function renderDashboardOverview(currentUser) {
     });
   }
 
-  // 1. Pending DTR records
-  const pendingDtrGroup = {};
-  supervisorState.dtrRecords.forEach(r => {
-    if (String(r.verificationStatus || '').toLowerCase() === 'pending') {
-      const sName = r.studentName || 'Student Intern';
-      pendingDtrGroup[sName] = (pendingDtrGroup[sName] || 0) + 1;
-    }
-  });
-  Object.entries(pendingDtrGroup).forEach(([sName, count]) => {
-    attentionItems.push({
-      student: sName,
-      type: 'dtr',
-      title: `${count} Unverified DTR Shift Log${count > 1 ? 's' : ''}`,
-      detail: `Shift logs submitted by ${sanitizeHTML(sName)} require supervisor verification to credit hours.`,
-      actionLabel: 'Verify DTR',
-      actionFn: "window.supervisorFilterDtrForStudent('')",
-      icon: 'clipboard-check',
-      badgeClass: 'supervisor-badge-warning'
-    });
-  });
+  // 1. Journal review & evaluation reminders (DTR is view-only for supervisors)
 
   // 2. Pending Journals
   const pendingJournalGroup = {};
@@ -523,16 +504,16 @@ function renderDtrVerification(currentUser) {
   const content = `
     <section class="supervisor-card">
       <div class="supervisor-card-header">
-        <h4>${faIcon('clipboard-check', 'solid')} ${selectedStudent ? `Attendance — ${sanitizeHTML(selectedStudent)}` : 'Attendance DTR Verification'}</h4>
+        <h4>${faIcon('clipboard-check', 'solid')} ${selectedStudent ? `Attendance — ${sanitizeHTML(selectedStudent)}` : 'Student Attendance Logs'}</h4>
         <div class="supervisor-action-row">
           ${selectedStudent ? `
             <button class="btn btn-secondary" type="button" onclick="window.supervisorClearDtrStudent(true)" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600;">
               ${faIcon('arrow-left', 'solid')} Back to Assigned Student
             </button>
           ` : ''}
-          <button class="btn btn-accent" type="button" onclick="window.supervisorBatchApprove()" ${pendingCount === 0 ? 'disabled' : ''} style="display: inline-flex; align-items: center; gap: 6px; font-weight: 600;">
-            ${faIcon('check-double', 'solid')} Batch Approve All Clean Pending DTRs (${pendingCount})
-          </button>
+          <span class="supervisor-badge supervisor-badge-info" style="display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; padding: 5px 10px;">
+            ${faIcon('eye', 'solid')} View Only
+          </span>
         </div>
       </div>
       <div class="supervisor-toolbar">
@@ -546,10 +527,12 @@ function renderDtrVerification(currentUser) {
           ${renderYearOptionsHtml(dtrYears, dtrYearFilter, { allLabel: 'All Years', prefix: 'SY ' })}
         </select>
         <select id="supervisorDtrStatus" class="form-input supervisor-select">
-          <option value="all" ${statusFilter === 'all' ? 'selected' : ''}>All Verification Statuses</option>
-          <option value="pending" ${statusFilter === 'pending' ? 'selected' : ''}>Pending Verification</option>
+          <option value="all" ${statusFilter === 'all' ? 'selected' : ''}>All Attendance Statuses</option>
+          <option value="present" ${statusFilter === 'present' ? 'selected' : ''}>Present</option>
+          <option value="late" ${statusFilter === 'late' ? 'selected' : ''}>Late</option>
           <option value="early_leave" ${statusFilter === 'early_leave' ? 'selected' : ''}>Early Leave</option>
           <option value="approved" ${statusFilter === 'approved' ? 'selected' : ''}>Approved & Credited</option>
+          <option value="pending" ${statusFilter === 'pending' ? 'selected' : ''}>Pending</option>
           <option value="flagged" ${statusFilter === 'flagged' ? 'selected' : ''}>Flagged / Returned</option>
         </select>
       </div>
@@ -566,13 +549,10 @@ function renderDtrVerification(currentUser) {
               <th style="padding: 8px 10px;">Geofence</th>
               <th style="padding: 8px 10px;">Shift Status</th>
               <th style="padding: 8px 10px;">Verification</th>
-              <th style="padding: 8px 10px; text-align: center;">Actions</th>
             </tr>
           </thead>
           <tbody>
             ${filtered.length ? filtered.map((record) => {
-              const isPending = String(record.verificationStatus || '').toLowerCase() === 'pending';
-              const isFlagged = String(record.verificationStatus || '').toLowerCase() === 'flagged';
               const isEarly = Boolean(record.earlyLeave);
               const recYear = resolveRecordSchoolYear(record.schoolYear, record.shiftDate);
 
@@ -590,42 +570,22 @@ function renderDtrVerification(currentUser) {
                 <td>
                   <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">
                     ${renderStatusBadge(record.shiftStatus)}
-                    ${isEarly ? '<span style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#b45309;border:1px solid #fde68a;">Early Leave</span>' : ''}
+                    ${isEarly ? '<span class="supervisor-badge supervisor-badge-warning" style="font-size:11.5px;">Early Leave</span>' : ''}
                   </div>
                 </td>
                 <td>${renderStatusBadge(record.verificationStatus)}</td>
-                <td style="text-align: center; white-space: nowrap; padding-right: 20px;">
-                  <div class="supervisor-action-row" style="justify-content: center; gap: 6px;">
-                    ${isPending ? `
-                      <button class="btn btn-primary btn-small" type="button" title="${isEarly ? 'Verify early leave & credit hours' : 'Approve DTR shift'}" onclick="window.supervisorApproveDtr('${sanitizeHTML(record.id)}')" style="display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; font-size: 13.5px;">
-                        ${faIcon('circle-check', 'solid')} ${isEarly ? 'Verify Early Leave' : 'Approve'}
-                      </button>
-                      <button class="btn btn-secondary btn-small" type="button" title="Reject / Return with remarks" onclick="window.supervisorFlagDtr('${sanitizeHTML(record.id)}')" style="display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; font-size: 13.5px; color: #dc2626;">
-                        ${faIcon('rotate-left', 'solid')} Reject / Return
-                      </button>
-                    ` : isFlagged ? `
-                      <button class="btn btn-primary btn-small" type="button" onclick="window.supervisorApproveDtr('${sanitizeHTML(record.id)}')" style="display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; font-size: 13.5px;">
-                        ${faIcon('circle-check', 'solid')} Re-Approve
-                      </button>
-                    ` : `
-                      <span class="supervisor-muted" style="display: inline-flex; align-items: center; gap: 5px; color: #16a34a; font-weight: 600; font-size: 13.5px;">
-                        ${faIcon('circle-check', 'solid')} Verified & Credited
-                      </span>
-                    `}
-                  </div>
-                </td>
               </tr>
             `;}).join('') : `
               <tr>
-                <td colspan="9" class="supervisor-empty-cell" style="padding: 36px 20px; text-align: center;">
+                <td colspan="8" class="supervisor-empty-cell" style="padding: 36px 20px; text-align: center;">
                   ${supervisorState.dtrRecords.length === 0 ? `
                     <div style="max-width: 460px; margin: 0 auto;">
                       <div style="width: 52px; height: 52px; border-radius: 50%; background: #ecfdf5; color: #10b981; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto; font-size: 24px;">
                         ${faIcon('clipboard-check', 'solid')}
                       </div>
-                      <h4 style="margin: 0 0 6px 0; font-size: 16px; font-weight: 700; color: #1e293b;">No DTR records to verify at this time.</h4>
+                      <h4 style="margin: 0 0 6px 0; font-size: 16px; font-weight: 700; color: #1e293b;">No attendance records to display yet.</h4>
                       <p style="margin: 0; font-size: 14.5px; color: #64748b; line-height: 1.5;">
-                        When your assigned student interns clock in and clock out for immersion shifts at your company, their time logs will appear here for verification.
+                        When your assigned student interns clock in and clock out for immersion shifts at your company, their attendance logs will appear here for viewing.
                       </p>
                     </div>
                   ` : `

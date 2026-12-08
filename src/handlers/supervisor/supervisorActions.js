@@ -28,7 +28,7 @@ import {
   getDtrForStudent,
   getJournalsForStudent,
   getMilestonesForStudent
-} from './supervisorSections.js?v=20261208_v2';
+} from './supervisorSections.js?v=20261208_v6';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
 import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261207_v24';
 import { matchesYearFilter } from '../../utils/yearFilter.js?v=20261207_v24';
@@ -125,6 +125,7 @@ async function loadSupervisorState() {
 export function handleSupervisorAction(action, currentUser, currentSection) {
   const actionMap = {
     'Verify DTR Attendance': 'Attendance DTR Verification',
+    'View Attendance': 'Attendance DTR Verification',
     'Review Daily Journals': 'Accomplishment Report',
     'View Trainees': 'Assigned Student',
     'Validate DTR': 'Attendance DTR Verification',
@@ -156,62 +157,64 @@ function openStudentDossier(studentId) {
         <div class="supervisor-appraisal-avatar">
           <img src="${sanitizeHTML(avatarDataUri(student.name, 80))}" alt="${sanitizeHTML(student.name)}" />
         </div>
-        <div>
+        <div class="supervisor-dossier-meta">
           <h4>${sanitizeHTML(student.name)}</h4>
           <p class="supervisor-muted">${sanitizeHTML(student.email || '—')}</p>
-          <p class="supervisor-muted">${sanitizeHTML(student.strand || '—')} &bull; ${sanitizeHTML(student.section || '—')}</p>
+          <p class="supervisor-muted">${sanitizeHTML(student.strand || '—')} &bull; Section ${sanitizeHTML(student.section || '—')}</p>
         </div>
       </div>
 
-      <div class="supervisor-dossier-section">
-        <h5>${faIcon('user', 'solid')} Student Identity</h5>
-        <div class="supervisor-detail-list">
-          <div><span>Learner ID / LRN</span><strong>${sanitizeHTML(student.lrn || '—')}</strong></div>
-          <div><span>Teacher Adviser</span><strong>${sanitizeHTML(student.teacherAdviser || '—')}</strong></div>
-          <div><span>Host Company</span><strong>${sanitizeHTML(student.hostCompany || '—')}</strong></div>
-          <div><span>Rendered Hours</span><strong>${sanitizeHTML(String(student.renderedHours || 0))} / ${sanitizeHTML(String(student.requiredHours || 80))} hrs</strong></div>
-          <div><span>Placement Status</span><strong>${sanitizeHTML((Number(student.renderedHours) >= (Number(student.requiredHours) || 80) && Number(student.renderedHours) > 0) ? 'Completed' : (Number(student.renderedHours) > 0 ? 'Active' : 'Assigned'))}</strong></div>
-          <div><span>Student Info Sheet</span><strong style="color: ${student.hasInfoSheet ? '#15803d' : '#b45309'};">${student.hasInfoSheet ? 'Submitted' : 'Not Yet Submitted'}</strong></div>
+      <div class="supervisor-dossier-grid">
+        <div class="supervisor-dossier-section">
+          <h5>${faIcon('user', 'solid')} Student Identity</h5>
+          <div class="supervisor-detail-list">
+            <div><span>Learner ID / LRN</span><strong>${sanitizeHTML(student.lrn || '—')}</strong></div>
+            <div><span>Teacher Adviser</span><strong>${sanitizeHTML(student.teacherAdviser || '—')}</strong></div>
+            <div><span>Host Company</span><strong>${sanitizeHTML(student.hostCompany || '—')}</strong></div>
+            <div><span>Rendered Hours</span><strong>${sanitizeHTML(String(student.renderedHours || 0))} / ${sanitizeHTML(String(student.requiredHours || 80))} hrs</strong></div>
+            <div><span>Placement Status</span><strong>${sanitizeHTML((Number(student.renderedHours) >= (Number(student.requiredHours) || 80) && Number(student.renderedHours) > 0) ? 'Completed' : (Number(student.renderedHours) > 0 ? 'Active' : 'Assigned'))}</strong></div>
+            <div><span>Student Info Sheet</span><strong class="supervisor-info-sheet-status ${student.hasInfoSheet ? 'is-submitted' : 'is-missing'}">${student.hasInfoSheet ? 'Submitted' : 'Not Yet Submitted'}</strong></div>
+          </div>
         </div>
-      </div>
 
-      <div class="supervisor-dossier-section">
-        <h5>${faIcon('clipboard-check', 'solid')} DTR Progress</h5>
-        <div class="supervisor-detail-list">
-          <div><span>Total DTR Records</span><strong>${dtrRecords.length}</strong></div>
-          <div><span>Approved Shifts</span><strong>${dtrRecords.filter((r) => r.verificationStatus === 'Approved').length}</strong></div>
-          <div><span>Pending Shifts</span><strong>${dtrRecords.filter((r) => r.verificationStatus === 'Pending').length}</strong></div>
-          <div><span>Approved Hours</span><strong>${approvedHours}h</strong></div>
+        <div class="supervisor-dossier-section">
+          <h5>${faIcon('clipboard-check', 'solid')} DTR Progress</h5>
+          <div class="supervisor-detail-list">
+            <div><span>Total DTR Records</span><strong>${dtrRecords.length}</strong></div>
+            <div><span>Approved Shifts</span><strong>${dtrRecords.filter((r) => r.verificationStatus === 'Approved').length}</strong></div>
+            <div><span>Pending Shifts</span><strong>${dtrRecords.filter((r) => r.verificationStatus === 'Pending').length}</strong></div>
+            <div><span>Approved Hours</span><strong>${approvedHours}h</strong></div>
+          </div>
         </div>
-      </div>
 
-      <div class="supervisor-dossier-section">
-        <h5>${faIcon('book-open', 'solid')} Journal Progress</h5>
-        <div class="supervisor-detail-list">
-          <div><span>Total Journal Entries</span><strong>${journals.length}</strong></div>
-          <div><span>Reviewed</span><strong>${journals.filter((j) => j.status === 'reviewed').length}</strong></div>
-          <div><span>Pending Review</span><strong>${journals.filter((j) => j.status === 'pending').length}</strong></div>
+        <div class="supervisor-dossier-section">
+          <h5>${faIcon('book-open', 'solid')} Journal Progress</h5>
+          <div class="supervisor-detail-list">
+            <div><span>Total Journal Entries</span><strong>${journals.length}</strong></div>
+            <div><span>Reviewed</span><strong>${journals.filter((j) => j.status === 'reviewed').length}</strong></div>
+            <div><span>Pending Review</span><strong>${journals.filter((j) => j.status === 'pending').length}</strong></div>
+          </div>
         </div>
-      </div>
 
-      <div class="supervisor-dossier-section">
-        <h5>${faIcon('file-lines', 'solid')} Milestone Reports</h5>
-        <div class="supervisor-detail-list">
-          <div><span>Total Reports</span><strong>${milestones.length}</strong></div>
-          <div><span>Approved</span><strong>${milestones.filter((m) => m.status === 'Approved').length}</strong></div>
-          <div><span>Pending Review</span><strong>${milestones.filter((m) => m.status === 'Pending Review').length}</strong></div>
+        <div class="supervisor-dossier-section">
+          <h5>${faIcon('file-lines', 'solid')} Milestone Reports</h5>
+          <div class="supervisor-detail-list">
+            <div><span>Total Reports</span><strong>${milestones.length}</strong></div>
+            <div><span>Approved</span><strong>${milestones.filter((m) => m.status === 'Approved').length}</strong></div>
+            <div><span>Pending Review</span><strong>${milestones.filter((m) => m.status === 'Pending Review').length}</strong></div>
+          </div>
         </div>
-      </div>
 
-      <div class="supervisor-dossier-section">
-        <h5>${faIcon('clipboard-user', 'solid')} Evaluation Status</h5>
-        <div class="supervisor-detail-list">
-          <div><span>Status</span><strong>${appraisal ? (appraisal.status === 'sealed' ? 'Sealed' : 'Pending') : 'Not Started'}</strong></div>
-          ${appraisal ? `
-            <div><span>Raw Score</span><strong>${appraisal.rawScore} / 120</strong></div>
-            <div><span>60% Weighted Score</span><strong>${appraisal.weightedScore}</strong></div>
-            <div><span>Endorsement</span><strong>${sanitizeHTML(appraisal.endorsement || '—')}</strong></div>
-          ` : ''}
+        <div class="supervisor-dossier-section supervisor-dossier-section--wide">
+          <h5>${faIcon('clipboard-user', 'solid')} Evaluation Status</h5>
+          <div class="supervisor-detail-list">
+            <div><span>Status</span><strong>${appraisal ? (appraisal.status === 'sealed' ? 'Sealed' : 'Pending') : 'Not Started'}</strong></div>
+            ${appraisal ? `
+              <div><span>Raw Score</span><strong>${appraisal.rawScore} / 120</strong></div>
+              <div><span>60% Weighted Score</span><strong>${appraisal.weightedScore}</strong></div>
+              <div><span>Endorsement</span><strong>${sanitizeHTML(appraisal.endorsement || '—')}</strong></div>
+            ` : ''}
+          </div>
         </div>
       </div>
 
@@ -450,101 +453,7 @@ window.supervisorToggleNotifPref = async function (checkbox, label) {
   showToast(`${label} notifications ${checkbox.checked ? 'enabled' : 'disabled'}.`, 'info');
 };
 
-window.supervisorApproveDtr = async function (recordId) {
-  try {
-    const existing = (supervisorState.dtrRecords || []).find(r => String(r.id) === String(recordId));
-    const isEarlyLeave = Boolean(existing?.earlyLeave);
-    const record = await approveDtrRecord(recordId);
-    showToast(isEarlyLeave ? 'Early leave verified and hours credited.' : 'DTR shift approved and hours credited.', 'success');
-
-    // — Bridge: notify Teacher, Student, Admin portals of the approval —
-    const student = record ? getStudentById(record.studentId) : null;
-    notifyDtrApproved(
-      recordId,
-      record?.studentId,
-      record?.studentName,
-      record?.hours || 0,
-      window.__supervisorCtx
-    );
-    // Update bridge hours cache so student dashboard shows correct hours immediately
-    if (student?.username) {
-      const allDtr = supervisorState.dtrRecords || [];
-      const approvedTotal = allDtr
-        .filter(r => (String(r.studentId) === String(record?.studentId) || r.studentName === record?.studentName) && r.verificationStatus === 'Approved')
-        .reduce((sum, r) => sum + Number(r.hours || 0), 0);
-      syncStudentHoursCache(student.username, approvedTotal);
-    }
-
-    await refreshSupervisorWorkspace('Attendance DTR Verification');
-  } catch (error) {
-    showToast(error.message || 'Unable to approve DTR record.', 'error');
-  }
-};
-
-
-window.supervisorFlagDtr = function (recordId) {
-  openModal('Reject / Return DTR Shift Record', `
-    <div style="padding: 10px 0;">
-      <p style="font-size: 15px; color: #475569; margin: 0 0 14px 0; line-height: 1.5;">
-        Please specify the reason or discrepancy remarks for returning this shift log to the intern:
-      </p>
-      <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px;">
-        <label style="font-size: 14px; font-weight: 600; color: #1e293b;">Return Remarks / Discrepancy Note <span style="color: #ef4444;">*</span></label>
-        <textarea id="supFlagRemarks" class="form-input" rows="3" placeholder="e.g., Incomplete shift hours, missing time-out log, or out-of-range geofence..."></textarea>
-      </div>
-      <div style="display: flex; justify-content: flex-end; gap: 8px;">
-        <button class="btn btn-secondary" type="button" onclick="closeModal()">Cancel</button>
-        <button class="btn btn-danger" type="button" onclick="window.confirmSupervisorFlagDtr('${sanitizeHTML(recordId)}')">
-          ${faIcon('rotate-left', 'solid')} Return / Flag Shift
-        </button>
-      </div>
-    </div>
-  `);
-};
-
-window.confirmSupervisorFlagDtr = async function (recordId) {
-  const remarks = document.getElementById('supFlagRemarks')?.value.trim() || 'Flagged for supervisor review.';
-  closeModal();
-  try {
-    const record = await flagDtrRecord(recordId, remarks);
-    // — Bridge: notify Student and Teacher that this DTR was returned —
-    notifyDtrReturned(
-      recordId,
-      record?.studentId,
-      record?.studentName,
-      remarks,
-      window.__supervisorCtx
-    );
-    showToast('DTR shift returned with remarks.', 'warning');
-    await refreshSupervisorWorkspace('Attendance DTR Verification');
-  } catch (error) {
-    showToast(error.message || 'Unable to return DTR record.', 'error');
-  }
-};
-
-
-window.supervisorBatchApprove = async function () {
-  confirmAction({
-    title: 'Batch Approve All Pending DTRs',
-    message: 'Approve all currently pending DTR shift records? This will credit rendered hours to each student.',
-    confirmLabel: 'Approve All',
-    onConfirm: async () => {
-      try {
-        const count = await batchApprovePendingDtr();
-        showToast(`${count} DTR records approved and hours credited.`, 'success');
-        // — Bridge: Notify all portals of batch approval —
-        emitBridgeEvent(BRIDGE_EVENTS.DTR_APPROVED, {
-          batch: true,
-          count,
-          company: window.__supervisorCtx?.companyAssignment || ''
-        }, window.__supervisorCtx);
-        await refreshSupervisorWorkspace('Attendance DTR Verification');
-      } catch (error) {
-        showToast(error.message || 'Unable to batch approve DTR records.', 'error');
-      }
-    }
-  });
-};
+// Supervisor DTR view is read-only; verification and hour adjustments belong to Teacher/Admin coordinators.
 
 
 window.supervisorSaveJournalRemarks = async function (journalId) {
@@ -950,8 +859,9 @@ export function bindSupervisorWorkspaceActions() {
       const badges = Array.from(tr.querySelectorAll('.supervisor-badge')).map(b => b.textContent.toLowerCase());
       const rowYear = (tr.getAttribute('data-year') || '').toLowerCase();
 
+      const normalizedStatus = status.replace(/_/g, ' ');
       const matchesQuery = !query || text.includes(query);
-      const matchesStatus = status === 'all' || badges.some(b => b.includes(status));
+      const matchesStatus = status === 'all' || badges.some(b => b.includes(normalizedStatus));
       const matchesYear = matchesYearFilter(yearVal, rowYear);
 
       if (matchesQuery && matchesStatus && matchesYear) {

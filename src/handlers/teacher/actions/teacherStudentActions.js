@@ -7,7 +7,7 @@ import { purgeLocalStudentCaches } from '../../../utils/studentBulkCleanup.js';
 import { validateTeacherStudentPayload } from '../../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260921_v2';
-import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20260921_v2';
+import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20261208_v6';
 import { addFlaggedAttendanceNotification, getFlaggedAttendanceCache } from '../../../storage/flaggedAttendanceStorage.js?v=20260921_v2';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../../storage/connectivityMonitor.js?v=20260921_v2';
@@ -36,7 +36,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261208_v3';
+} from '../teacherData.js?v=20261208_v6';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -140,35 +140,35 @@ window.showTeacherCreateStudent = function() {
   const teacherStrand = activeTeacher.track || activeTeacher.strand || 'TVL-ICT';
 
   const modalHtml = `
-    <form id="teacherAddStudentForm" class="teacher-form space-y-4" style="max-width:550px; padding:8px;" novalidate autocomplete="off">
-      <div style="background:rgba(37,99,235,0.06); padding:12px 14px; border-radius:8px; border:1px solid rgba(37,99,235,0.15); margin-bottom:12px;">
-        <p style="margin:0; font-size:12.5px; color:#1e40af; line-height:1.4;">
-          <i class="fa-solid fa-circle-info" style="color:#2563eb; margin-right:4px;"></i> 
+    <form id="teacherAddStudentForm" class="teacher-form teacher-add-student-modal" novalidate autocomplete="off">
+      <div class="tas-info-banner">
+        <i class="fa-solid fa-circle-info"></i>
+        <span>
           Type a student's name to autocomplete from your uploaded advisory roster. Selecting a match will automatically fill their name fields, LRN, and Email.
-        </p>
+        </span>
       </div>
 
       <!-- Separated Learner Name Fields with Autocomplete -->
-      <div style="position:relative;">
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-          <div>
-            <label for="tAddFirstName" style="font-weight:600; font-size:13px; display:block; margin-bottom:4px;">First Name <span style="color:#ef4444;">*</span></label>
-            <div style="position:relative; display:flex; align-items:center;">
-              <input type="text" id="tAddFirstName" name="firstName" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Juan" autocomplete="off" required style="width:100%; padding-right:32px;" />
-              <i id="tAddNameSpinner" class="fa-solid fa-spinner fa-spin" style="position:absolute; right:12px; color:#3b82f6; display:none; pointer-events:none;"></i>
+      <div class="tas-autocomplete-wrap">
+        <div class="tas-grid-2">
+          <div class="tas-field">
+            <label for="tAddFirstName" class="tas-label">First Name <span class="tas-required">*</span></label>
+            <div class="tas-input-spinner-wrap">
+              <input type="text" id="tAddFirstName" name="firstName" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Juan" autocomplete="off" required />
+              <i id="tAddNameSpinner" class="fa-solid fa-spinner fa-spin tas-spinner-icon"></i>
             </div>
           </div>
-          <div>
-            <label for="tAddMiddleName" style="font-weight:600; font-size:13px; display:block; margin-bottom:4px;">Middle Name</label>
-            <input type="text" id="tAddMiddleName" name="middleName" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Santos (Optional)" autocomplete="off" style="width:100%;" />
+          <div class="tas-field">
+            <label for="tAddMiddleName" class="tas-label">Middle Name</label>
+            <input type="text" id="tAddMiddleName" name="middleName" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Santos (Optional)" autocomplete="off" />
           </div>
-          <div>
-            <label for="tAddLastName" style="font-weight:600; font-size:13px; display:block; margin-bottom:4px;">Last Name <span style="color:#ef4444;">*</span></label>
-            <input type="text" id="tAddLastName" name="lastName" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Dela Cruz" autocomplete="off" required style="width:100%;" />
+          <div class="tas-field">
+            <label for="tAddLastName" class="tas-label">Last Name <span class="tas-required">*</span></label>
+            <input type="text" id="tAddLastName" name="lastName" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\\s\\.\\-\\']*" title="Letters and spaces only (no numbers allowed)" placeholder="e.g. Dela Cruz" autocomplete="off" required />
           </div>
-          <div>
-            <label for="tAddSuffix" style="font-weight:600; font-size:13px; display:block; margin-bottom:4px;">Suffix (Optional)</label>
-            <input type="text" id="tAddSuffix" name="suffix" list="tAddSuffixOptions" class="form-input" pattern="[A-Za-z0-9\\.\\s]*" placeholder="e.g. Jr., III" autocomplete="off" style="width:100%;" />
+          <div class="tas-field">
+            <label for="tAddSuffix" class="tas-label">Suffix (Optional)</label>
+            <input type="text" id="tAddSuffix" name="suffix" list="tAddSuffixOptions" class="form-input" pattern="[A-Za-z0-9\\.\\s]*" placeholder="e.g. Jr., III" autocomplete="off" />
             <datalist id="tAddSuffixOptions">
               <option value="Jr."></option>
               <option value="Sr."></option>
@@ -179,38 +179,50 @@ window.showTeacherCreateStudent = function() {
           </div>
         </div>
         <!-- Scrollable Autocomplete Dropdown List -->
-        <div id="tAddNameDropdown" style="display:none; position:absolute; top:100%; left:0; right:0; max-height:210px; overflow-y:auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 12px 28px rgba(15,23,42,0.15); z-index:1050; margin-top:4px;"></div>
+        <div id="tAddNameDropdown" class="tas-dropdown"></div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div>
-          <label style="font-weight:600; font-size:13px; display:block; margin-bottom:4px;">LRN (Learner Ref No.) <span style="color:#ef4444;">*</span></label>
+      <div class="tas-grid-2">
+        <div class="tas-field">
+          <label for="tAddLrn" class="tas-label">LRN (Learner Ref No.) <span class="tas-required">*</span></label>
           <input type="text" id="tAddLrn" class="form-input" data-type="lrn" inputmode="numeric" maxlength="12" pattern="[0-9]{12}" title="12-digit LRN (numbers only)" placeholder="12-digit LRN" required />
         </div>
-        <div>
-          <label style="font-weight:600; font-size:13px; display:block; margin-bottom:4px;">Contact Email</label>
-          <input type="email" id="tAddEmail" class="form-input" placeholder="student@gmail.com" />
+        <div class="tas-field">
+          <label for="tAddGender" class="tas-label">Gender <span class="tas-required">*</span></label>
+          <select id="tAddGender" name="gender" class="form-input" required>
+            <option value="">Select gender...</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Prefer not to say">Prefer not to say</option>
+          </select>
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div>
-          <label style="font-weight:600; font-size:13px; display:flex; align-items:center; gap:6px; margin-bottom:4px;">
-            <span>Track &amp; Strand</span>
-            <span style="margin-left:auto; font-size:11px; color:#64748b; font-weight:500;"><i class="fa-solid fa-lock" style="font-size:10px;"></i> Locked</span>
-          </label>
-          <input type="text" id="tAddTrack" class="form-input" value="${sanitizeHTML(teacherStrand)}" readonly tabindex="-1" style="background:#f8fafc; color:#64748b; cursor:not-allowed;" title="Assigned track/strand of your advisory class (locked)" />
-        </div>
-        <div>
-          <label style="font-weight:600; font-size:13px; display:flex; align-items:center; gap:6px; margin-bottom:4px;">
-            <span>Section</span>
-            <span style="margin-left:auto; font-size:11px; color:#64748b; font-weight:500;"><i class="fa-solid fa-lock" style="font-size:10px;"></i> Locked</span>
-          </label>
-          <input type="text" id="tAddSection" class="form-input" value="${sanitizeHTML(teacherSection)}" readonly tabindex="-1" style="background:#f8fafc; color:#64748b; cursor:not-allowed;" title="Assigned section of your advisory class (locked)" />
+      <div class="tas-field">
+        <label for="tAddEmail" class="tas-label">Contact Email</label>
+        <input type="email" id="tAddEmail" class="form-input" placeholder="student@gmail.com" />
+      </div>
+
+      <div class="tas-locked-card">
+        <div class="tas-grid-2">
+          <div class="tas-field">
+            <label for="tAddTrack" class="tas-label">
+              <span>Track &amp; Strand</span>
+              <span class="tas-locked-pill"><i class="fa-solid fa-lock"></i> Locked</span>
+            </label>
+            <input type="text" id="tAddTrack" class="form-input" value="${sanitizeHTML(teacherStrand)}" readonly tabindex="-1" title="Assigned track/strand of your advisory class (locked)" />
+          </div>
+          <div class="tas-field">
+            <label for="tAddSection" class="tas-label">
+              <span>Section</span>
+              <span class="tas-locked-pill"><i class="fa-solid fa-lock"></i> Locked</span>
+            </label>
+            <input type="text" id="tAddSection" class="form-input" value="${sanitizeHTML(teacherSection)}" readonly tabindex="-1" title="Assigned section of your advisory class (locked)" />
+          </div>
         </div>
       </div>
 
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px; padding-top:12px; border-top:1px solid #f1f5f9;">
+      <div class="tas-footer">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
         <button type="submit" class="btn btn-primary" id="tAddSubmitBtn"><i class="fa-solid fa-user-plus"></i> Add to Roster</button>
       </div>
@@ -237,6 +249,7 @@ window.showTeacherCreateStudent = function() {
     const lastNameInput = document.getElementById('tAddLastName');
     const suffixInput = document.getElementById('tAddSuffix');
     const lrnInput = document.getElementById('tAddLrn');
+    const genderInput = document.getElementById('tAddGender');
     const emailInput = document.getElementById('tAddEmail');
 
     const firstName = (firstNameInput?.value || '').trim();
@@ -247,13 +260,14 @@ window.showTeacherCreateStudent = function() {
     const fullName = [firstName, middleName, lastName, suffix].filter(Boolean).join(' ');
 
     const lrn = (lrnInput?.value || '').trim();
+    const gender = (genderInput?.value || '').trim();
     const track = teacherStrand;
     const section = teacherSection;
     const company = 'Not assigned';
     const email = (emailInput?.value || '').trim();
 
-    if (!firstName || !lastName || !lrn) {
-      showToast('Please complete required fields (First Name, Last Name, LRN).', 'warning');
+    if (!firstName || !lastName || !lrn || !gender) {
+      showToast('Please complete required fields (First Name, Last Name, LRN, Gender).', 'warning');
       isSubmitting = false;
       window.__teacherAddStudentSubmitting = false;
       if (form) form.dataset.submitting = '0';
@@ -296,6 +310,7 @@ window.showTeacherCreateStudent = function() {
           suffix,
           fullName,
           lrn,
+          gender,
           track,
           section,
           companyAssignment: company,
@@ -321,6 +336,7 @@ window.showTeacherCreateStudent = function() {
             suffix,
             fullName,
             lrn,
+            gender,
             track,
             section,
             companyAssignment: company,
@@ -356,6 +372,7 @@ window.showTeacherCreateStudent = function() {
           suffix,
           fullName,
           lrn,
+          gender,
           track,
           section,
           schoolYear: '2026-2027',
@@ -405,6 +422,7 @@ window.showTeacherCreateStudent = function() {
     const lastNameInput = document.getElementById('tAddLastName');
     const suffixInput = document.getElementById('tAddSuffix');
     const lrnInput = document.getElementById('tAddLrn');
+    const genderInput = document.getElementById('tAddGender');
     const emailInput = document.getElementById('tAddEmail');
     const dropdown = document.getElementById('tAddNameDropdown');
     const spinner = document.getElementById('tAddNameSpinner');
@@ -437,15 +455,15 @@ window.showTeacherCreateStudent = function() {
 
             if (matches.length > 0) {
               dropdown.innerHTML = matches.map(item => `
-                <div class="roster-autocomplete-row" style="padding:10px 14px; cursor:pointer; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between; align-items:center; transition:background 0.15s ease;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#ffffff'">
+                <div class="roster-autocomplete-row">
                   <div>
-                    <strong style="color:#1e293b; font-size:13.5px; display:block;">${sanitizeHTML(item.fullName)}</strong>
-                    <div style="font-size:11.5px; color:#64748b; margin-top:2px;">
-                      <span style="font-family:monospace; color:#2563eb; font-weight:600;"><i class="fa-solid fa-id-card"></i> ${sanitizeHTML(item.lrn)}</span>
-                      ${item.email ? `<span style="margin-left:8px; color:#475569;"><i class="fa-solid fa-envelope"></i> ${sanitizeHTML(item.email)}</span>` : ''}
+                    <strong class="roster-autocomplete-name">${sanitizeHTML(item.fullName)}</strong>
+                    <div class="roster-autocomplete-meta">
+                      <span class="roster-autocomplete-lrn"><i class="fa-solid fa-id-card"></i> ${sanitizeHTML(item.lrn)}</span>
+                      ${item.email ? `<span><i class="fa-solid fa-envelope"></i> ${sanitizeHTML(item.email)}</span>` : ''}
                     </div>
                   </div>
-                  <span style="font-size:11px; color:#2563eb; font-weight:600; background:rgba(37,99,235,0.08); padding:3px 9px; border-radius:999px; white-space:nowrap;">Select</span>
+                  <span class="roster-autocomplete-select">Select</span>
                 </div>
               `).join('');
 
@@ -461,6 +479,7 @@ window.showTeacherCreateStudent = function() {
                     if (lastNameInput) lastNameInput.value = selected.lastName || parts.lastName;
                     if (suffixInput) suffixInput.value = selected.suffix || parts.suffix;
                     if (lrnInput) lrnInput.value = selected.lrn;
+                    if (genderInput && selected.gender) genderInput.value = selected.gender;
                     if (emailInput) emailInput.value = selected.email || `${selected.fullName.toLowerCase().replace(/[^a-z0-9]/g, '.')}@gmail.com`;
                   }
                   dropdown.style.display = 'none';
@@ -469,7 +488,7 @@ window.showTeacherCreateStudent = function() {
               });
             } else {
               dropdown.innerHTML = `
-                <div style="padding:12px 14px; font-size:12.5px; color:#64748b; background:#fffbeb; border-radius:6px; display:flex; align-items:center; gap:8px;">
+                <div class="tas-dropdown-empty">
                   <i class="fa-solid fa-circle-exclamation" style="color:#f59e0b; font-size:14px;"></i>
                   <span>No match found in your uploaded roster.</span>
                 </div>

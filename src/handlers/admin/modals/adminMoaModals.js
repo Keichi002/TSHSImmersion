@@ -8,7 +8,7 @@ import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, upd
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../../storage/transferStorage.js';
 import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../../storage/evaluationStorage.js?v=20261207_v24';
-import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../../storage/announcementStorage.js?v=20260921_v2';
+import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../../storage/announcementStorage.js?v=20261208_v6';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
 import { renderThemeSettingsCard } from '../../../utils/theme.js';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
@@ -260,6 +260,199 @@ window.adminDeleteMoaSignatory = async function(id, partnerId) {
   }
 };
 
+function buildAdminMoaQuery(url) {
+  const u = getUser() || window.__adminActiveUser || window.__capstoneCurrentUser || {};
+  const sep = url.includes('?') ? '&' : '?';
+  const qs = new URLSearchParams();
+  if (u.username) qs.set('actorUsername', u.username);
+  if (u.role) qs.set('actorRole', u.role);
+  if (u.id || u.userId) qs.set('actorId', String(u.id || u.userId));
+  const q = qs.toString();
+  return getApiEndpoint(q ? `${url}${sep}${q}` : url);
+}
+
+function getMoaFileExt(name = '') {
+  const parts = String(name || '').trim().toLowerCase().split('.');
+  return parts.length > 1 ? parts.pop() : '';
+}
+
+function formatMoaFileSize(bytes = 0) {
+  const b = Number(bytes) || 0;
+  if (b <= 0) return '';
+  if (b < 1024) return `${b} B`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+  return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function getMoaViewButtonInfo(fileName = '') {
+  const ext = getMoaFileExt(fileName);
+  if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
+    return { icon: 'fa-file-image', label: 'View Image' };
+  }
+  if (['xlsx', 'xls', 'csv'].includes(ext)) {
+    return { icon: 'fa-file-excel', label: 'View Spreadsheet' };
+  }
+  if (['doc', 'docx'].includes(ext)) {
+    return { icon: 'fa-file-word', label: 'View Document' };
+  }
+  if (ext === 'pdf') {
+    return { icon: 'fa-file-pdf', label: 'View PDF' };
+  }
+  return { icon: 'fa-eye', label: 'View File' };
+}
+
+window.adminPreviewMoaFile = async function(submissionId, fileName = 'MOA File', fileUrl = '', backPartnerId = '', backCompanyName = '') {
+  const displayName = String(fileName || 'Submitted MOA File');
+  const ext = getMoaFileExt(displayName);
+  const directUrl = fileUrl
+    ? buildAdminMoaQuery(fileUrl)
+    : (submissionId ? buildAdminMoaQuery(`api/moa.php?action=download&submission_id=${encodeURIComponent(submissionId)}`) : '');
+
+  const backBtnHtml = backPartnerId || backCompanyName
+    ? `<button type="button" class="admin-btn admin-btn-secondary" onclick="window.adminViewMoaModal('${esc(String(backPartnerId || ''))}', '${esc(String(backCompanyName || ''))}')"><i class="fa-solid fa-arrow-left"></i> Back to MOA Overview</button>`
+    : '';
+
+  openInteractiveModal(`MOA Document Viewer — ${displayName}`, `
+    <div class="admin-moa-preview-modal">
+      <div class="admin-moa-preview-toolbar">
+        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+          <i class="fa-solid ${getMoaViewButtonInfo(displayName).icon}" style="font-size:18px; color:var(--c-info, #2563eb);"></i>
+          <strong style="font-size:14.5px; overflow-wrap:anywhere;">${esc(displayName)}</strong>
+        </div>
+        <div class="admin-moa-doc-actions">
+          ${backBtnHtml}
+          ${directUrl ? `<a href="${esc(directUrl)}" target="_blank" rel="noopener" class="admin-btn admin-btn-secondary"><i class="fa-solid fa-up-right-from-square"></i> Open in New Tab</a>` : ''}
+          ${directUrl ? `<a href="${esc(directUrl)}" download="${esc(displayName)}" class="admin-btn admin-btn-primary"><i class="fa-solid fa-download"></i> Download</a>` : ''}
+        </div>
+      </div>
+      <div id="adminMoaPreviewStage" class="admin-moa-preview-stage">
+        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding:48px 16px; gap:10px; color:var(--c-text-muted, #64748b);">
+          <i class="fa-solid fa-spinner fa-spin" style="font-size:26px; color:var(--c-info, #2563eb);"></i>
+          <span>Loading MOA preview...</span>
+        </div>
+      </div>
+    </div>
+  `);
+
+  const stage = document.getElementById('adminMoaPreviewStage');
+  if (!stage) return;
+
+  if (!submissionId) {
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) && directUrl) {
+      stage.innerHTML = `<img src="${esc(directUrl)}" alt="${esc(displayName)}" class="admin-moa-preview-img" />`;
+    } else if (ext === 'pdf' && directUrl) {
+      stage.innerHTML = `<iframe src="${esc(directUrl)}" title="${esc(displayName)}" class="admin-moa-preview-frame"></iframe>`;
+    } else {
+      stage.innerHTML = `<div style="text-align:center; padding:36px 16px; color:var(--c-text-muted, #64748b);"><p style="margin:0 0 12px;">Use Open in New Tab or Download above to inspect this file.</p></div>`;
+    }
+    return;
+  }
+
+  try {
+    const res = await fetch(buildAdminMoaQuery(`api/moa.php?action=preview&submission_id=${encodeURIComponent(submissionId)}`), {
+      credentials: 'include'
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json || !json.success || !json.data) {
+      throw new Error(json?.error || `HTTP ${res.status}`);
+    }
+
+    const d = json.data;
+    const previewFileUrl = buildAdminMoaQuery(d.fileUrl || fileUrl || `api/moa.php?action=download&submission_id=${encodeURIComponent(submissionId)}`);
+    if (d.kind === 'image') {
+      stage.innerHTML = `<img src="${esc(previewFileUrl)}" alt="${esc(displayName)}" class="admin-moa-preview-img" />`;
+      return;
+    }
+    if (d.kind === 'pdf') {
+      stage.innerHTML = `<iframe src="${esc(previewFileUrl)}" title="${esc(displayName)}" class="admin-moa-preview-frame"></iframe>`;
+      return;
+    }
+    if (d.kind === 'spreadsheet') {
+      const sheets = Array.isArray(d.sheets) ? d.sheets : [];
+      if (!sheets.length) {
+        stage.innerHTML = `<div style="text-align:center; padding:32px; color:var(--c-text-muted, #64748b);">No populated rows found in this spreadsheet.</div>`;
+        return;
+      }
+      window.__adminMoaPreviewSheets = sheets;
+      const renderSheetTable = (sheetIdx) => {
+        const sheet = sheets[sheetIdx] || sheets[0];
+        const rows = Array.isArray(sheet.rows) ? sheet.rows : [];
+        if (!rows.length) return `<p style="color:var(--c-text-muted, #64748b); margin:8px 0;">Worksheet "${esc(sheet.name)}" is empty.</p>`;
+        const maxCols = Math.max(1, ...rows.map(r => (Array.isArray(r) ? r.length : 0)));
+        const headerRow = rows[0] || [];
+        const bodyRows = rows.slice(1);
+        return `
+          <div style="font-size:12.5px; color:var(--c-text-muted, #64748b); margin-bottom:8px;">
+            Showing ${rows.length} of ${sheet.totalRows || rows.length} row(s) in <strong>${esc(sheet.name)}</strong>
+          </div>
+          <div class="admin-moa-xlsx-table-wrap">
+            <table class="admin-moa-xlsx-table">
+              <thead>
+                <tr>
+                  <th style="width:40px; text-align:center;">#</th>
+                  ${Array.from({ length: maxCols }, (_, ci) => `<th>${esc(String(headerRow[ci] ?? `Col ${ci + 1}`))}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${bodyRows.length ? bodyRows.map((row, ri) => `
+                  <tr>
+                    <td style="text-align:center; color:var(--c-text-muted, #64748b);">${ri + 2}</td>
+                    ${Array.from({ length: maxCols }, (_, ci) => `<td>${esc(String((Array.isArray(row) ? row[ci] : '') ?? ''))}</td>`).join('')}
+                  </tr>
+                `).join('') : `<tr><td colspan="${maxCols + 1}" style="text-align:center; color:var(--c-text-muted, #64748b);">Header row only</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        `;
+      };
+      stage.innerHTML = `
+        ${sheets.length > 1 ? `
+          <div class="admin-moa-sheet-tabs">
+            ${sheets.map((sh, idx) => `<button type="button" class="admin-moa-sheet-tab ${idx === 0 ? 'is-active' : ''}" data-sheet-idx="${idx}">${esc(sh.name || `Sheet ${idx + 1}`)}</button>`).join('')}
+          </div>
+        ` : ''}
+        <div id="adminMoaSheetContent">${renderSheetTable(0)}</div>
+      `;
+      stage.querySelectorAll('.admin-moa-sheet-tab').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+          stage.querySelectorAll('.admin-moa-sheet-tab').forEach(b => b.classList.remove('is-active'));
+          tabBtn.classList.add('is-active');
+          const idx = Number(tabBtn.getAttribute('data-sheet-idx') || 0);
+          const cont = document.getElementById('adminMoaSheetContent');
+          if (cont) cont.innerHTML = renderSheetTable(idx);
+        });
+      });
+      return;
+    }
+    if (d.kind === 'docx') {
+      const paras = Array.isArray(d.paragraphs) ? d.paragraphs : [];
+      stage.innerHTML = `
+        <div class="admin-moa-docx-reader">
+          ${paras.length
+            ? paras.map(p => `<p>${esc(p)}</p>`).join('')
+            : '<p style="color:var(--c-text-muted, #64748b);">No readable text paragraphs found in this document. Use Download above to open the full formatted file.</p>'}
+        </div>
+      `;
+      return;
+    }
+    stage.innerHTML = `
+      <div style="text-align:center; padding:42px 18px; color:var(--c-text-muted, #64748b);">
+        <i class="fa-solid fa-file-lines" style="font-size:36px; margin-bottom:10px; display:block; color:var(--c-info, #2563eb);"></i>
+        <p style="margin:0 0 14px; font-size:14.5px;">${esc(d.message || 'Inline preview unavailable for this file format.')}</p>
+        <a href="${esc(previewFileUrl)}" download="${esc(displayName)}" class="admin-btn admin-btn-primary"><i class="fa-solid fa-download"></i> Download ${esc(displayName)}</a>
+      </div>
+    `;
+  } catch (err) {
+    stage.innerHTML = `
+      <div style="text-align:center; padding:42px 18px; color:#dc2626;">
+        <i class="fa-solid fa-circle-exclamation" style="font-size:32px; margin-bottom:10px; display:block;"></i>
+        <p style="margin:0 0 14px; font-size:14.5px;">Unable to load inline preview (${esc(err?.message || 'Error')}).</p>
+        ${directUrl ? `<a href="${esc(directUrl)}" download="${esc(displayName)}" class="admin-btn admin-btn-primary"><i class="fa-solid fa-download"></i> Download File Instead</a>` : ''}
+      </div>
+    `;
+  }
+};
+
 window.adminViewMoaModal = async function(partnerId, companyName) {
   let partner = null;
   try {
@@ -290,10 +483,107 @@ window.adminViewMoaModal = async function(partnerId, companyName) {
   const statusLabel = isExpired ? 'Expired' : 'Active';
   const badgeCls = isExpired ? 'admin-badge-danger' : 'admin-badge-success';
 
+  let partnerSubmissions = [];
+  try {
+    const subRes = await fetch(buildAdminMoaQuery('api/moa.php?action=submissions'), { credentials: 'include' });
+    const subJson = await subRes.json().catch(() => null);
+    const allSubs = Array.isArray(subJson?.data?.submissions) ? subJson.data.submissions : [];
+    const targetPid = Number(partner?.id || partnerId || 0);
+    const targetNameNorm = String(name || '').trim().toLowerCase();
+    partnerSubmissions = allSubs.filter((sub) => {
+      const sPid = Number(sub.partnerId || 0);
+      const sComp = String(sub.companyName || '').trim().toLowerCase();
+      return (targetPid > 0 && sPid === targetPid) || (targetNameNorm && sComp === targetNameNorm);
+    });
+  } catch (e) {
+    partnerSubmissions = [];
+  }
+
+  const uploadedDocsHtml = (() => {
+    const items = [...partnerSubmissions];
+    if (!items.length && partner?.moaFileUrl) {
+      items.push({
+        id: null,
+        title: 'Uploaded MOA Document',
+        fileName: partner.moaFileName || 'Contract.pdf',
+        fileUrl: partner.moaFileUrl,
+        fileSize: 0,
+        senderName: contactPerson,
+        status: statusLabel,
+        createdAt: dateSigned
+      });
+    }
+    if (!items.length) {
+      return `
+        <div class="admin-moa-docs-card">
+          <div class="admin-panel-head" style="margin-bottom:8px;">
+            <strong>Submitted MOA Documents</strong>
+            <span class="admin-pill">0 files</span>
+          </div>
+          <p style="margin:0; font-size:13.5px; color:var(--c-text-muted, #64748b); font-style:italic;">
+            No uploaded MOA file submitted for this partner company yet.
+          </p>
+        </div>
+      `;
+    }
+    return `
+      <div class="admin-moa-docs-card">
+        <div class="admin-panel-head" style="margin-bottom:10px;">
+          <strong>Submitted MOA Documents</strong>
+          <span class="admin-pill">${items.length} ${items.length === 1 ? 'submission' : 'submissions'}</span>
+        </div>
+        <div class="admin-moa-docs-list">
+          ${items.map((sub) => {
+            const hasFile = Boolean(sub.fileUrl || sub.fileName);
+            const fName = sub.fileName || `${sub.title || 'MOA_Document'}.pdf`;
+            const viewMeta = getMoaViewButtonInfo(fName);
+            const sizeLabel = formatMoaFileSize(sub.fileSize);
+            const downloadHref = sub.fileUrl ? buildAdminMoaQuery(sub.fileUrl) : '';
+            const safeSubId = esc(String(sub.id || ''));
+            const safeFname = esc(fName).replace(/'/g, '&#39;');
+            const safeUrl = esc(String(sub.fileUrl || '')).replace(/'/g, '&#39;');
+            const safeBackPid = esc(String(partner?.id || partnerId || '')).replace(/'/g, '&#39;');
+            const safeBackName = esc(String(name || '')).replace(/'/g, '&#39;');
+            const subDate = sub.createdAt ? String(sub.createdAt).split(' ')[0] : '';
+            const isReceived = String(sub.status || '').toLowerCase() === 'received';
+            return `
+              <div class="admin-moa-doc-item">
+                <div class="admin-moa-doc-info">
+                  <div class="admin-moa-doc-icon"><i class="fa-solid ${hasFile ? viewMeta.icon : 'fa-file-contract'}"></i></div>
+                  <div style="min-width:0;">
+                    <strong style="display:block; font-size:14.5px; color:var(--c-text, #0f172a);">${esc(sub.title || 'Memorandum of Agreement')}</strong>
+                    <div style="font-size:12.5px; color:var(--c-text-muted, #64748b); margin-top:2px;">
+                      <span>From: <strong>${esc(sub.senderName || sub.senderUsername || 'Coordinator')}</strong></span>
+                      ${subDate ? ` &bull; <span>${esc(subDate)}</span>` : ''}
+                      &bull; <span class="admin-badge ${isReceived ? 'admin-badge-success' : 'admin-badge-info'}" style="font-size:11.5px; padding:2px 7px;">${esc(isReceived ? 'Received' : 'Sent')}</span>
+                    </div>
+                    ${hasFile ? `
+                      <div style="font-size:12.5px; color:var(--c-info, #2563eb); margin-top:4px; overflow-wrap:anywhere;">
+                        <i class="fa-solid fa-paperclip"></i> ${esc(fName)}${sizeLabel ? ` (${esc(sizeLabel)})` : ''}
+                      </div>
+                    ` : '<div style="font-size:12px; color:var(--c-text-muted, #94a3b8); margin-top:4px;">Notice sent without file attachment</div>'}
+                  </div>
+                </div>
+                <div class="admin-moa-doc-actions">
+                  ${hasFile ? `
+                    <button type="button" class="admin-btn admin-btn-primary" onclick="window.adminPreviewMoaFile('${safeSubId}', '${safeFname}', '${safeUrl}', '${safeBackPid}', '${safeBackName}')">
+                      <i class="fa-solid ${viewMeta.icon}"></i> ${esc(viewMeta.label)}
+                    </button>
+                    ${downloadHref ? `<a href="${esc(downloadHref)}" download="${esc(fName)}" class="admin-btn admin-btn-secondary" title="Download ${esc(fName)}"><i class="fa-solid fa-download"></i></a>` : ''}
+                  ` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  })();
+
   const content = `
-    <div style="max-width: 640px; padding: 4px;">
+    <div class="admin-moa-modal">
       ${isExpired ? `
-        <div style="background: #fef2f2; border: 1px solid #f87171; border-radius: 8px; padding: 12px 16px; color: #991b1b; display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px;">
+        <div style="background: #fef2f2; border: 1px solid #f87171; border-radius: 8px; padding: 12px 16px; color: #991b1b; display: flex; align-items: flex-start; gap: 12px;">
           <i class="fa-solid fa-triangle-exclamation" style="font-size: 20px; color: #dc2626; margin-top: 2px;"></i>
           <div>
             <strong style="font-size: 15px; display: block;">Memorandum of Agreement Expired</strong>
@@ -304,62 +594,56 @@ window.adminViewMoaModal = async function(partnerId, companyName) {
         </div>
       ` : ''}
 
-      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; margin-bottom: 16px;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
+      <div style="background: var(--c-surface-alt, #f8fafc); border: 1px solid var(--c-border, #e2e8f0); border-radius: 12px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap:10px;">
           <div>
-            <h4 style="margin: 0; font-size: 16px; font-weight: 700; color: #0f172a;">${esc(name)}</h4>
-            <span style="font-size: 13.5px; color: #64748b;"><i class="fa-solid fa-industry"></i> ${esc(sector)}</span>
+            <h4 style="margin: 0; font-size: 16px; font-weight: 700; color: var(--c-text, #0f172a);">${esc(name)}</h4>
+            <span style="font-size: 13.5px; color: var(--c-text-muted, #64748b);"><i class="fa-solid fa-industry"></i> ${esc(sector)}</span>
           </div>
           <span class="admin-badge ${badgeCls}" style="font-size: 13.5px; font-weight: 700; padding: 4px 10px;">
             ${esc(statusLabel)}
           </span>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 14px; border-top: 1px solid #e2e8f0; padding-top: 12px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; font-size: 14px; border-top: 1px solid var(--c-border, #e2e8f0); padding-top: 12px;">
           <div>
-            <span style="color: #64748b; font-size: 13.5px; display: block;">Company Address</span>
-            <strong style="color: #1e293b;">${esc(address)}</strong>
+            <span style="color: var(--c-text-muted, #64748b); font-size: 13px; display: block;">Company Address</span>
+            <strong style="color: var(--c-text, #1e293b);">${esc(address)}</strong>
           </div>
           <div>
-            <span style="color: #64748b; font-size: 13.5px; display: block;">Focal Contact Person</span>
-            <strong style="color: #1e293b;">${esc(contactPerson)}</strong>
+            <span style="color: var(--c-text-muted, #64748b); font-size: 13px; display: block;">Focal Contact Person</span>
+            <strong style="color: var(--c-text, #1e293b);">${esc(contactPerson)}</strong>
           </div>
           <div>
-            <span style="color: #64748b; font-size: 13.5px; display: block;">Contact Number</span>
-            <strong style="color: #1e293b;">${esc(contactNumber)}</strong>
+            <span style="color: var(--c-text-muted, #64748b); font-size: 13px; display: block;">Contact Number</span>
+            <strong style="color: var(--c-text, #1e293b);">${esc(contactNumber)}</strong>
           </div>
           <div>
-            <span style="color: #64748b; font-size: 13.5px; display: block;">Official Email</span>
-            <strong style="color: #1e293b;">${esc(email)}</strong>
+            <span style="color: var(--c-text-muted, #64748b); font-size: 13px; display: block;">Official Email</span>
+            <strong style="color: var(--c-text, #1e293b);">${esc(email)}</strong>
           </div>
           <div>
-            <span style="color: #64748b; font-size: 13.5px; display: block;">MOA Date Signed</span>
-            <strong style="color: #1e293b;">${esc(dateSigned)}</strong>
+            <span style="color: var(--c-text-muted, #64748b); font-size: 13px; display: block;">MOA Date Signed</span>
+            <strong style="color: var(--c-text, #1e293b);">${esc(dateSigned)}</strong>
           </div>
           <div>
-            <span style="color: #64748b; font-size: 13.5px; display: block;">MOA Expiration Date</span>
-            <strong style="color: ${isExpired ? '#dc2626' : '#1e293b'};">${esc(expirationDate)}</strong>
+            <span style="color: var(--c-text-muted, #64748b); font-size: 13px; display: block;">MOA Expiration Date</span>
+            <strong style="color: ${isExpired ? '#dc2626' : 'var(--c-text, #1e293b)'};">${esc(expirationDate)}</strong>
           </div>
           <div>
-            <span style="color: #64748b; font-size: 13.5px; display: block;">Slot Capacity &amp; Allocation</span>
-            <strong style="color: #1e293b;">${slotsTaken} / ${slotsTotal} slots deployed (${slotsRem} open)</strong>
-          </div>
-          <div>
-            <span style="color: #64748b; font-size: 13.5px; display: block;">MOA Contract Document</span>
-            ${partner?.moaFileUrl ? `
-              <a href="${esc(getApiEndpoint(partner.moaFileUrl))}" target="_blank" style="color: #2563eb; font-weight: 600; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px;">
-                <i class="fa-solid fa-file-pdf"></i> View Contract PDF
-              </a>
-            ` : '<span style="color: #94a3b8; font-style: italic;">No PDF uploaded</span>'}
+            <span style="color: var(--c-text-muted, #64748b); font-size: 13px; display: block;">Slot Capacity &amp; Allocation</span>
+            <strong style="color: var(--c-text, #1e293b);">${slotsTaken} / ${slotsTotal} slots deployed (${slotsRem} open)</strong>
           </div>
         </div>
       </div>
+
+      ${uploadedDocsHtml}
 
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <button type="button" class="admin-btn admin-btn-secondary" onclick="window.adminOpenMoaSignatoriesModal(${partner?.id || partnerId})" style="display: inline-flex; align-items: center; gap: 6px;">
           <i class="fa-solid fa-users-viewfinder"></i> Manage Signatories &amp; IDs
         </button>
-        <div style="display: flex; gap: 8px;">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button type="button" class="admin-btn admin-btn-primary" onclick="window.showManagePartner ? window.showManagePartner(${partner?.id || partnerId}, '${esc(name)}') : null" style="display: inline-flex; align-items: center; gap: 6px;">
             <i class="fa-solid fa-pen-to-square"></i> Edit MOA Dates
           </button>

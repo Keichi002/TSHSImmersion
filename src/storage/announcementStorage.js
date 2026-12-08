@@ -11,10 +11,12 @@ function persistAnnouncementsFallback(announcements) {
   save('announcements', announcements);
 }
 
-export async function getAllAnnouncements() {
+export async function getAllAnnouncements(currentUser = null) {
   try {
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
-      const json = await apiRequest('api/announcements.php');
+      const roleHint = currentUser?.role || window.__capstoneCurrentUser?.role || '';
+      const query = roleHint ? `?role=${encodeURIComponent(roleHint)}` : '';
+      const json = await apiRequest(`api/announcements.php${query}`);
       if (json && json.success && Array.isArray(json.data)) {
         persistAnnouncementsFallback(json.data);
         return json.data;

@@ -56,7 +56,7 @@ export default {
       intro: "View, download, and formally receive Memorandum of Agreement (MOA) documents sent to your host company."
     },
     "Attendance DTR Verification": {
-      intro: "Audit, verify, and approve student DTR shift logs."
+      intro: "View assigned student intern daily attendance logs, clock-in/clock-out times, and rendered hours."
     },
     "Accomplishment Report": {
       intro: "Review daily learning journals and milestone accomplishment reports."

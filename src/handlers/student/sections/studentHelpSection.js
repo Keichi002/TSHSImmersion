@@ -1,4 +1,4 @@
-import { studentState } from '../studentState.js?v=20261208_v2';
+import { studentState } from '../studentState.js?v=20261208_v6';
 import { sanitizeHTML } from '../../../utils/security.js?v=20261208_v1';
 
 /**

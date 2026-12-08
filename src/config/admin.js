@@ -206,21 +206,11 @@ export default {
     Settings: {
       hero: {
         title: 'Settings',
-        subtitle: 'Adjust system preferences, academic configuration, and account settings.',
-        badge: 'Configuration Center'
+        subtitle: 'Manage workspace theme preferences and Work Immersion shift schedule & absence thresholds.',
+        badge: 'Automated'
       },
-      summaryCards: [
-        { icon: 'calendar', label: 'Academic Year', value: '2026-2027' },
-        { icon: 'clock', label: 'Required Hours', value: '80 hrs' },
-        { icon: 'box', label: 'Required Documents', value: '7 Items' },
-        { icon: 'bell', label: 'Notifications', value: 'Enabled' }
-      ],
-      settings: [
-        { label: 'System settings', value: 'Configured' },
-        { label: 'Academic year', value: '2026-2027' },
-        { label: 'Work hour requirement', value: '80 hours' },
-        { label: 'Required documents', value: 'Resume, MOA, DTR, Evaluation, Endorsement' }
-      ]
+      summaryCards: [],
+      settings: []
     }
   }
 };

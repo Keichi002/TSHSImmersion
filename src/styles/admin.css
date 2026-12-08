@@ -1924,6 +1924,11 @@ td:has(.teacher-actions-inline) {
   display: none;
 }
 
+@page sisPortrait {
+  size: portrait;
+  margin: 12mm;
+}
+
 @media print {
   html, body {
     background: #ffffff !important;
@@ -1932,37 +1937,37 @@ td:has(.teacher-actions-inline) {
     padding: 0 !important;
   }
 
-   
-  body > :not(#adminPrintArea),
-  #loginPage,
-  #appPage,
-  .login-page,
-  .app-page,
-  .app-layout,
-  .sidebar,
-  .topbar,
-  .main-content,
-  .admin-dashboard-shell,
-  .admin-hero-card,
-  .admin-grid-two,
-  .admin-panel-card,
-  .admin-summary-cards,
-  .admin-stack-list,
-  .admin-summary-list,
-  .admin-toolbar,
-  .admin-actions-inline,
-  .admin-pagination,
-  .user-accounts-action-bar,
-  .admin-action-row,
-  .modal,
-  .admin-toast,
-  .toast-container,
-  #toastContainer,
-  #adminToastContainer,
-  header,
-  nav,
-  aside,
-  button {
+  /* Scoped admin print portal */
+  body.admin-printing > :not(#adminPrintArea),
+  body.admin-printing #loginPage,
+  body.admin-printing #appPage,
+  body.admin-printing .login-page,
+  body.admin-printing .app-page,
+  body.admin-printing .app-layout,
+  body.admin-printing .sidebar,
+  body.admin-printing .topbar,
+  body.admin-printing .main-content,
+  body.admin-printing .admin-dashboard-shell,
+  body.admin-printing .admin-hero-card,
+  body.admin-printing .admin-grid-two,
+  body.admin-printing .admin-panel-card,
+  body.admin-printing .admin-summary-cards,
+  body.admin-printing .admin-stack-list,
+  body.admin-printing .admin-summary-list,
+  body.admin-printing .admin-toolbar,
+  body.admin-printing .admin-actions-inline,
+  body.admin-printing .admin-pagination,
+  body.admin-printing .user-accounts-action-bar,
+  body.admin-printing .admin-action-row,
+  body.admin-printing .modal,
+  body.admin-printing .admin-toast,
+  body.admin-printing .toast-container,
+  body.admin-printing #toastContainer,
+  body.admin-printing #adminToastContainer,
+  body.admin-printing header,
+  body.admin-printing nav,
+  body.admin-printing aside,
+  body.admin-printing button {
     display: none !important;
     visibility: hidden !important;
     height: 0 !important;
@@ -1972,7 +1977,7 @@ td:has(.teacher-actions-inline) {
     padding: 0 !important;
   }
 
-  #adminPrintArea {
+  body.admin-printing #adminPrintArea {
     display: block !important;
     visibility: visible !important;
     position: static !important;
@@ -1984,13 +1989,51 @@ td:has(.teacher-actions-inline) {
     color: #000000 !important;
   }
 
-  #adminPrintArea * {
+  body.admin-printing #adminPrintArea * {
     visibility: visible !important;
   }
 
-  @page {
+  body.admin-printing @page {
     size: landscape;
     margin: 10mm 10mm 10mm 10mm;
+  }
+
+  /* Scoped Student Information Sheet print portal */
+  body.printing-student-info-sheet > :not(#sisPrintArea) {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body.printing-student-info-sheet #sisPrintArea {
+    page: sisPortrait;
+    display: block !important;
+    visibility: visible !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 8px 12px !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  body.printing-student-info-sheet #sisPrintArea * {
+    visibility: visible !important;
+  }
+
+  body.printing-student-info-sheet #sisPrintArea .sis-no-print,
+  body.printing-student-info-sheet #sisPrintArea button {
+    display: none !important;
+  }
+
+  body.printing-student-info-sheet #sisPrintArea .sis-print-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
   }
 }
 
@@ -3345,4 +3388,384 @@ tr.section-row[hidden] {
 .admin-badge {
   font-size: 12.5px;
   font-weight: 700;
+}
+
+/* ==========================================================================
+   Work Immersion Shift Schedule & Absence Thresholds + Settings Card
+   ========================================================================== */
+.admin-shift-overview-head {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.admin-shift-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: normal;
+  word-break: normal;
+  line-height: 1.3;
+  text-align: left;
+  flex-shrink: 0;
+}
+
+.modal-content:has(.admin-shift-settings-modal) {
+  max-width: min(640px, calc(100vw - 28px));
+  width: 100%;
+}
+
+.admin-shift-settings-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.assm-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--c-surface-alt, #f8fafc);
+  border: 1px solid var(--c-border, #e2e8f0);
+  border-left: 4px solid var(--c-primary, #1e3a5f);
+  border-radius: 12px;
+}
+
+.assm-banner-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--c-info-bg, #eff6ff);
+  color: var(--c-info, #2563eb);
+  border: 1px solid var(--c-info-border, #bfdbfe);
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  flex-shrink: 0;
+}
+
+.assm-banner-title {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--c-text, #0f172a);
+}
+
+.assm-banner-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--c-text-muted, #64748b);
+  line-height: 1.45;
+}
+
+.assm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+.assm-section-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--c-surface-alt, #f8fafc);
+  border: 1px solid var(--c-border, #e2e8f0);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.assm-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.assm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.assm-label {
+  display: block;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--c-text, #1e293b);
+  line-height: 1.35;
+}
+
+.assm-required {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.assm-hint {
+  display: block;
+  font-size: 12.5px;
+  color: var(--c-text-muted, #64748b);
+  line-height: 1.35;
+}
+
+.assm-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid var(--c-border, #e2e8f0);
+}
+
+@media (max-width: 560px) {
+  .assm-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .assm-footer {
+    justify-content: stretch;
+  }
+  .assm-footer .admin-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+[data-theme='dark'] .assm-banner,
+[data-theme='dark'] .assm-section-card {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+[data-theme='dark'] .assm-banner-title,
+[data-theme='dark'] .assm-label {
+  color: #f1f5f9;
+}
+
+[data-theme='dark'] .assm-banner-sub,
+[data-theme='dark'] .assm-hint {
+  color: #94a3b8;
+}
+
+[data-theme='dark'] .assm-footer {
+  border-top-color: #334155;
+}
+
+/* ==========================================================================
+   Admin View MOA & Multi-Format File Preview Modal
+   ========================================================================== */
+.modal-content:has(.admin-moa-modal) {
+  max-width: min(760px, calc(100vw - 28px));
+  width: 100%;
+}
+
+.modal-content:has(.admin-moa-preview-modal) {
+  max-width: min(980px, calc(100vw - 24px));
+  width: 100%;
+}
+
+.admin-moa-modal,
+.admin-moa-preview-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.admin-moa-docs-card {
+  background: var(--c-surface-alt, #f8fafc);
+  border: 1px solid var(--c-border, #e2e8f0);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.admin-moa-docs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-moa-doc-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--c-surface, #ffffff);
+  border: 1px solid var(--c-border, #cbd5e1);
+  border-radius: 10px;
+}
+
+.admin-moa-doc-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.admin-moa-doc-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--c-info-bg, #eff6ff);
+  color: var(--c-info, #2563eb);
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.admin-moa-doc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-moa-preview-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--c-surface-alt, #f8fafc);
+  border: 1px solid var(--c-border, #e2e8f0);
+  border-radius: 10px;
+}
+
+.admin-moa-preview-stage {
+  border: 1px solid var(--c-border, #cbd5e1);
+  border-radius: 12px;
+  background: var(--c-surface, #ffffff);
+  min-height: 360px;
+  max-height: 68vh;
+  overflow: auto;
+  padding: 14px;
+}
+
+.admin-moa-preview-img {
+  max-width: 100%;
+  max-height: 62vh;
+  display: block;
+  margin: 0 auto;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.admin-moa-preview-frame {
+  width: 100%;
+  height: 64vh;
+  border: none;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.admin-moa-sheet-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.admin-moa-sheet-tab {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--c-border-strong, #cbd5e1);
+  background: var(--c-surface-alt, #f8fafc);
+  color: var(--c-text, #1e293b);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-moa-sheet-tab.is-active {
+  background: var(--c-primary, #1e3a5f);
+  border-color: var(--c-primary, #1e3a5f);
+  color: #ffffff;
+}
+
+.admin-moa-xlsx-table-wrap {
+  overflow: auto;
+  border: 1px solid var(--c-border, #cbd5e1);
+  border-radius: 8px;
+}
+
+.admin-moa-xlsx-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.admin-moa-xlsx-table th,
+.admin-moa-xlsx-table td {
+  padding: 7px 10px;
+  border: 1px solid var(--c-border, #e2e8f0);
+  text-align: left;
+  color: var(--c-text, #0f172a);
+  white-space: nowrap;
+}
+
+.admin-moa-xlsx-table th {
+  background: var(--c-surface-alt, #f1f5f9);
+  font-weight: 700;
+}
+
+.admin-moa-docx-reader {
+  background: var(--c-surface, #ffffff);
+  padding: 18px 22px;
+  border-radius: 8px;
+  color: var(--c-text, #0f172a);
+  font-size: 14.5px;
+  line-height: 1.65;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-moa-docx-reader p {
+  margin: 0;
+}
+
+[data-theme='dark'] .admin-moa-docs-card,
+[data-theme='dark'] .admin-moa-preview-toolbar {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+[data-theme='dark'] .admin-moa-doc-item,
+[data-theme='dark'] .admin-moa-preview-stage,
+[data-theme='dark'] .admin-moa-docx-reader {
+  background: #111c31;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+[data-theme='dark'] .admin-moa-xlsx-table th {
+  background: #1e293b;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+[data-theme='dark'] .admin-moa-xlsx-table td {
+  color: #e2e8f0;
+  border-color: #334155;
+}
+
+[data-theme='dark'] .admin-moa-sheet-tab {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+[data-theme='dark'] .admin-moa-sheet-tab.is-active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
 }

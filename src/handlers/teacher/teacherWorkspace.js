@@ -6,7 +6,7 @@ import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261205_
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
-import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements, prepareAnnouncementImageFile } from '../../storage/announcementStorage.js?v=20261128_v7';
+import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements, prepareAnnouncementImageFile } from '../../storage/announcementStorage.js?v=20261208_v6';
 import { addFlaggedAttendanceNotification, getFlaggedAttendanceCache } from '../../storage/flaggedAttendanceStorage.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260921_v2';
@@ -41,7 +41,7 @@ import {
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns,
   getTeacherStudentRenderedHours
-} from './teacherData.js?v=20261208_v3';
+} from './teacherData.js?v=20261208_v6';
 import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261208_v3';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
@@ -1694,7 +1694,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const isAbsenceRecord = (r) => {
         const st = String(r.status || '').trim().toLowerCase();
         if (st === 'late' || r.timeIn) return false;
-        return st === 'absent' || st === 'excused' || st === 'make-up completed' || Boolean(r.makeUpLocation);
+        return st === 'absent' || st === 'excused' || st === 'make-up duty' || st === 'make-up completed' || Boolean(r.makeUpLocation);
       };
       const absenceRecords = attendanceRecords.filter(r => isAbsenceRecord(r) && !isDummyStudent(r.username, r.studentName));
       const shiftLogs = attendanceRecords.filter(r => (!isAbsenceRecord(r) || r.timeIn) && !isDummyStudent(r.username, r.studentName));
@@ -1788,23 +1788,23 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         const section = matchedUser?.section || profile.section || 'A';
         const company = studentShifts[0]?.companyName || matchedUser?.companyAssignment || matchedUser?.company || profile.company || 'Not assigned';
 
-        let totalHours = studentShifts
+        let totalHours = [...studentShifts, ...studentAbsences]
           .filter(r => String(r.status || '').trim().toLowerCase() !== 'absent')
-          .reduce((sum, r) => sum + Number(r.hoursRendered || r.hours || 0), 0);
+          .reduce((sum, r) => sum + Number(r.hoursRendered ?? r.hours ?? 0), 0);
         if (totalHours === 0) {
-          totalHours = getTeacherStudentRenderedHours(name, attendance, data);
+          totalHours = getTeacherStudentRenderedHours(name, attendanceRecords, data);
         }
 
         const isRecVerified = (r) => Boolean(
           r.verified ||
           String(r.teacherStatus || '').toLowerCase() === 'verified' ||
-          ['approved', 'excused', 'make-up completed'].includes(String(r.status || '').trim().toLowerCase())
+          ['approved', 'excused', 'make-up duty', 'make-up completed'].includes(String(r.status || '').trim().toLowerCase())
         );
         const todayShift = studentShifts.find(r => r.date && r.date.includes(todayStr));
         const isActive = todayShift && !todayShift.timeOut;
         const hasActiveAnywhere = studentShifts.some(r => !r.timeOut);
         const isLateToday = todayShift && (todayShift.status === 'Late' || todayShift.lateReason) && !isRecVerified(todayShift);
-        const isAbsentToday = studentAbsences.some(r => r.date && r.date.includes(todayStr));
+        const isAbsentToday = studentAbsences.some(r => r.date && r.date.includes(todayStr) && String(r.status || '').trim().toLowerCase() === 'absent');
 
         let todayStatus = 'off_shift';
         if (isActive || hasActiveAnywhere) todayStatus = 'active';
@@ -1815,7 +1815,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         const presentCount = studentShifts.filter(r => Boolean(r.timeIn) || r.status === 'Present' || isRecVerified(r)).length;
         const lateCount = studentShifts.filter(r => (r.status === 'Late' || r.lateReason) && !isRecVerified(r)).length;
         const earlyLeaveCount = studentShifts.filter(r => isEarlyLeaveRecord(r) && !isRecVerified(r)).length;
-        const absentCount = studentAbsences.length;
+        const absentCount = studentAbsences.filter(r => String(r.status || '').trim().toLowerCase() === 'absent').length;
 
         return {
           name,
@@ -2020,26 +2020,37 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     const isEarly = isEarlyLeaveRecord(record);
                     const earlyReason = extractEarlyLeaveReason(record);
                     const lateReason = String(record.lateReason || (!isEarly ? (record.reason || '') : '')).trim();
+                    const recHours = Number(record.hoursRendered ?? record.hours ?? 0);
+                    const recStatusLower = String(record.status || '').trim().toLowerCase();
+                    const isMakeUpOrExcused = ['excused', 'make-up duty', 'make-up completed'].includes(recStatusLower);
                     const recYear = resolveTeacherStudentSy(record.studentName, null, null, [record.schoolYear, record.date]);
                     const savedAttYear = getTeacherSavedYear('attendance');
                     const recVisible = matchesYearFilter(savedAttYear, recYear);
                     const typeBadges = [];
                     if (isLate) typeBadges.push('<span class="teacher-badge warning">Late</span>');
                     if (isEarly) typeBadges.push('<span class="teacher-badge info" style="background:#fef3c7;color:#b45309;border:1px solid #fde68a;">Early Leave</span>');
-                    if (!isLate && !isEarly) typeBadges.push('<span class="teacher-badge danger">Absent</span>');
+                    if (!isLate && !isEarly) {
+                      if (recStatusLower === 'make-up duty' || recStatusLower === 'make-up completed') {
+                        typeBadges.push('<span class="teacher-badge info">Make-up Duty</span>');
+                      } else if (recStatusLower === 'excused') {
+                        typeBadges.push('<span class="teacher-badge success">Excused</span>');
+                      } else {
+                        typeBadges.push('<span class="teacher-badge danger">Absent</span>');
+                      }
+                    }
                     const typeBadge = `<div style="display:flex;gap:4px;flex-wrap:wrap;">${typeBadges.join('')}</div>`;
 
                     const reasonParts = [];
                     if (isLate) reasonParts.push(`Late: ${lateReason || 'Late arrival'}`);
                     if (isEarly) reasonParts.push(`Early Leave: ${earlyReason || 'Left before shift end'}`);
-                    const displayReason = reasonParts.length ? reasonParts.join(' | ') : (record.reason || 'Medical / Personal');
+                    const displayReason = reasonParts.length ? reasonParts.join(' | ') : (record.absenceReason || record.reason || 'Medical / Personal');
 
                     const statusBadge = isVerified
-                      ? `<span class="teacher-badge success">${isEarly ? 'Early Leave (Verified)' : (isLate ? 'Present (Verified)' : 'Verified & Credited')}</span>`
+                      ? `<span class="teacher-badge success">${isEarly ? 'Early Leave (Verified)' : (isLate ? 'Present (Verified)' : (isMakeUpOrExcused && recHours > 0 ? `${sanitizeHTML(record.status || 'Verified')} (${recHours}h Credited)` : 'Verified & Credited'))}</span>`
                       : `<span class="teacher-badge warning">${isEarly && isLate ? 'Late & Early Leave – Pending' : (isEarly ? 'Early Leave – Pending' : (isLate ? 'Late – Pending' : (record.status || 'Pending')))}</span>`;
                     const thirdCol = (isLate || isEarly)
                       ? (record.timeOut ? `Out: ${sanitizeHTML(formatAttendanceTime(record.timeOut))}` : '—')
-                      : sanitizeHTML(record.makeUpLocation || 'School Campus');
+                      : `${sanitizeHTML(record.makeUpLocation || 'School Campus')}${recHours > 0 ? ` <span style="font-weight:700; color:#2563eb;">(${recHours}h)</span>` : ''}`;
                     return `
                       <tr class="absence-review-row" data-year="${sanitizeHTML(recYear).toLowerCase()}" data-student-name="${sanitizeHTML(record.studentName || '').toLowerCase()}" ${recVisible ? '' : 'style="display:none;"'}>
                         <td>${sanitizeHTML(formatAttendanceDate(record.date))}</td>
@@ -3066,7 +3077,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                         </td>
                         <td style="text-align:right;">
                           <div style="display:inline-flex; align-items:center; gap:6px;">
-                            <button class="btn btn-secondary btn-small" type="button" onclick="window.adminViewMoaModal ? window.adminViewMoaModal('${p.id}', '${sanitizeHTML(compName).replace(/'/g, "\\'")}') : null" title="View MOA Agreement Details" style="font-size:13.5px; padding:5px 10px; display:inline-flex; align-items:center; gap:5px;">
+                            <button class="btn btn-secondary btn-small" type="button" onclick="(window.teacherViewMoaModal || window.adminViewMoaModal)('${p.id}', '${sanitizeHTML(compName).replace(/'/g, "\\'")}')" title="View MOA Agreement Details" style="font-size:13.5px; padding:5px 10px; display:inline-flex; align-items:center; gap:5px;">
                               <i class="fa-solid fa-file-contract" style="color:#2563eb;"></i> MOA
                             </button>
                             <button class="btn btn-secondary btn-small" type="button" onclick="window.teacherViewMoaInterns('${sanitizeHTML(compName).replace(/'/g, "\\'")}')" title="View Assigned Student Interns" style="font-size:13.5px; padding:5px 10px; display:inline-flex; align-items:center; gap:5px;">
@@ -3097,8 +3108,15 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
 
     case 'Monitoring': {
       const isMonitor = currentUser?.role === 'monitor' || currentUser?.sub_role === 'monitor' || currentUser?.subRole === 'monitor';
-      const allStudentNames = getTeacherAdvisoryClearedInterns(currentUser);
-      const attendance = getAttendanceRecords();
+      const monitorFiles = getTeacherFiles(currentUser);
+      const allStudentNames = isMonitor
+        ? getTeacherAdvisoryStudentNames(currentUser).filter(name => {
+            const p = studentProfiles[name]?.profile || {};
+            const comp = String(p.company || p.companyAssignment || '').trim().toLowerCase();
+            return hasStudentCompletedDocs(name, monitorFiles) || (comp !== '' && comp !== 'not assigned' && comp !== 'unassigned');
+          })
+        : getTeacherAdvisoryClearedInterns(currentUser);
+      const attendance = getAttendanceRecords(currentUser);
       const evaluations = getStudentEvaluations();
       const teacherUser = currentUser?.username || window.__teacherActiveUser?.username || 'teacher1';
       const teacherName = currentUser?.displayName || currentUser?.fullName || 'Teacher';
@@ -3106,7 +3124,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const students = allStudentNames.map(name => {
         const data = studentProfiles[name] || {};
         const prof = data.profile || {};
-        const hours = Number(data.hours || prof.hoursRendered || 0);
+        const hours = getTeacherStudentRenderedHours(name, attendance, data);
         const company = prof.company || prof.companyAssignment || 'Not assigned';
         const lrn = prof.lrn || 'N/A';
         const strand = prof.track || prof.strand || 'TVL-ICT';
@@ -5819,7 +5837,7 @@ window.openStudentAttendanceModal = function(studentName) {
   const isAbsenceRec = (r) => {
     const st = String(r.status || '').trim().toLowerCase();
     if (st === 'late' || r.timeIn) return false;
-    return st === 'absent' || st === 'excused' || st === 'make-up completed' || Boolean(r.makeUpLocation);
+    return st === 'absent' || st === 'excused' || st === 'make-up duty' || st === 'make-up completed' || Boolean(r.makeUpLocation);
   };
   const studentShifts = allAttendance
     .filter(r => matchesTargetStudent(r) && (!isAbsenceRec(r) || r.timeIn) && !isDummyStudent(r.username, r.studentName))
@@ -5835,7 +5853,9 @@ window.openStudentAttendanceModal = function(studentName) {
   const section = profile.section || 'A';
   const company = studentShifts[0]?.companyName || profile.company || 'Not assigned';
 
-  let totalHours = studentShifts.reduce((acc, r) => acc + Number(r.hoursRendered || r.hours || 0), 0);
+  let totalHours = [...studentShifts, ...studentAbsences]
+    .filter(r => String(r.status || '').trim().toLowerCase() !== 'absent')
+    .reduce((acc, r) => acc + Number(r.hoursRendered ?? r.hours ?? 0), 0);
   if (totalHours === 0 && data.hours) totalHours = Number(data.hours);
   totalHours = Math.round(totalHours * 10) / 10;
   const requiredHours = 80;
@@ -5844,11 +5864,11 @@ window.openStudentAttendanceModal = function(studentName) {
   const isModalRecVerified = (r) => Boolean(
     r.verified ||
     String(r.teacherStatus || '').toLowerCase() === 'verified' ||
-    ['approved', 'excused', 'make-up completed'].includes(String(r.status || '').trim().toLowerCase())
+    ['approved', 'excused', 'make-up duty', 'make-up completed'].includes(String(r.status || '').trim().toLowerCase())
   );
   const presentCount = studentShifts.filter(r => Boolean(r.timeIn) || r.status === 'Present' || isModalRecVerified(r)).length;
   const lateCount = studentShifts.filter(r => (r.status === 'Late' || r.lateReason) && !isModalRecVerified(r)).length;
-  const absentCount = studentAbsences.length;
+  const absentCount = studentAbsences.filter(ab => String(ab.status || '').trim().toLowerCase() === 'absent').length;
 
   const safeName = sanitizeHTML(studentName).replace(/'/g, "\\'");
   const initials = studentName.split(' ').map(n => n[0]).slice(0, 2).join('');
@@ -6005,19 +6025,23 @@ window.openStudentAttendanceModal = function(studentName) {
                   <th style="background:#fff1f2; white-space:nowrap;">Date</th>
                   <th style="background:#fff1f2;">Reason</th>
                   <th style="background:#fff1f2;">Make-Up Location</th>
+                  <th style="background:#fff1f2; white-space:nowrap; text-align:center;">Hours</th>
                   <th style="background:#fff1f2; white-space:nowrap;">Status</th>
                   <th style="background:#fff1f2; white-space:nowrap;">Action</th>
                 </tr>
               </thead>
               <tbody>
                 ${studentAbsences.map(ab => {
-                  const isAbVerified = Boolean(ab.verified || String(ab.teacherStatus || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(String(ab.status || '').trim().toLowerCase()));
+                  const abStatusLower = String(ab.status || '').trim().toLowerCase();
+                  const isAbVerified = Boolean(ab.verified || String(ab.teacherStatus || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up duty', 'make-up completed'].includes(abStatusLower));
+                  const creditedHrs = Number(ab.hoursRendered ?? ab.hours ?? 0);
                   return `
                   <tr>
                     <td style="white-space:nowrap;"><strong>${sanitizeHTML(formatAttendanceDate(ab.date))}</strong></td>
-                    <td>${sanitizeHTML(ab.reason || 'Medical / Personal')}</td>
+                    <td>${sanitizeHTML(ab.absenceReason || ab.reason || 'Medical / Personal')}</td>
                     <td>${sanitizeHTML(ab.makeUpLocation || 'School Campus')}</td>
-                    <td><span class="teacher-badge ${isAbVerified ? 'success' : 'warning'}">${isAbVerified ? 'Verified & Credited' : (ab.status || 'Pending')}</span></td>
+                    <td style="white-space:nowrap; text-align:center;"><strong>${creditedHrs > 0 ? `${creditedHrs}h` : '0h'}</strong></td>
+                    <td><span class="teacher-badge ${isAbVerified ? 'success' : 'warning'}">${isAbVerified ? `${sanitizeHTML(ab.status || 'Verified & Credited')}` : (ab.status || 'Pending')}</span></td>
                     <td>
                       ${!isAbVerified ? `<button class="btn btn-primary btn-small" type="button" onclick="window.verifyMakeUp('${ab.id}')">Verify</button>` : '<span class="text-xs text-green-600 font-semibold"><i class="fa-solid fa-circle-check"></i> Credited</span>'}
                     </td>
@@ -9014,6 +9038,12 @@ window.verifyMakeUp = function(recordId) {
             ? `<p style="margin:0;"><strong>Result:</strong> The student clocked in, so this shift will be counted as <strong>Present</strong> once verified.</p>`
             : `<p style="margin:0;"><strong>Make-Up Duty Location:</strong> ${sanitizeHTML(makeUpLoc)}</p>`}
       </div>
+      ${!isClockedInReview ? `
+        <div>
+          <label style="display:block; font-weight:600; font-size:14.5px; margin-bottom:6px; color:#0f172a;">Credited Hours</label>
+          <input type="number" id="makeUpHours" class="form-input" value="${sanitizeHTML(String(Number(record.hoursRendered ?? record.hours ?? 8) || 8))}" min="0.5" max="80" step="0.5" style="width:100%; box-sizing:border-box; font-size:14.5px; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1;" />
+        </div>
+      ` : ''}
       <div>
         <label style="display:block; font-weight:600; font-size:14.5px; margin-bottom:6px; color:#0f172a;">Teacher Verification Remarks</label>
         <textarea id="makeUpRemarks" rows="3" class="form-input" style="width:100%; box-sizing:border-box; font-size:14.5px; padding:10px 12px; border-radius:8px; border:1px solid #cbd5e1;" placeholder="Optional remarks">${defaultRemarksPlaceholder}</textarea>
@@ -9033,6 +9063,9 @@ window.verifyMakeUp = function(recordId) {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const remarks = document.getElementById('makeUpRemarks')?.value?.trim() || 'Verified by coordinator';
+        const creditedHours = !isClockedInReview
+          ? (Math.max(0.5, Math.min(80, parseFloat(document.getElementById('makeUpHours')?.value) || 8)))
+          : Number(record.hoursRendered ?? record.hours ?? 0);
 
         // Save to the server FIRST so the next sync cannot revert the record to "pending".
         const numericId = parseInt(recordId, 10);
@@ -9040,19 +9073,23 @@ window.verifyMakeUp = function(recordId) {
         let serverError = '';
         if (!isNaN(numericId) && numericId > 0) {
           try {
+            const patchPayload = {
+              id: numericId,
+              teacherStatus: 'verified',
+              status: isClockedInReview ? 'approved' : 'Make-up Completed',
+              remarks: remarks,
+              actorUsername: activeUser.username || '',
+              actorRole: activeUser.role || 'teacher',
+              actorId: activeUser.id || 0
+            };
+            if (!isClockedInReview) {
+              patchPayload.hoursRendered = creditedHours;
+            }
             const resp = await fetch(getApiEndpoint('api/dtr.php'), {
               method: 'PATCH',
               credentials: 'include',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                id: numericId,
-                teacherStatus: 'verified',
-                status: isClockedInReview ? 'approved' : 'excused',
-                remarks: remarks,
-                actorUsername: activeUser.username || '',
-                actorRole: activeUser.role || 'teacher',
-                actorId: activeUser.id || 0
-              })
+              body: JSON.stringify(patchPayload)
             });
             const json = await resp.json().catch(() => null);
             if (!resp.ok || !json || json.success === false) {
@@ -9075,6 +9112,10 @@ window.verifyMakeUp = function(recordId) {
           record.teacherStatus = 'verified';
           record.status = isClockedInReview ? 'Approved' : 'Make-up Completed';
           record.remarks = remarks;
+          if (!isClockedInReview) {
+            record.hoursRendered = creditedHours;
+            record.hours = creditedHours;
+          }
           if (isEarlyLeave && earlyReasonText) record.earlyLeaveReason = earlyReasonText;
           saveAttendanceRecord(record, activeUser);
         }
@@ -9082,7 +9123,7 @@ window.verifyMakeUp = function(recordId) {
         showToast(
           isEarlyLeave
             ? `${studentName}'s early leave verified and hours credited.`
-            : (isClockedInReview ? `${studentName}'s late arrival verified — counted as Present.` : `Make-up hours for ${studentName} verified and credited.`),
+            : (isClockedInReview ? `${studentName}'s late arrival verified — counted as Present.` : `Make-up hours (${creditedHours}h) for ${studentName} verified and credited.`),
           'success'
         );
         closeModal();
@@ -9093,7 +9134,8 @@ window.verifyMakeUp = function(recordId) {
 };
 
 window.openExcuseAbsenceModal = function(studentName) {
-  const allStudentNames = getTeacherAdvisoryStudentNames();
+  const activeTeacher = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || {};
+  const allStudentNames = getTeacherAdvisoryStudentNames(activeTeacher);
   const safeName = studentName || allStudentNames[0] || 'Student';
   const today = new Date().toISOString().split('T')[0];
 
@@ -9136,7 +9178,7 @@ window.openExcuseAbsenceModal = function(studentName) {
         </div>
         <div>
           <label style="font-weight:600; font-size:14.5px; display:block; margin-bottom:4px;">Credited / Required Hours</label>
-          <input type="number" id="excuseHours" class="form-input" value="8" min="1" max="80" style="width:100%; height:38px; font-size:14.5px;" />
+          <input type="number" id="excuseHours" class="form-input" value="8" min="0.5" max="80" step="0.5" style="width:100%; height:38px; font-size:14.5px;" />
         </div>
       </div>
       <div>
@@ -9162,25 +9204,71 @@ window.openExcuseAbsenceModal = function(studentName) {
         const actionType = document.getElementById('excuseActionType')?.value || 'Excuse (Waive)';
         const reason = document.getElementById('excuseReasonText')?.value?.trim() || 'Excused';
         const location = document.getElementById('excuseLocation')?.value?.trim() || 'Host Company Site';
-        const hours = parseFloat(document.getElementById('excuseHours')?.value) || 8;
+        const rawHours = parseFloat(document.getElementById('excuseHours')?.value);
+        const hours = Number.isFinite(rawHours) ? Math.max(0.5, Math.min(80, Math.round(rawHours * 100) / 100)) : 8;
         const remarks = document.getElementById('excuseRemarks')?.value?.trim() || 'Excused by coordinator';
 
         const isWaive = actionType === 'Excuse (Waive)';
+        const statusValue = isWaive ? 'Excused' : 'Make-up Duty';
+        const stuData = studentProfiles[selectedStudent] || {};
+        const stuProf = stuData.profile || {};
+        const stuUsername = stuData.portalAccount?.username || stuProf.portalUsername || stuProf.username || stuProf.email || '';
+
+        let savedServerRec = null;
+        try {
+          const resp = await fetch(getApiEndpoint('api/dtr.php'), {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'record_excuse_makeup',
+              studentId: stuProf.id || 0,
+              username: stuUsername,
+              studentName: selectedStudent,
+              companyName: stuProf.company || '',
+              shiftDate: date,
+              status: statusValue,
+              reason: reason,
+              makeUpLocation: location,
+              hoursRendered: hours,
+              remarks: remarks,
+              actorUsername: activeTeacher.username || '',
+              actorRole: activeTeacher.role || 'teacher',
+              actorId: activeTeacher.id || 0
+            })
+          });
+          const json = await resp.json().catch(() => null);
+          if (resp.ok && json?.success && json.data) {
+            savedServerRec = json.data;
+          }
+        } catch (err) {}
+
         const newRecord = {
-          id: 'excuse_' + Date.now(),
+          id: savedServerRec?.id || ('excuse_' + Date.now()),
+          studentId: savedServerRec?.studentId || stuProf.id || null,
           studentName: selectedStudent,
+          username: savedServerRec?.username || stuUsername,
+          companyName: stuProf.company || '',
           date: date,
-          status: isWaive ? 'Excused' : 'Make-up Duty',
+          shiftDate: date,
+          status: savedServerRec?.status || statusValue,
           reason: reason,
+          absenceReason: reason,
           makeUpLocation: location,
-          hoursRendered: isWaive ? hours : 0,
+          hoursRendered: hours,
+          hours: hours,
           verified: true,
+          teacherStatus: 'verified',
           remarks: remarks,
           method: 'Coordinator Verification'
         };
 
-        saveAttendanceRecord(newRecord);
-        showToast(`Absence record updated for ${selectedStudent}!`, 'success');
+        saveAttendanceRecord(newRecord, activeTeacher);
+        if (stuData.profile) {
+          stuData.hours = getTeacherStudentRenderedHours(selectedStudent, getAttendanceRecords(activeTeacher), stuData);
+          stuData.profile.hoursRendered = stuData.hours;
+        }
+        showToast(`${statusValue} (${hours}h) recorded and applied to ${selectedStudent}!`, 'success');
         closeModal();
         if (window.renderWorkspace) window.renderWorkspace();
       });
@@ -11450,7 +11538,7 @@ window.teacherViewMoaInterns = function(companyName) {
   openModal(`Deployed Interns: ${companyName}`, modalHtml);
 };
 
-window.teacherViewMoaModal = window.adminViewMoaModal = function(partnerId, compNameParam) {
+window.teacherViewMoaModal = function(partnerId, compNameParam) {
   let partners = [];
   try {
     partners = JSON.parse(localStorage.getItem('capstone_partners') || '[]');
@@ -11639,9 +11727,9 @@ window.openTeacherSendMoaModal = async function() {
 
       <div>
         <label style="font-weight:600; font-size:14.5px; color:#1e293b; display:block; margin-bottom:4px;">
-          Attach MOA Document (PDF, DOC, DOCX, or Image)
+          Attach MOA Document (PDF, DOC, DOCX, XLSX, or Image)
         </label>
-        <input type="file" id="sendMoaFile" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp" style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:14px; background:#f8fafc;" />
+        <input type="file" id="sendMoaFile" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp" style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:14px; background:#f8fafc;" />
         <span style="font-size:13.5px; color:#64748b; display:block; margin-top:4px;">Max file size: 10 MB. The supervisor can download and review this document before confirming receipt.</span>
       </div>
 

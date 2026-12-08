@@ -4,8 +4,8 @@ import {
   openStudentInfoSheetModal,
   viewStudentInfoSheet,
   showNeedHelpModal
-} from './student/studentInfoSheet.js?v=20261205_v8';
-import { renderStudentWorkspace, isStudentJournalFormActive } from './student/studentWorkspace.js?v=20261208_v5';
+} from './student/studentInfoSheet.js?v=20261208_v6';
+import { renderStudentWorkspace, isStudentJournalFormActive } from './student/studentWorkspace.js?v=20261208_v6';
 import {
   studentState,
   resetStudentState,
@@ -13,7 +13,7 @@ import {
   saveStudentState,
   syncStudentDataFromDatabase,
   getStudentStorageKey
-} from './student/studentState.js?v=20261208_v2';
+} from './student/studentState.js?v=20261208_v6';
 import {
   checkStudentCompliance
 } from './student/studentHelpers.js?v=20261202_v4';

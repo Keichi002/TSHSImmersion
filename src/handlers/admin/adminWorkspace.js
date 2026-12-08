@@ -10,7 +10,7 @@ import { getAllAcademicRecords } from '../../storage/academicStorage.js?v=202612
 import { getAllTransfers } from '../../storage/transferStorage.js';
 import { getAllDtrRecords } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations } from '../../storage/evaluationStorage.js?v=20261207_v24';
-import { getAllAnnouncements } from '../../storage/announcementStorage.js?v=20260921_v2';
+import { getAllAnnouncements } from '../../storage/announcementStorage.js?v=20261208_v6';
 import { getSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261208_v1';
 import { renderAdminSupervisorVerificationShell } from './adminSupervisorVerification.js?v=20261206_v15';
@@ -709,63 +709,97 @@ export function renderAdminWorkspace(currentUser, section) {
   `;
 
   const renderSettingsPage = () => {
-    const sysSettings = getSystemSettings() || {};
-    const academicYear = String(sysSettings.academicYear || '2026-2027').trim() || '2026-2027';
-    const requiredHours = String(Number(sysSettings.requiredHours) || 80);
-    const docsList = Array.isArray(sysSettings.requiredDocuments)
-      ? sysSettings.requiredDocuments.map(d => String(d).trim()).filter(Boolean)
-      : String(sysSettings.requiredDocuments || '').split(',').map(d => d.trim()).filter(Boolean);
-    const requiredDocsText = docsList.length ? docsList.join(', ') : 'Resume, MOA, DTR, Evaluation';
-    const requiredDocsCount = docsList.length;
-    const notificationsEnabled = sysSettings.notificationsEnabled !== false;
-    const notificationsLabel = notificationsEnabled ? 'Enabled' : 'Disabled';
-    const liveSettingsRows = [
-      { label: 'System settings', value: 'Configured' },
-      { label: 'Academic year', value: academicYear },
-      { label: 'Work hour requirement', value: `${requiredHours} hours` },
-      { label: 'Required documents', value: requiredDocsText },
-      { label: 'Notifications', value: notificationsLabel }
-    ];
+    const cachedShift = (typeof window !== 'undefined' && window.__adminShiftSettingsCache) ? window.__adminShiftSettingsCache : null;
+    const fmtShift12h = (raw, fallback) => {
+      const val = String(raw || fallback || '').trim();
+      const m = val.match(/^(\d{1,2}):(\d{2})/);
+      if (!m) return val || fallback;
+      const h24 = parseInt(m[1], 10);
+      const ampm = h24 >= 12 ? 'PM' : 'AM';
+      const h12 = h24 % 12 || 12;
+      return `${String(h12).padStart(2, '0')}:${m[2]} ${ampm}`;
+    };
+    const shiftStart = fmtShift12h(cachedShift?.shiftStartTime, '08:00 AM');
+    const shiftEnd = fmtShift12h(cachedShift?.shiftEndTime, '05:00 PM');
+    const gracePeriod = cachedShift && cachedShift.gracePeriodMinutes != null ? Number(cachedShift.gracePeriodMinutes) : 5;
+    const lateThreshold = cachedShift && cachedShift.lateThresholdMinutes != null ? Number(cachedShift.lateThresholdMinutes) : 15;
+    const workdays = String(cachedShift?.workdays || 'Mon,Tue,Wed,Thu,Fri').trim() || 'Mon,Tue,Wed,Thu,Fri';
+
+    if (typeof window !== 'undefined' && !window.__adminShiftSettingsLoading) {
+      window.__adminShiftSettingsLoading = true;
+      const u = currentUser || window.__adminActiveUser || window.__capstoneCurrentUser || window.currentUser || {};
+      const qs = new URLSearchParams();
+      if (u.username) qs.set('actorUsername', u.username);
+      if (u.role) qs.set('actorRole', u.role);
+      if (u.id || u.userId) qs.set('actorId', String(u.id || u.userId));
+      fetch(`api/settings.php?${qs.toString()}`, { credentials: 'include' })
+        .then(r => r.json())
+        .then(json => {
+          if (json?.success && json.data) {
+            const prev = JSON.stringify(window.__adminShiftSettingsCache || null);
+            window.__adminShiftSettingsCache = json.data;
+            const elStart = document.getElementById('adminShiftSummaryWindow');
+            const elGrace = document.getElementById('adminShiftSummaryGrace');
+            const elLate = document.getElementById('adminShiftSummaryThreshold');
+            const elDays = document.getElementById('adminShiftSummaryWorkdays');
+            if (elStart) elStart.textContent = `${fmtShift12h(json.data.shiftStartTime, '08:00 AM')} — ${fmtShift12h(json.data.shiftEndTime, '05:00 PM')}`;
+            if (elGrace) elGrace.textContent = `${Number(json.data.gracePeriodMinutes ?? 5)} minutes`;
+            if (elLate) elLate.textContent = `${Number(json.data.lateThresholdMinutes ?? 15)} minutes`;
+            if (elDays) elDays.textContent = json.data.workdays || 'Mon,Tue,Wed,Thu,Fri';
+            if (prev === 'null' && !elStart && typeof window.refreshAdminWorkspace === 'function') {
+              window.refreshAdminWorkspace();
+            }
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          setTimeout(() => { window.__adminShiftSettingsLoading = false; }, 1500);
+        });
+    }
 
     return `
     <div class="admin-dashboard-shell">
       <section class="admin-hero-card">
         <div>
-          <p class="admin-eyebrow">Configuration Center</p>
+          <p class="admin-eyebrow">System Automation &amp; Appearance</p>
           <h3>Settings</h3>
-          <p>Adjust system preferences, academic configuration, and account settings.</p>
+          <p>Core academic configuration is managed automatically. Customize your workspace theme and configure daily Work Immersion shift schedules &amp; absence thresholds below.</p>
         </div>
-        <div class="admin-hero-badge">Settings</div>
+        <div class="admin-hero-badge">Automated</div>
       </section>
-      <div class="admin-action-row">
-        <button class="admin-btn admin-btn-primary" type="button" data-admin-action="save-settings" data-modal-title="Save Settings">${getAdminIcon('settings')} Save</button>
-        <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminOpenAttendanceSettingsModal()" style="display:inline-flex; align-items:center; gap:6px;">
-          <i class="fa-solid fa-clock"></i> Shift Schedule &amp; Late Threshold
-        </button>
-        <button class="admin-btn admin-btn-secondary" type="button" data-admin-action="reset-settings" data-modal-title="Reset Settings">Reset</button>
-      </div>
-      <div class="admin-grid-two">
-        <section class="admin-panel-card">
-          <div class="admin-panel-head"><strong>System Information</strong><div class="admin-pill">Core</div></div>
-          <div class="admin-settings-list">
-            <div class="admin-setting-row"><span>Academic Year</span><strong>${escapeHtml(academicYear)}</strong></div>
-            <div class="admin-setting-row"><span>Required Work Hours</span><strong>${escapeHtml(requiredHours)} hours</strong></div>
-            <div class="admin-setting-row"><span>Required Documents</span><strong>${requiredDocsCount} ${requiredDocsCount === 1 ? 'item' : 'items'}</strong></div>
-            <div class="admin-setting-row"><span>Notifications</span><strong>${notificationsLabel}</strong></div>
+
+      <section class="admin-panel-card admin-shift-overview-card">
+        <div class="admin-panel-head admin-shift-overview-head">
+          <div>
+            <strong>Work Immersion Shift Schedule &amp; Absence Thresholds</strong>
+            <p class="admin-muted" style="margin:4px 0 0 0; font-size:13px;">Automatically enforced across student DTR check-ins and absence detection.</p>
           </div>
-        </section>
-        <section class="admin-panel-card">
-          <div class="admin-panel-head"><strong>Configuration form</strong><div class="admin-pill">Editable</div></div>
-          <div class="admin-form">
-            <label><span>Academic year</span><input id="adminConfigAcademicYear" name="academicYear" type="text" value="${escapeHtml(academicYear)}" /></label>
-            <label><span>Required hours</span><input id="adminConfigRequiredHours" name="hours" type="text" value="${escapeHtml(requiredHours)}" /></label>
-            <label><span>Required documents</span><input id="adminConfigRequiredDocs" name="documents" type="text" value="${escapeHtml(requiredDocsText)}" /></label>
-            <label><span>Notifications</span><select id="adminConfigNotifications" name="notifications"><option value="Enabled" ${notificationsEnabled ? 'selected' : ''}>Enabled</option><option value="Disabled" ${!notificationsEnabled ? 'selected' : ''}>Disabled</option></select></label>
+          <button class="admin-btn admin-btn-primary admin-shift-trigger-btn" type="button" onclick="window.adminOpenAttendanceSettingsModal()">
+            <i class="fa-solid fa-clock"></i>
+            <span>Configure Shift Schedule &amp; Absence Thresholds</span>
+          </button>
+        </div>
+        <div class="admin-settings-list">
+          <div class="admin-setting-row">
+            <span>Daily Shift Window</span>
+            <strong id="adminShiftSummaryWindow">${escapeHtml(shiftStart)} — ${escapeHtml(shiftEnd)}</strong>
           </div>
-        </section>
-      </div>
+          <div class="admin-setting-row">
+            <span>Grace Period (Before Late)</span>
+            <strong id="adminShiftSummaryGrace">${escapeHtml(String(gracePeriod))} minutes</strong>
+          </div>
+          <div class="admin-setting-row">
+            <span>Late &amp; Absence Threshold</span>
+            <strong id="adminShiftSummaryThreshold">${escapeHtml(String(lateThreshold))} minutes</strong>
+          </div>
+          <div class="admin-setting-row">
+            <span>Scheduled Immersion Workdays</span>
+            <strong id="adminShiftSummaryWorkdays">${escapeHtml(workdays)}</strong>
+          </div>
+        </div>
+      </section>
+
       ${renderThemeSettingsCard({ cardClass: 'admin-panel-card theme-settings-card--admin', showBadge: false })}
-      ${renderSettings(liveSettingsRows)}
     </div>
   `;
   };

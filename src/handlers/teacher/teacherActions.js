@@ -1,9 +1,9 @@
 import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20261205_v5';
 import { showToast } from '../../utils/security.js?v=20261208_v1';
-import { syncTeacherDataFromDatabase } from './teacherData.js?v=20261208_v3';
+import { syncTeacherDataFromDatabase } from './teacherData.js?v=20261208_v6';
 
 import './actions/teacherAttendanceActions.js?v=20261207_v24';
-import './actions/teacherStudentActions.js?v=20261208_v4';
+import './actions/teacherStudentActions.js?v=20261208_v6';
 import './actions/teacherDocumentActions.js?v=20261207_v19';
 import './actions/teacherJournalActions.js?v=20261207_v18';
 import './actions/teacherEvaluationActions.js?v=20261207_v18';

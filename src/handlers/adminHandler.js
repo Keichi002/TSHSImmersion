@@ -17,7 +17,7 @@ export {
   exportTableToExcel,
   exportTableToPDF,
   printTableReport
-} from './admin/adminExports.js?v=20261128_v4';
+} from './admin/adminExports.js?v=20261208_v6';
 
 export {
   showToast,
@@ -33,11 +33,11 @@ export {
   showAddPartner,
   showAddAccount,
   showAddTrack
-} from './admin/adminModals.js?v=20261206_v16';
+} from './admin/adminModals.js?v=20261208_v6';
 
 export {
   renderAdminWorkspace
-} from './admin/adminWorkspace.js?v=20261208_v4';
+} from './admin/adminWorkspace.js?v=20261208_v6';
 
 export {
   bindAdminWorkspaceActions,
@@ -46,4 +46,4 @@ export {
   setAdminContext,
   loadAdminKpis,
   ensureDatabaseReady
-} from './admin/adminActions.js?v=20261208_v4';
+} from './admin/adminActions.js?v=20261208_v6';
