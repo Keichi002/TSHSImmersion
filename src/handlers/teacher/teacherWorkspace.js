@@ -1701,13 +1701,21 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       };
 
       const attendanceRecords = getAttendanceRecords(currentUser).filter(r => isAdvisoryStudent(r.studentName, r.username));
+      const hasValidTimeIn = (r) => {
+        const t = String(r?.timeIn || r?.time_in || '').trim();
+        return Boolean(t && t !== '00:00:00' && t !== '00:00' && t !== '--' && t !== '—' && t.toLowerCase() !== 'null');
+      };
       const isAbsenceRecord = (r) => {
         const st = String(r.status || '').trim().toLowerCase();
-        if (st === 'late' || r.timeIn) return false;
-        return st === 'absent' || st === 'excused' || st === 'make-up duty' || st === 'make-up completed' || Boolean(r.makeUpLocation);
+        if (st === 'absent' || st === 'unexcused') return true;
+        if (st === 'excused' || st === 'make-up duty' || st === 'make-up completed' || Boolean(r.makeUpLocation)) {
+          return !hasValidTimeIn(r);
+        }
+        if (st === 'late' || hasValidTimeIn(r)) return false;
+        return false;
       };
       const absenceRecords = attendanceRecords.filter(r => isAbsenceRecord(r) && !isDummyStudent(r.username, r.studentName));
-      const shiftLogs = attendanceRecords.filter(r => (!isAbsenceRecord(r) || r.timeIn) && !isDummyStudent(r.username, r.studentName));
+      const shiftLogs = attendanceRecords.filter(r => !isAbsenceRecord(r) && !isDummyStudent(r.username, r.studentName));
       const isVerifiedRecord = (r) => Boolean(
         r.verified ||
         String(r.teacherStatus || '').toLowerCase() === 'verified' ||
@@ -1822,10 +1830,10 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         else if (todayShift) todayStatus = 'present_today';
         else if (isAbsentToday) todayStatus = 'absent_today';
 
-        const presentCount = studentShifts.filter(r => Boolean(r.timeIn) || r.status === 'Present' || isRecVerified(r)).length;
+        const presentCount = studentShifts.filter(r => !isAbsenceRecord(r) && (hasValidTimeIn(r) || String(r.status || '').trim().toLowerCase() === 'present' || isRecVerified(r))).length;
         const lateCount = studentShifts.filter(r => (r.status === 'Late' || r.lateReason) && !isRecVerified(r)).length;
         const earlyLeaveCount = studentShifts.filter(r => isEarlyLeaveRecord(r) && !isRecVerified(r)).length;
-        const absentCount = studentAbsences.filter(r => String(r.status || '').trim().toLowerCase() === 'absent').length;
+        const absentCount = studentAbsences.filter(r => ['absent', 'unexcused'].includes(String(r.status || '').trim().toLowerCase())).length;
 
         return {
           name,
@@ -1848,7 +1856,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       });
 
       const activeCount = studentList.filter(s => s.todayStatus === 'active' || s.todayStatus === 'present_today' || s.todayStatus === 'late_today').length;
-      const presentDisplay = String(activeCount > 0 ? activeCount : (studentList.length > 0 ? 1 : 0));
+      const presentDisplay = String(activeCount);
       const totalHoursSum = studentList.reduce((acc, s) => acc + s.totalHours, 0);
       const totalFlags = absenceRecords.length + shiftLogs.filter(r => (r.status === 'Late' || r.lateReason || isEarlyLeaveRecord(r)) && !isVerifiedRecord(r)).length;
 
@@ -3149,9 +3157,14 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         const pct = Math.min(100, Math.round((hours / targetHours) * 100));
 
         const studentAtt = attendance.filter(a => a.studentName === name || a.name === name);
+        const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
         const isClockedInToday = studentAtt.some(a => {
-          const isToday = a.shiftDate === new Date().toISOString().slice(0, 10) || a.date === new Date().toISOString().slice(0, 10);
-          return isToday && !a.timeOut;
+          const st = String(a.status || '').trim().toLowerCase();
+          if (['absent', 'unexcused', 'excused', 'make-up duty', 'make-up completed'].includes(st)) return false;
+          const tIn = String(a.timeIn || a.time_in || '').trim();
+          const hasRealIn = Boolean(tIn && tIn !== '00:00:00' && tIn !== '00:00' && tIn !== '--' && tIn !== '—');
+          const isToday = String(a.shiftDate || a.date || '').includes(todayIso);
+          return isToday && hasRealIn && !a.timeOut;
         });
 
         const evMon = (typeof getStudentEvaluations === 'function' ? getStudentEvaluations() : {})[name] || data.evaluation || {};
@@ -5848,13 +5861,21 @@ window.openStudentAttendanceModal = function(studentName, options = {}) {
     const rUser = String(r.username || '').toLowerCase().trim();
     return rName === studentName.toLowerCase().trim() || (stuUsernameLower && rUser && rUser === stuUsernameLower);
   };
+  const hasValidTimeIn = (r) => {
+    const t = String(r?.timeIn || r?.time_in || '').trim();
+    return Boolean(t && t !== '00:00:00' && t !== '00:00' && t !== '--' && t !== '—' && t.toLowerCase() !== 'null');
+  };
   const isAbsenceRec = (r) => {
     const st = String(r.status || '').trim().toLowerCase();
-    if (st === 'late' || r.timeIn) return false;
-    return st === 'absent' || st === 'excused' || st === 'make-up duty' || st === 'make-up completed' || Boolean(r.makeUpLocation);
+    if (st === 'absent' || st === 'unexcused') return true;
+    if (st === 'excused' || st === 'make-up duty' || st === 'make-up completed' || Boolean(r.makeUpLocation)) {
+      return !hasValidTimeIn(r);
+    }
+    if (st === 'late' || hasValidTimeIn(r)) return false;
+    return false;
   };
   const studentShifts = allAttendance
-    .filter(r => matchesTargetStudent(r) && (!isAbsenceRec(r) || r.timeIn) && !isDummyStudent(r.username, r.studentName))
+    .filter(r => matchesTargetStudent(r) && !isAbsenceRec(r) && !isDummyStudent(r.username, r.studentName))
     .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
   const studentAbsences = allAttendance
     .filter(r => matchesTargetStudent(r) && isAbsenceRec(r) && !isDummyStudent(r.username, r.studentName))
@@ -5880,9 +5901,9 @@ window.openStudentAttendanceModal = function(studentName, options = {}) {
     String(r.teacherStatus || '').toLowerCase() === 'verified' ||
     ['approved', 'excused', 'make-up duty', 'make-up completed'].includes(String(r.status || '').trim().toLowerCase())
   );
-  const presentCount = studentShifts.filter(r => Boolean(r.timeIn) || r.status === 'Present' || isModalRecVerified(r)).length;
+  const presentCount = studentShifts.filter(r => !isAbsenceRec(r) && (hasValidTimeIn(r) || String(r.status || '').trim().toLowerCase() === 'present' || isModalRecVerified(r))).length;
   const lateCount = studentShifts.filter(r => (r.status === 'Late' || r.lateReason) && !isModalRecVerified(r)).length;
-  const absentCount = studentAbsences.filter(ab => String(ab.status || '').trim().toLowerCase() === 'absent').length;
+  const absentCount = studentAbsences.filter(ab => ['absent', 'unexcused'].includes(String(ab.status || '').trim().toLowerCase())).length;
 
   const safeName = sanitizeHTML(studentName).replace(/'/g, "\\'");
   const initials = studentName.split(' ').map(n => n[0]).slice(0, 2).join('');
@@ -6055,7 +6076,7 @@ window.openStudentAttendanceModal = function(studentName, options = {}) {
                     <td>${sanitizeHTML(ab.absenceReason || ab.reason || 'Medical / Personal')}</td>
                     <td>${sanitizeHTML(ab.makeUpLocation || 'School Campus')}</td>
                     <td style="white-space:nowrap; text-align:center;"><strong>${creditedHrs > 0 ? `${creditedHrs}h` : '0h'}</strong></td>
-                    <td><span class="teacher-badge ${isAbVerified ? 'success' : 'warning'}">${isAbVerified ? `${sanitizeHTML(ab.status || 'Verified & Credited')}` : (ab.status || 'Pending')}</span></td>
+                    <td><span class="teacher-badge ${isAbVerified ? 'success' : (abStatusLower === 'absent' || abStatusLower === 'unexcused' ? 'danger' : 'warning')}">${isAbVerified ? `${sanitizeHTML(ab.status || 'Verified & Credited')}` : sanitizeHTML(ab.status || 'Absent')}</span></td>
                     <td>
                       ${!isAbVerified ? `<button class="btn btn-primary btn-small" type="button" onclick="window.verifyMakeUp('${ab.id}')">Verify</button>` : '<span class="text-xs text-green-600 font-semibold"><i class="fa-solid fa-circle-check"></i> Credited</span>'}
                     </td>
