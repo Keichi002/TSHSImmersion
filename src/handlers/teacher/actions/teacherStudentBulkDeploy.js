@@ -6,6 +6,175 @@ import { getAllPartners } from '../../../storage/partnerStorage.js';
 let cachedPartnersList = [];
 let cachedMonitorsList = [];
 
+export function normalizeCompanyMatchKey(val = '') {
+  return String(val || '')
+    .replace(/&amp;/gi, '&')
+    .replace(/&#x27;|&#39;|&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+export function parseCompanyAssignmentsList(userOrRaw) {
+  const isMeaningful = (item) => {
+    const k = normalizeCompanyMatchKey(item);
+    return k !== '' && !['not assigned', 'unassigned', 'none', 'null', '—', '-', 'n/a'].includes(k);
+  };
+
+  let rawCandidates = [];
+  if (userOrRaw && typeof userOrRaw === 'object' && !Array.isArray(userOrRaw)) {
+    if (Array.isArray(userOrRaw.companyAssignments) && userOrRaw.companyAssignments.length > 0) {
+      rawCandidates = userOrRaw.companyAssignments;
+    } else {
+      const rawField = userOrRaw.companyAssignment ?? userOrRaw.company_assignment ?? userOrRaw.company ?? '';
+      rawCandidates = parseCompanyAssignmentsList(rawField);
+      return rawCandidates;
+    }
+  } else if (Array.isArray(userOrRaw)) {
+    rawCandidates = userOrRaw;
+  } else {
+    const str = String(userOrRaw || '').trim();
+    if (!str) return [];
+    if (str.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(str);
+        if (Array.isArray(parsed)) rawCandidates = parsed;
+      } catch (e) {}
+    }
+    if (rawCandidates.length === 0) {
+      if (str.includes('||')) rawCandidates = str.split('||');
+      else if (str.includes(';')) rawCandidates = str.split(';');
+      else rawCandidates = [str];
+    }
+  }
+
+  const seen = new Set();
+  const result = [];
+  rawCandidates.forEach(item => {
+    const label = String(item || '').trim();
+    if (!isMeaningful(label)) return;
+    const key = normalizeCompanyMatchKey(label);
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(label);
+    }
+  });
+  return result;
+}
+
+export function findCompanyAssignedMonitors(monitorsList = [], companyName = '') {
+  const targetKey = normalizeCompanyMatchKey(companyName);
+  if (!targetKey) return [];
+
+  const seenKeys = new Set();
+  const matches = [];
+  (Array.isArray(monitorsList) ? monitorsList : []).forEach(m => {
+    if (!m || typeof m !== 'object') return;
+    const st = String(m.status || 'active').trim().toLowerCase();
+    if (['inactive', 'deleted', 'suspended'].includes(st)) return;
+    const roleVal = String(m.role || '').trim().toLowerCase();
+    const subRoleVal = String(m.subRole || m.sub_role || '').trim().toLowerCase();
+    const isMonitorRole = !roleVal
+      || ['teacher', 'adviser', 'monitor', 'teacher_monitor', 'teacher monitor', 'teacher_adviser', 'teacher adviser'].includes(roleVal)
+      || subRoleVal === 'monitor';
+    if (!isMonitorRole) return;
+
+    const assignedCompanies = parseCompanyAssignmentsList(m);
+    if (!assignedCompanies.some(c => normalizeCompanyMatchKey(c) === targetKey)) return;
+
+    const dedupKey = m.id
+      ? `id:${m.id}`
+      : `u:${String(m.username || m.fullName || m.full_name || '').trim().toLowerCase()}`;
+    if (dedupKey === 'u:' || seenKeys.has(dedupKey)) return;
+    seenKeys.add(dedupKey);
+    matches.push(m);
+  });
+  return matches;
+}
+
+export function syncMonitorSelectForCompany(monSelect, monNotice, monitorsList = [], companyVal = '', preferredMonitor = null) {
+  if (!monSelect) return [];
+
+  const resetMonitorStyle = () => {
+    monSelect.style.background = '';
+    monSelect.style.borderColor = '';
+    monSelect.style.color = '';
+    monSelect.style.fontWeight = '';
+  };
+
+  if (!companyVal) {
+    monSelect.disabled = true;
+    monSelect.innerHTML = '<option value="" selected disabled>-- Select Company First --</option>';
+    resetMonitorStyle();
+    if (monNotice) {
+      monNotice.innerHTML = '<span style="color:#64748b;"><i class="fa-solid fa-circle-info"></i> Auto-filled from the monitoring teacher assigned to the selected company.</span>';
+    }
+    return [];
+  }
+
+  const assignedMonitors = findCompanyAssignedMonitors(monitorsList, companyVal);
+
+  if (assignedMonitors.length === 0) {
+    monSelect.disabled = true;
+    monSelect.innerHTML = `<option value="" selected disabled>-- No Teacher Monitor assigned to ${sanitizeHTML(companyVal)} --</option>`;
+    monSelect.style.background = '#fef2f2';
+    monSelect.style.borderColor = '#fca5a5';
+    monSelect.style.color = '#991b1b';
+    monSelect.style.fontWeight = '600';
+    if (monNotice) {
+      monNotice.innerHTML = `<span style="color:#b91c1c;"><i class="fa-solid fa-triangle-exclamation"></i> No active Teacher Monitor is assigned to <strong>${sanitizeHTML(companyVal)}</strong>. Assign a monitoring teacher to this company in User Accounts before deploying.</span>`;
+    }
+    return [];
+  }
+
+  const prefId = preferredMonitor?.id ? String(preferredMonitor.id) : '';
+  const prefUser = String(preferredMonitor?.username || '').trim().toLowerCase();
+  const prefName = String(preferredMonitor?.name || '').trim().toLowerCase();
+
+  let selectedIdx = 0;
+  if (assignedMonitors.length > 1 && (prefId || prefUser || prefName)) {
+    const foundIdx = assignedMonitors.findIndex(m => {
+      const mId = String(m.id || '');
+      const mUser = String(m.username || '').trim().toLowerCase();
+      const mName = String(m.fullName || m.full_name || m.name || '').trim().toLowerCase();
+      return (prefId && mId === prefId) || (prefUser && mUser === prefUser) || (prefName && mName === prefName);
+    });
+    if (foundIdx >= 0) selectedIdx = foundIdx;
+  }
+
+  monSelect.innerHTML = assignedMonitors.map((m, idx) => {
+    const mId = m.id;
+    const mName = m.fullName || m.full_name || m.name || m.username || 'Teacher Monitor';
+    const mUser = m.username || '';
+    const mSec = m.section || m.sectionAssignment || m.section_assignment || '';
+    const isSel = idx === selectedIdx;
+    return `<option value="${mId}" data-id="${mId}" data-username="${sanitizeHTML(mUser)}" data-name="${sanitizeHTML(mName)}" ${isSel ? 'selected' : ''}>${sanitizeHTML(mName)} (${sanitizeHTML(mUser)}${mSec ? ' &bull; Sec. ' + sanitizeHTML(mSec) : ''})</option>`;
+  }).join('');
+
+  if (assignedMonitors.length === 1) {
+    const onlyMon = assignedMonitors[0];
+    const onlyName = onlyMon.fullName || onlyMon.full_name || onlyMon.name || onlyMon.username || 'Teacher Monitor';
+    const onlyUser = onlyMon.username || '';
+    monSelect.disabled = true;
+    monSelect.style.background = '#ecfdf5';
+    monSelect.style.borderColor = '#86efac';
+    monSelect.style.color = '#065f46';
+    monSelect.style.fontWeight = '600';
+    if (monNotice) {
+      monNotice.innerHTML = `<span style="color:#0f766e;"><i class="fa-solid fa-lock"></i> Auto-assigned Company Monitor: <strong>${sanitizeHTML(onlyName)}</strong> (${onlyUser ? '@' + sanitizeHTML(onlyUser) : 'Assigned'}). Only workplace supervisor choices remain.</span>`;
+    }
+  } else {
+    monSelect.disabled = false;
+    resetMonitorStyle();
+    if (monNotice) {
+      monNotice.innerHTML = `<span style="color:#0f766e;"><i class="fa-solid fa-chalkboard-user"></i> Showing ${assignedMonitors.length} monitoring teacher(s) assigned to <strong>${sanitizeHTML(companyVal)}</strong>.</span>`;
+    }
+  }
+
+  return assignedMonitors;
+}
+
 export function collectDeployableStudents(currentTeacherArg = null) {
   let activeTeacher = currentTeacherArg || (typeof window !== 'undefined' ? (window.__teacherActiveUser || window.__capstoneCurrentUser) : null);
   if (!activeTeacher) {
@@ -188,19 +357,6 @@ export async function showBulkDeployStudentsModal(preselectedStudentNames = null
     monitorsList = (Array.isArray(monitorsList) ? monitorsList : []).filter(m => m && typeof m === 'object');
     cachedMonitorsList = monitorsList;
 
-    const otherMonitors = monitorsList.filter(m => (m.username || '').toLowerCase() !== teacherUser.toLowerCase());
-    const otherMonitorsHtml = otherMonitors.map(m => {
-      const mId = m.id;
-      const mName = m.fullName || m.full_name || m.name || m.username;
-      const mUser = m.username || '';
-      const mSec = m.section || m.sectionAssignment || '';
-      return `
-        <option value="${mId}" data-id="${mId}" data-username="${sanitizeHTML(mUser)}" data-name="${sanitizeHTML(mName)}">
-          ${sanitizeHTML(mName)} (${sanitizeHTML(mUser)}${mSec ? ' &bull; Sec. ' + sanitizeHTML(mSec) : ''})
-        </option>
-      `;
-    }).join('');
-
     const partnerOptionsHtml = partners.map(p => {
       const pName = p.company_name || p.companyName || p.name || '';
       const available = Number(p.slots_available !== undefined ? p.slots_available : (p.slotsAvailable || 0));
@@ -252,7 +408,7 @@ export async function showBulkDeployStudentsModal(preselectedStudentNames = null
           <div>
             <strong style="color:#0369a1; font-size:13.5px; display:block;">Deploy Advisory Learners to Accredited Partner Industry</strong>
             <span style="color:#0c4a6e; font-size:12px; line-height:1.45; display:block; margin-top:2px;">
-              Review the student intern(s) to deploy in the list below, then select an accredited partner host company, supervisor, and teacher monitor.
+              Review the student intern(s) to deploy in the list below, then select an accredited partner host company and workplace supervisor. The company&rsquo;s assigned teacher monitor is filled automatically.
             </span>
           </div>
         </div>
@@ -402,31 +558,32 @@ export async function showBulkDeployStudentsModal(preselectedStudentNames = null
             </div>
           </div>
 
-          <!-- Select Workplace Supervisor & Select Teacher Monitor -->
+          <!-- Select Workplace Supervisor & Auto-Assigned Teacher Monitor -->
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
             <div>
               <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:#1e293b; margin-bottom:5px;">
                 <i class="fa-solid fa-user-tie" style="color:#0284c7;"></i> Select Workplace Supervisor <span style="color:#ef4444;">*</span>
               </label>
-              <select id="bulkDeploySupervisorSelect" class="form-input" style="width:100%; font-size:12.5px; padding:7px 10px; border-radius:8px; height:38px;" onchange="window.updateBulkDeploySelectionCount()">
-                <option value="">-- Select Accredited Partner Industry First --</option>
+              <select id="bulkDeploySupervisorSelect" class="form-input" style="width:100%; font-size:12.5px; padding:7px 10px; border-radius:8px; height:38px;" disabled onchange="window.updateBulkDeploySelectionCount()">
+                <option value="">-- Select Company First --</option>
               </select>
+              <div id="bulkDeploySupervisorNotice" style="font-size:11px; color:#64748b; margin-top:4px; line-height:1.35;">
+                <i class="fa-solid fa-circle-info"></i> Select a host company to choose its workplace supervisor.
+              </div>
             </div>
             <div>
-              <label style="display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:#1e293b; margin-bottom:5px;">
-                <i class="fa-solid fa-chalkboard-user" style="color:#0284c7;"></i> Select Teacher Monitor <span style="color:#ef4444;">*</span>
+              <label style="display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:12.5px; font-weight:700; color:#1e293b; margin-bottom:5px;">
+                <span style="display:inline-flex; align-items:center; gap:6px;">
+                  <i class="fa-solid fa-chalkboard-user" style="color:#0284c7;"></i> Assigned Teacher Monitor <span style="color:#ef4444;">*</span>
+                </span>
+                <span style="font-size:10px; font-weight:600; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; padding:1px 7px; border-radius:99px;">Auto by Company</span>
               </label>
-              <select id="bulkDeployMonitorSelect" class="form-input" style="width:100%; font-size:12.5px; padding:7px 10px; border-radius:8px; height:38px;" onchange="window.updateBulkDeploySelectionCount()">
-                <option value="SELF" data-id="${teacherId}" data-username="${sanitizeHTML(teacherUser)}" data-name="${sanitizeHTML(teacherName)}" selected>
-                  ${sanitizeHTML(teacherName)} (Adviser / Self)
-                </option>
-                <option value="" disabled>-- Select Teacher Monitor --</option>
-                ${otherMonitors.length > 0 ? `
-                  <optgroup label="Faculty Teacher Monitors (${otherMonitors.length})">
-                    ${otherMonitorsHtml}
-                  </optgroup>
-                ` : ''}
+              <select id="bulkDeployMonitorSelect" class="form-input" style="width:100%; font-size:12.5px; padding:7px 10px; border-radius:8px; height:38px;" disabled onchange="window.updateBulkDeploySelectionCount()">
+                <option value="" selected disabled>-- Select Company First --</option>
               </select>
+              <div id="bulkDeployMonitorNotice" style="font-size:11px; color:#64748b; margin-top:4px; line-height:1.35;">
+                <i class="fa-solid fa-circle-info"></i> Auto-filled from the monitoring teacher assigned to the selected company.
+              </div>
             </div>
           </div>
 
@@ -471,6 +628,9 @@ export async function updateBulkDeployCompanyPreview() {
   const sel = document.getElementById('bulkDeployPartnerSelect');
   const details = document.getElementById('bulkDeployPartnerDetails');
   const supSelect = document.getElementById('bulkDeploySupervisorSelect');
+  const supNotice = document.getElementById('bulkDeploySupervisorNotice');
+  const monSelect = document.getElementById('bulkDeployMonitorSelect');
+  const monNotice = document.getElementById('bulkDeployMonitorNotice');
   if (!sel) return;
 
   const opt = sel.options[sel.selectedIndex];
@@ -480,12 +640,18 @@ export async function updateBulkDeployCompanyPreview() {
     if (details) details.style.display = 'none';
     if (supSelect) {
       supSelect.disabled = true;
-      supSelect.innerHTML = '<option value="">-- Select Accredited Partner Industry First --</option>';
+      supSelect.innerHTML = '<option value="">-- Select Company First --</option>';
     }
+    if (supNotice) {
+      supNotice.innerHTML = '<span style="color:#64748b;"><i class="fa-solid fa-circle-info"></i> Select a host company to choose its workplace supervisor.</span>';
+    }
+    syncMonitorSelectForCompany(monSelect, monNotice, [], '');
     updateBulkDeploySelectionCount();
     return;
   }
 
+  // Automatically populate the monitoring teacher assigned to the selected company
+  syncMonitorSelectForCompany(monSelect, monNotice, cachedMonitorsList, companyVal);
   updateBulkDeploySelectionCount();
 
   if (details) {
@@ -501,6 +667,9 @@ export async function updateBulkDeployCompanyPreview() {
   if (supSelect) {
     supSelect.disabled = true;
     supSelect.innerHTML = `<option value="">Loading supervisors for ${sanitizeHTML(companyVal)}...</option>`;
+    if (supNotice) {
+      supNotice.innerHTML = `<span style="color:#2563eb;"><i class="fa-solid fa-spinner fa-spin"></i> Loading supervisors for ${sanitizeHTML(companyVal)}...</span>`;
+    }
 
     let activeTeacher = (typeof window !== 'undefined' ? (window.__teacherActiveUser || window.__capstoneCurrentUser) : null);
     if (!activeTeacher) {
@@ -531,9 +700,13 @@ export async function updateBulkDeployCompanyPreview() {
         } catch (le) {}
       }
 
+      const normCompanyKey = normalizeCompanyMatchKey(companyVal);
       const companySupList = (allSupList || []).filter(s => {
-        const sComp = String(s.companyAssignment || s.company_assignment || s.company || '').trim().toLowerCase();
-        return sComp === companyVal.toLowerCase();
+        if (!s || typeof s !== 'object') return false;
+        const st = String(s.status || 'active').trim().toLowerCase();
+        if (['inactive', 'deleted', 'suspended'].includes(st)) return false;
+        const sCompanies = parseCompanyAssignmentsList(s);
+        return sCompanies.some(c => normalizeCompanyMatchKey(c) === normCompanyKey);
       });
 
       if (companySupList.length > 0) {
@@ -551,6 +724,9 @@ export async function updateBulkDeployCompanyPreview() {
         if (companySupList.length === 1) {
           supSelect.selectedIndex = 1;
         }
+        if (supNotice) {
+          supNotice.innerHTML = `<span style="color:#16a34a;"><i class="fa-solid fa-circle-check"></i> ${companySupList.length} workplace supervisor choice(s) for <strong>${sanitizeHTML(companyVal)}</strong>.</span>`;
+        }
       } else {
         supSelect.disabled = false;
         const rawContact = opt.getAttribute('data-raw-contact') || '';
@@ -559,10 +735,18 @@ export async function updateBulkDeployCompanyPreview() {
           html += `<option value="__CONTACT__" data-id="" data-username="" data-name="${sanitizeHTML(rawContact)}" selected>${sanitizeHTML(rawContact)} (Host Company Contact)</option>`;
         }
         supSelect.innerHTML = html;
+        if (supNotice) {
+          supNotice.innerHTML = rawContact
+            ? `<span style="color:#d97706;"><i class="fa-solid fa-triangle-exclamation"></i> No registered supervisor account; company contact <strong>${sanitizeHTML(rawContact)}</strong> selected.</span>`
+            : `<span style="color:#b91c1c;"><i class="fa-solid fa-triangle-exclamation"></i> No workplace supervisor available for <strong>${sanitizeHTML(companyVal)}</strong>.</span>`;
+        }
       }
     } catch (e) {
       supSelect.disabled = false;
       supSelect.innerHTML = '<option value="">-- Unable to load supervisors --</option>';
+      if (supNotice) {
+        supNotice.innerHTML = '<span style="color:#ef4444;"><i class="fa-solid fa-circle-xmark"></i> Failed to load supervisors for this company.</span>';
+      }
     } finally {
       updateBulkDeploySelectionCount();
     }
@@ -650,7 +834,7 @@ export function updateBulkDeploySelectionCount() {
   const supSelect = document.getElementById('bulkDeploySupervisorSelect');
   const supervisorVal = (supSelect && !supSelect.disabled ? (supSelect.value || '') : '').trim();
   const monitorVal = (document.getElementById('bulkDeployMonitorSelect')?.value || '').trim();
-  const canDeploy = totalChecked > 0 && partnerVal !== '' && supervisorVal !== '' && monitorVal !== '';
+  const canDeploy = totalChecked > 0 && partnerVal !== '' && supervisorVal !== '' && monitorVal !== '' && monitorVal !== 'SELF';
   const submitBtn = document.getElementById('btnConfirmBulkDeploy');
   if (submitBtn) {
     submitBtn.disabled = !canDeploy;
@@ -716,21 +900,15 @@ export async function executeBulkStudentDeployment() {
   let monitorUsername = null;
   let monitorName = null;
 
-  if (monVal) {
-    if (monVal === 'SELF') {
-      monitorId = teacherId;
-      monitorUsername = teacherUser;
-      monitorName = teacherName;
-    } else {
-      monitorId = selectedMonOpt.getAttribute('data-id') || monVal || null;
-      monitorUsername = selectedMonOpt.getAttribute('data-username') || null;
-      monitorName = selectedMonOpt.getAttribute('data-name') || null;
-    }
+  if (monVal && monVal !== 'SELF') {
+    monitorId = selectedMonOpt.getAttribute('data-id') || monVal || null;
+    monitorUsername = selectedMonOpt.getAttribute('data-username') || null;
+    monitorName = selectedMonOpt.getAttribute('data-name') || null;
   }
 
-  if (!monVal || (!monitorId && !monitorName)) {
-    showToast('Please select a teacher monitor before deploying students.', 'warning');
-    if (monSelect) monSelect.focus();
+  if (!monVal || monVal === 'SELF' || (!monitorId && !monitorName)) {
+    showToast('No Teacher Monitor is assigned to this host company. Please assign a monitoring teacher in User Accounts first.', 'warning');
+    if (monSelect && !monSelect.disabled) monSelect.focus();
     updateBulkDeploySelectionCount();
     return;
   }

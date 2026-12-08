@@ -58,7 +58,7 @@ import {
   openTeacherBulkDeleteStudentsModal
 } from './actions/teacherStudentBulkDelete.js?v=20261207_v18';
 import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261208_v1';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261207_v18';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261208_v4';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,

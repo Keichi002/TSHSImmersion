@@ -51,7 +51,12 @@ import {
 
 
 import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261208_v1';
-import { showBulkDeployStudentsModal } from './teacherStudentBulkDeploy.js?v=20261207_v18';
+import {
+  showBulkDeployStudentsModal,
+  normalizeCompanyMatchKey,
+  parseCompanyAssignmentsList,
+  syncMonitorSelectForCompany
+} from './teacherStudentBulkDeploy.js?v=20261208_v4';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {
@@ -2014,35 +2019,18 @@ window.openTeacherAssignCompanyModal = async function(studentName) {
     const approvedDocs = studentRecord.approved_documents_count || 0;
     const isDocCleared = approvedDocs >= 3;
 
-    // Check if the current teacher is already assigned as monitor or if assigning herself as default
-    const isSelfCurrent = (currentMonitorId && String(currentMonitorId) === String(currentTeacherId)) ||
-                          (currentMonitorUsername && currentMonitorUsername.toLowerCase() === currentTeacherUser.toLowerCase()) ||
-                          (!currentMonitorId && !currentMonitorName);
-
-    // Build teacher monitor options from list of all teacher monitors
-    const monitorsList = Array.isArray(monitorsRes) ? monitorsRes : (monitorsRes?.data || []);
-    window.__teacherAssignMonitorsList = monitorsList;
-    const otherMonitors = monitorsList.filter(m => {
-      const u = (m.username || '').toLowerCase();
-      return u !== currentTeacherUser.toLowerCase();
-    });
-
-    const otherMonitorsHtml = otherMonitors.map(m => {
-      const mId = m.id;
-      const mName = m.fullName || m.full_name || m.name || m.username;
-      const mUser = m.username || '';
-      const mSec = m.section || m.sectionAssignment || '';
-      const isSelected = (!isSelfCurrent && (
-        (currentMonitorId && String(currentMonitorId) === String(mId)) ||
-        (currentMonitorUsername && currentMonitorUsername.toLowerCase() === mUser.toLowerCase()) ||
-        (currentMonitorName && currentMonitorName.toLowerCase().trim() === mName.toLowerCase().trim())
-      ));
-      return `
-        <option value="${mId}" data-id="${mId}" data-username="${sanitizeHTML(mUser)}" data-name="${sanitizeHTML(mName)}" ${isSelected ? 'selected' : ''}>
-          ${sanitizeHTML(mName)} (${sanitizeHTML(mUser)}${mSec ? ' &bull; Sec. ' + sanitizeHTML(mSec) : ''})
-        </option>
-      `;
-    }).join('');
+    // Store active company-assignable teacher monitors (company-matched dynamically on selection)
+    let monitorsList = Array.isArray(monitorsRes) ? monitorsRes : (monitorsRes?.data || []);
+    if (!monitorsList.length) {
+      try {
+        const localUsers = JSON.parse(localStorage.getItem('capstone_users') || '[]');
+        monitorsList = localUsers.filter(u =>
+          ['teacher', 'adviser', 'monitor', 'teacher_monitor'].includes(String(u.role || '').toLowerCase()) ||
+          String(u.subRole || u.sub_role || '').toLowerCase() === 'monitor'
+        );
+      } catch (e) {}
+    }
+    window.__teacherAssignMonitorsList = Array.isArray(monitorsList) ? monitorsList : [];
 
     // Filter to active partners (or current assigned company)
     const activePartners = partners.filter(p => {
@@ -2148,7 +2136,7 @@ window.openTeacherAssignCompanyModal = async function(studentName) {
                 Company Supervisors Only
               </span>
             </label>
-            <select id="teacherAssignSupervisorSelect" class="form-input" style="width:100%; font-size:13px; padding:9px 12px; border-radius:8px; height:40px;" onchange="window.updateTeacherAssignSubmitState()">
+            <select id="teacherAssignSupervisorSelect" class="form-input" style="width:100%; font-size:13px; padding:9px 12px; border-radius:8px; height:40px;" disabled onchange="window.updateTeacherAssignSubmitState()">
               <option value="">-- Select Company First --</option>
             </select>
             <div id="teacherAssignSupervisorNotice" style="font-size:11.5px; color:#64748b; margin-top:5px; line-height:1.4;">
@@ -2156,27 +2144,21 @@ window.openTeacherAssignCompanyModal = async function(studentName) {
             </div>
           </div>
 
-          <!-- Teacher Monitor Selection Option (Required) -->
+          <!-- Teacher Monitor Display (Auto-Assigned Strictly from Selected Company) -->
           <div id="teacherAssignMonitorWrap" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
             <label style="display:flex; align-items:center; justify-content:space-between; font-size:13px; font-weight:700; color:var(--c-text, #1e293b); margin-bottom:6px;">
               <span style="display:inline-flex; align-items:center; gap:6px;">
-                <i class="fa-solid fa-chalkboard-user" style="color:#2563eb;"></i> Select Teacher Monitor <span style="color:#ef4444;">*</span>
+                <i class="fa-solid fa-chalkboard-user" style="color:#0f766e;"></i> Assigned Teacher Monitor <span style="color:#ef4444;">*</span>
               </span>
-              
+              <span style="font-size:10.5px; font-weight:600; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; padding:2px 8px; border-radius:99px;">
+                Auto by Company
+              </span>
             </label>
-            <select id="teacherAssignMonitorSelect" class="form-input" style="width:100%; font-size:13px; padding:9px 12px; border-radius:8px; height:40px;" onchange="window.updateTeacherAssignSubmitState()">
-              <option value="SELF" data-id="${currentTeacherId}" data-username="${sanitizeHTML(currentTeacherUser)}" data-name="${sanitizeHTML(currentTeacherName)}" ${isSelfCurrent ? 'selected' : ''}>
-                ${sanitizeHTML(currentTeacherName)} (Adviser / Self)
-              </option>
-              <option value="" ${(!currentMonitorId && !isSelfCurrent) ? 'selected' : ''} disabled>-- Select Teacher Monitor --</option>
-              ${otherMonitors.length > 0 ? `
-                <optgroup label="Faculty Teacher Monitors (${otherMonitors.length} Available)">
-                  ${otherMonitorsHtml}
-                </optgroup>
-              ` : ''}
+            <select id="teacherAssignMonitorSelect" class="form-input" style="width:100%; font-size:13px; padding:9px 12px; border-radius:8px; height:40px;" disabled onchange="window.updateTeacherAssignSubmitState()">
+              <option value="" selected disabled>-- Select Company First --</option>
             </select>
             <div id="teacherAssignMonitorNotice" style="font-size:11.5px; color:#64748b; margin-top:5px; line-height:1.4;">
-              <i class="fa-solid fa-circle-info"></i> Assign yourself as teacher monitor or select an assigned faculty monitor.
+              <i class="fa-solid fa-circle-info"></i> Auto-filled from the monitoring teacher assigned to the selected company.
             </div>
           </div>
 
@@ -2256,9 +2238,9 @@ window.openTeacherAssignCompanyModal = async function(studentName) {
           }
           const monSel = document.getElementById('teacherAssignMonitorSelect');
           const selectedMon = monSel ? monSel.value.trim() : '';
-          if (!selectedMon) {
-            showToast('Please select a teacher monitor before deploying the student.', 'warning');
-            if (monSel) monSel.focus();
+          if (!selectedMon || selectedMon === 'SELF') {
+            showToast('No Teacher Monitor is assigned to this company. Assign a monitoring teacher in User Accounts first.', 'warning');
+            if (monSel && !monSel.disabled) monSel.focus();
             window.updateTeacherAssignSubmitState();
             return;
           }
@@ -2283,7 +2265,7 @@ window.updateTeacherAssignSubmitState = function() {
   const supSelect = document.getElementById('teacherAssignSupervisorSelect');
   const supVal = (supSelect && !supSelect.disabled ? (supSelect.value || '') : '').trim();
   const monVal = (document.getElementById('teacherAssignMonitorSelect')?.value || '').trim();
-  const canConfirm = Boolean(companyVal && supVal && monVal);
+  const canConfirm = Boolean(companyVal && supVal && monVal && monVal !== 'SELF');
   const confirmBtn = document.getElementById('teacherConfirmPlacementBtn');
   if (confirmBtn) {
     confirmBtn.disabled = !canConfirm;
@@ -2297,6 +2279,8 @@ window.updateTeacherAssignPreview = async function() {
   const details = document.getElementById('teacherAssignPartnerDetails');
   const supSelect = document.getElementById('teacherAssignSupervisorSelect');
   const supNotice = document.getElementById('teacherAssignSupervisorNotice');
+  const monSelect = document.getElementById('teacherAssignMonitorSelect');
+  const monNotice = document.getElementById('teacherAssignMonitorNotice');
   if (!sel) return;
 
   const opt = sel.options[sel.selectedIndex];
@@ -2312,6 +2296,7 @@ window.updateTeacherAssignPreview = async function() {
     if (supNotice) {
       supNotice.innerHTML = '<span style="color:#64748b;"><i class="fa-solid fa-circle-info"></i> Please select a host company to view supervisors assigned to that company.</span>';
     }
+    syncMonitorSelectForCompany(monSelect, monNotice, [], '');
     window.updateTeacherAssignSubmitState();
     return;
   }
@@ -2337,49 +2322,20 @@ window.updateTeacherAssignPreview = async function() {
     details.style.display = 'block';
   }
 
-  // Enforce 1 monitor per company in Deploy Student selector if the company already has a designated monitor
-  const monSelect = document.getElementById('teacherAssignMonitorSelect');
-  const monNotice = document.getElementById('teacherAssignMonitorNotice');
-  if (monSelect) {
-    const normTargetComp = companyVal.replace(/\s+/g, ' ').trim().toLowerCase();
-    const allMonitors = Array.isArray(window.__teacherAssignMonitorsList) ? window.__teacherAssignMonitorsList : [];
-    const designatedMonitor = allMonitors.find(m => {
-      const st = String(m.status || 'active').trim().toLowerCase();
-      if (['inactive', 'deleted', 'suspended'].includes(st)) return false;
-      const list = Array.isArray(m.companyAssignments) && m.companyAssignments.length > 0
-        ? m.companyAssignments
-        : (m.companyAssignment ? [m.companyAssignment] : []);
-      return list.some(c => String(c || '').replace(/\s+/g, ' ').trim().toLowerCase() === normTargetComp);
-    });
-
-    if (designatedMonitor) {
-      const dId = String(designatedMonitor.id || '');
-      const dUname = String(designatedMonitor.username || '').trim().toLowerCase();
-      const dName = designatedMonitor.fullName || designatedMonitor.full_name || designatedMonitor.username || 'Monitor';
-      let matchedOpt = null;
-      Array.from(monSelect.options).forEach(optEl => {
-        if (!optEl.value) return;
-        const optId = String(optEl.getAttribute('data-id') || optEl.value || '');
-        const optUser = String(optEl.getAttribute('data-username') || '').trim().toLowerCase();
-        const isMatch = (dId && optId === dId) || (dUname && optUser === dUname);
-        optEl.disabled = !isMatch;
-        if (isMatch && !matchedOpt) matchedOpt = optEl;
-      });
-      if (matchedOpt) {
-        monSelect.value = matchedOpt.value;
-      }
-      if (monNotice) {
-        monNotice.innerHTML = `<span style="color:#0f766e;"><i class="fa-solid fa-lock"></i> Assigned Company Monitor: <strong>${sanitizeHTML(dName)}</strong> (@${sanitizeHTML(designatedMonitor.username || '')}) &bull; 1 monitor per company.</span>`;
-      }
-    } else {
-      Array.from(monSelect.options).forEach(optEl => {
-        if (optEl.value !== '') optEl.disabled = false;
-      });
-      if (monNotice) {
-        monNotice.innerHTML = `<i class="fa-solid fa-circle-info"></i> Assign yourself as teacher monitor or select an assigned faculty monitor.`;
-      }
+  // Automatically assign strictly the monitoring teacher assigned to the selected company
+  const currentRecord = window.__teacherAssignCurrentStudent || {};
+  syncMonitorSelectForCompany(
+    monSelect,
+    monNotice,
+    Array.isArray(window.__teacherAssignMonitorsList) ? window.__teacherAssignMonitorsList : [],
+    companyVal,
+    {
+      id: currentRecord.monitor_id || currentRecord.monitorId || '',
+      username: currentRecord.monitor_username || currentRecord.monitorUsername || '',
+      name: currentRecord.monitor_name || currentRecord.monitorName || ''
     }
-  }
+  );
+  window.updateTeacherAssignSubmitState();
 
   // Fetch supervisors specifically for this selected company ONLY
   if (supSelect) {
@@ -2405,13 +2361,14 @@ window.updateTeacherAssignPreview = async function() {
         } catch (pe) {}
       }
 
-      // Filter strictly: ensure only supervisors whose assigned company matches this company are included
+      // Filter strictly: ensure only active supervisors whose assigned company matches this company are included
+      const normCompanyKey = normalizeCompanyMatchKey(companyVal);
       const companySupList = (allSupList || []).filter(s => {
-        const sComp = String(s.companyAssignment || s.company_assignment || s.company || '').trim().toLowerCase();
-        return sComp === companyVal.toLowerCase();
+        if (!s || typeof s !== 'object') return false;
+        const st = String(s.status || 'active').trim().toLowerCase();
+        if (['inactive', 'deleted', 'suspended'].includes(st)) return false;
+        return parseCompanyAssignmentsList(s).some(c => normalizeCompanyMatchKey(c) === normCompanyKey);
       });
-
-      const currentRecord = window.__teacherAssignCurrentStudent || {};
       const currentSupId = currentRecord.supervisor_id || currentRecord.supervisorId || '';
       const currentSupName = (currentRecord.supervisor_name || currentRecord.supervisorName || '').trim().toLowerCase();
 
@@ -2525,21 +2482,15 @@ window.submitTeacherCompanyAssignment = async function(studentId, studentName) {
   let monitorUsername = null;
   let monitorName = null;
 
-  if (monVal) {
-    if (monVal === 'SELF') {
-      monitorId = teacherId;
-      monitorUsername = teacherUser;
-      monitorName = teacherName;
-    } else {
-      monitorId = selectedMonOpt.getAttribute('data-id') || monVal || null;
-      monitorUsername = selectedMonOpt.getAttribute('data-username') || null;
-      monitorName = selectedMonOpt.getAttribute('data-name') || null;
-    }
+  if (monVal && monVal !== 'SELF') {
+    monitorId = selectedMonOpt.getAttribute('data-id') || monVal || null;
+    monitorUsername = selectedMonOpt.getAttribute('data-username') || null;
+    monitorName = selectedMonOpt.getAttribute('data-name') || null;
   }
 
-  if (!monVal || (!monitorId && !monitorName)) {
-    showToast('Please select a teacher monitor before deploying the student.', 'warning');
-    if (monSelect) monSelect.focus();
+  if (!monVal || monVal === 'SELF' || (!monitorId && !monitorName)) {
+    showToast('No Teacher Monitor is assigned to this company. Assign a monitoring teacher in User Accounts first.', 'warning');
+    if (monSelect && !monSelect.disabled) monSelect.focus();
     const submitBtn = document.getElementById('teacherConfirmPlacementBtn');
     if (submitBtn) {
       submitBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Confirm Placement';
