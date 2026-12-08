@@ -1012,18 +1012,139 @@ export function printStudentInfoSheet() {
     return;
   }
 
+  const clone = source.cloneNode(true);
+  clone.removeAttribute('id');
+  clone.querySelectorAll('.sis-no-print, button').forEach(el => el.remove());
+
+  const studentName = source.getAttribute('data-student-name') || 'Student';
+  const printedDate = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+
+  const printDocHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Student Information Sheet - ${sanitizeHTML(studentName)}</title>
+  <style>
+    @page { size: portrait; margin: 12mm; }
+    :root {
+      --c-surface: #ffffff;
+      --c-surface-alt: #f8fafc;
+      --c-border: #cbd5e1;
+      --c-text: #0f172a;
+      --c-text-muted: #475569;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .sis-doc-header {
+      text-align: center;
+      margin-bottom: 14px;
+      border-bottom: 2px solid #182f4c;
+      padding-bottom: 10px;
+    }
+    .sis-doc-sub {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #64748b;
+      letter-spacing: 0.05em;
+    }
+    .sis-doc-school {
+      font-size: 16px;
+      font-weight: 800;
+      color: #182f4c;
+      margin: 2px 0;
+    }
+    .sis-doc-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 3px;
+      text-transform: uppercase;
+    }
+    .sis-doc-date {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 3px;
+    }
+    .sis-print-card {
+      break-inside: avoid;
+      page-break-inside: avoid;
+      background: #ffffff !important;
+      color: #0f172a !important;
+      border: 1px solid #cbd5e1 !important;
+      border-radius: 8px !important;
+      padding: 12px 14px !important;
+      margin-bottom: 12px;
+    }
+    h4, h5 { color: #0f172a; }
+    p, span, div { color: inherit; }
+  </style>
+</head>
+<body>
+  <div class="sis-doc-header">
+    <div class="sis-doc-sub">Republic of the Philippines &bull; Department of Education</div>
+    <div class="sis-doc-school">TAGOLOAN SENIOR HIGH SCHOOL</div>
+    <div class="sis-doc-title">Student Information Sheet — Work Immersion</div>
+    <div class="sis-doc-date">Printed: ${sanitizeHTML(printedDate)}</div>
+  </div>
+  ${clone.outerHTML}
+</body>
+</html>`;
+
+  try {
+    let iframe = document.getElementById('sisPrintFrame');
+    if (iframe) iframe.remove();
+    iframe = document.createElement('iframe');
+    iframe.id = 'sisPrintFrame';
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.style.cssText = 'position:fixed; right:0; bottom:0; width:0; height:0; border:0; opacity:0; pointer-events:none;';
+    document.body.appendChild(iframe);
+
+    const frameDoc = iframe.contentWindow?.document || iframe.contentDocument;
+    if (!frameDoc || !iframe.contentWindow) {
+      throw new Error('Print frame unavailable');
+    }
+    frameDoc.open();
+    frameDoc.write(printDocHtml);
+    frameDoc.close();
+
+    const cleanupFrame = () => {
+      try {
+        const el = document.getElementById('sisPrintFrame');
+        if (el) el.remove();
+      } catch (e) {}
+    };
+
+    iframe.contentWindow.addEventListener('afterprint', cleanupFrame, { once: true });
+    setTimeout(cleanupFrame, 15000);
+    setTimeout(() => {
+      try {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      } catch (printErr) {
+        cleanupFrame();
+        showToast('Unable to open print dialog.', 'error');
+      }
+    }, 120);
+    return;
+  } catch (e) {}
+
   let printArea = document.getElementById('sisPrintArea');
   if (!printArea) {
     printArea = document.createElement('div');
     printArea.id = 'sisPrintArea';
     document.body.appendChild(printArea);
   }
-
-  const clone = source.cloneNode(true);
-  clone.removeAttribute('id');
-  clone.querySelectorAll('.sis-no-print, button').forEach(el => el.remove());
-
-  const printedDate = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   const headerEl = document.createElement('div');
   headerEl.style.cssText = 'text-align:center; margin-bottom:14px; border-bottom:2px solid #182f4c; padding-bottom:10px;';
   headerEl.innerHTML = `
@@ -1032,7 +1153,6 @@ export function printStudentInfoSheet() {
     <div style="font-size:13.5px; font-weight:700; color:#0f172a; margin-top:4px; text-transform:uppercase;">Student Information Sheet — Work Immersion</div>
     <div style="font-size:11.5px; color:#64748b; margin-top:4px;">Printed: ${sanitizeHTML(printedDate)}</div>
   `;
-
   printArea.innerHTML = '';
   printArea.appendChild(headerEl);
   printArea.appendChild(clone);
