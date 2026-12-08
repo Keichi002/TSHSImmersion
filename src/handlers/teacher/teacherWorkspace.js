@@ -6076,7 +6076,7 @@ window.openStudentAttendanceModal = function(studentName, options = {}) {
                     <td>${sanitizeHTML(ab.absenceReason || ab.reason || 'Medical / Personal')}</td>
                     <td>${sanitizeHTML(ab.makeUpLocation || 'School Campus')}</td>
                     <td style="white-space:nowrap; text-align:center;"><strong>${creditedHrs > 0 ? `${creditedHrs}h` : '0h'}</strong></td>
-                    <td><span class="teacher-badge ${isAbVerified ? 'success' : (abStatusLower === 'absent' || abStatusLower === 'unexcused' ? 'danger' : 'warning')}">${isAbVerified ? `${sanitizeHTML(ab.status || 'Verified & Credited')}` : sanitizeHTML(ab.status || 'Absent')}</span></td>
+                    <td><span class="teacher-badge ${(abStatusLower === 'absent' || abStatusLower === 'unexcused') ? 'danger' : (isAbVerified ? 'success' : 'warning')}">${(abStatusLower === 'absent' || abStatusLower === 'unexcused') ? (isAbVerified ? 'Absent (Verified)' : 'Absent') : (isAbVerified ? `${sanitizeHTML(ab.status || 'Verified & Credited')}` : sanitizeHTML(ab.status || 'Pending'))}</span></td>
                     <td>
                       ${!isAbVerified ? `<button class="btn btn-primary btn-small" type="button" onclick="window.verifyMakeUp('${ab.id}')">Verify</button>` : '<span class="text-xs text-green-600 font-semibold"><i class="fa-solid fa-circle-check"></i> Credited</span>'}
                     </td>
@@ -9030,9 +9030,13 @@ window.verifyMakeUp = function(recordId) {
   const activeUser = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || {};
   const records = getAttendanceRecords(activeUser);
   const record = records.find(r => String(r.id) === String(recordId)) || {};
-  const isLateArrival = Boolean(record.timeIn) && (String(record.status || '').trim().toLowerCase() === 'late' || Boolean(record.lateReason));
-  const isEarlyLeave = Boolean(record.timeIn) && Boolean(record.earlyLeave || record.early_leave || record.earlyLeaveReason || /\bEarly Leave\b/i.test(String(record.remarks || '')));
-  const isClockedInReview = Boolean(record.timeIn);
+  const rawTIn = String(record.timeIn || record.time_in || '').trim();
+  const hasRealTimeIn = Boolean(rawTIn && rawTIn !== '00:00:00' && rawTIn !== '00:00' && rawTIn !== '--' && rawTIn !== '—' && rawTIn.toLowerCase() !== 'null');
+  const recStatusLower = String(record.status || '').trim().toLowerCase();
+  const isAbsenceReview = ['absent', 'unexcused', 'excused', 'make-up duty', 'make-up completed'].includes(recStatusLower) || !hasRealTimeIn;
+  const isLateArrival = hasRealTimeIn && !isAbsenceReview && (recStatusLower === 'late' || Boolean(record.lateReason));
+  const isEarlyLeave = hasRealTimeIn && !isAbsenceReview && Boolean(record.earlyLeave || record.early_leave || record.earlyLeaveReason || /\bEarly Leave\b/i.test(String(record.remarks || '')));
+  const isClockedInReview = hasRealTimeIn && !isAbsenceReview;
   const studentName = record.studentName || record.student_name || 'Student';
   const earlyReasonText = (record.earlyLeaveReason || record.early_leave_reason || (String(record.remarks || '').match(/\bEarly Leave:\s*([^|\r\n]+)/i)?.[1] || '')).trim();
   const lateReasonText = (record.lateReason || (!isEarlyLeave ? (record.reason || '') : '')).trim();
@@ -9111,7 +9115,7 @@ window.verifyMakeUp = function(recordId) {
             const patchPayload = {
               id: numericId,
               teacherStatus: 'verified',
-              status: isClockedInReview ? 'approved' : 'Make-up Completed',
+              status: isClockedInReview ? 'approved' : 'Absent',
               remarks: remarks,
               actorUsername: activeUser.username || '',
               actorRole: activeUser.role || 'teacher',
@@ -9145,7 +9149,11 @@ window.verifyMakeUp = function(recordId) {
         if (record && record.id) {
           record.verified = true;
           record.teacherStatus = 'verified';
-          record.status = isClockedInReview ? 'Approved' : 'Make-up Completed';
+          record.status = isClockedInReview ? 'Approved' : 'Absent';
+          if (!isClockedInReview) {
+            record.timeIn = null;
+            record.timeOut = null;
+          }
           record.remarks = remarks;
           if (!isClockedInReview) {
             record.hoursRendered = creditedHours;
