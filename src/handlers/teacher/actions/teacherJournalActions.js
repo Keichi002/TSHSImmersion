@@ -254,44 +254,54 @@ window.viewAccomplishmentReport = function(reportId) {
 
   const statusRaw = String(report.status || 'pending').toLowerCase();
   const statusLabel = statusRaw === 'approved' ? 'Approved' : (statusRaw === 'returned' ? 'Needs Revision' : 'Pending Review');
-  const statusBg = statusRaw === 'approved' ? '#dcfce7' : (statusRaw === 'returned' ? '#fee2e2' : '#fef3c7');
-  const statusColor = statusRaw === 'approved' ? '#166534' : (statusRaw === 'returned' ? '#991b1b' : '#92400e');
+  const badgeClass = statusRaw === 'approved' ? 'success' : (statusRaw === 'returned' ? 'danger' : 'warning');
+  const safeId = sanitizeHTML(String(report.id));
 
-  openModal(`Accomplishment Report: ${sanitizeHTML(report.studentName || 'Student')}`, `
-    <div style="display:flex; flex-direction:column; gap:14px; padding:4px 2px; max-width:640px;">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; background:#f8fafc; border:1px solid #e2e8f0; padding:14px 16px; border-radius:10px;">
+  openModal(`Accomplishment Report — ${sanitizeHTML(report.studentName || 'Student')}`, `
+    <div class="teacher-accomplishment-detail-modal">
+      <div class="tad-hero">
         <div>
-          <h4 style="margin:0; font-size:16px; font-weight:700; color:#0f172a;">${sanitizeHTML(report.period || 'Milestone Accomplishment')}</h4>
-          <p style="margin:5px 0 0 0; font-size:13.5px; color:#475569;">
-            Learner: <strong style="color:#0f172a;">${sanitizeHTML(report.studentName || '—')}</strong>
-            <span style="margin-left:8px; font-family:monospace; color:#64748b;">LRN: ${sanitizeHTML(report.lrn || '—')}</span>
-          </p>
+          <h4 class="tad-period-title">${sanitizeHTML(report.period || 'Milestone Accomplishment')}</h4>
+          <div class="tad-meta-chips">
+            <span class="tad-meta-chip"><i class="fa-solid fa-user-graduate" style="color:var(--c-info, #2563eb);"></i> <strong>${sanitizeHTML(report.studentName || '—')}</strong></span>
+            <span class="tad-meta-chip"><i class="fa-solid fa-id-card" style="color:var(--c-text-muted, #64748b);"></i> LRN: <strong>${sanitizeHTML(report.lrn || '—')}</strong></span>
+            ${report.version ? `<span class="tad-meta-chip"><i class="fa-solid fa-code-branch" style="color:var(--c-text-muted, #64748b);"></i> ${sanitizeHTML(report.version)}</span>` : ''}
+          </div>
         </div>
-        <span style="background:${statusBg}; color:${statusColor}; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap;">${statusLabel}</span>
+        <span class="teacher-badge ${badgeClass}" style="font-size:12.5px; padding:4px 12px;">${statusLabel}</span>
       </div>
 
-      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:14px 16px;">
-        <p style="font-weight:700; font-size:12.5px; text-transform:uppercase; letter-spacing:0.4px; color:#475569; margin:0 0 8px 0;">Summary of Tasks Accomplished</p>
-        <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px; border-radius:8px; font-size:14px; line-height:1.55; color:#1e293b; white-space:pre-wrap; word-break:break-word;">${sanitizeHTML(report.tasks || '—')}</div>
+      <div class="tad-section">
+        <p class="tad-section-label"><i class="fa-solid fa-list-check" style="color:var(--c-info, #2563eb);"></i> Summary of Tasks Accomplished</p>
+        <p class="tad-section-box">${sanitizeHTML(report.tasks || '—')}</p>
       </div>
 
       ${report.skillsApplied ? `
-        <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:14px 16px;">
-          <p style="font-weight:700; font-size:12.5px; text-transform:uppercase; letter-spacing:0.4px; color:#475569; margin:0 0 6px 0;">Skills Applied</p>
-          <p style="font-size:14px; line-height:1.5; color:#334155; margin:0; white-space:pre-wrap; word-break:break-word;">${sanitizeHTML(report.skillsApplied)}</p>
+        <div class="tad-section">
+          <p class="tad-section-label"><i class="fa-solid fa-screwdriver-wrench" style="color:#10b981;"></i> Skills Applied</p>
+          <p class="tad-section-box is-skills">${sanitizeHTML(report.skillsApplied)}</p>
         </div>
       ` : ''}
 
-      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:14px 16px;">
-        <p style="font-weight:700; font-size:12.5px; text-transform:uppercase; letter-spacing:0.4px; color:#475569; margin:0 0 6px 0;">Coordinator Remarks</p>
-        <p style="font-size:14px; color:#475569; margin:0; white-space:pre-wrap; word-break:break-word;">${sanitizeHTML(report.remarks || 'No remarks yet.')}</p>
+      ${report.reflection && report.reflection !== report.tasks ? `
+        <div class="tad-section">
+          <p class="tad-section-label"><i class="fa-solid fa-lightbulb" style="color:#8b5cf6;"></i> Reflection &amp; Insights</p>
+          <p class="tad-section-box is-reflection">${sanitizeHTML(report.reflection)}</p>
+        </div>
+      ` : ''}
+
+      <div class="tad-section">
+        <p class="tad-section-label"><i class="fa-solid fa-comment-dots" style="color:#f59e0b;"></i> Coordinator Remarks</p>
+        <p class="tad-section-box is-remarks">${sanitizeHTML(report.remarks || 'No remarks yet.')}</p>
       </div>
 
-      <div style="display:flex; justify-content:flex-end; align-items:center; gap:8px; padding-top:8px; border-top:1px solid #e2e8f0;">
-        ${statusRaw !== 'approved' ? `
-          <button type="button" class="btn btn-secondary btn-small" onclick="closeModal(); window.reviseAccomplishmentReport('${sanitizeHTML(String(report.id))}')">Request Revision</button>
-          <button type="button" class="btn btn-primary btn-small" onclick="closeModal(); window.approveAccomplishmentReport('${sanitizeHTML(String(report.id))}')">Approve</button>
-        ` : ''}
+      <div class="tad-footer">
+        <div class="tad-footer-actions" style="display:flex; gap:8px; flex-wrap:wrap;">
+          ${statusRaw !== 'approved' ? `
+            <button type="button" class="btn btn-primary btn-small" onclick="closeModal(); window.approveAccomplishmentReport('${safeId}')"><i class="fa-solid fa-check"></i> Approve</button>
+            <button type="button" class="btn btn-secondary btn-small" onclick="closeModal(); window.reviseAccomplishmentReport('${safeId}')"><i class="fa-solid fa-rotate-left"></i> Request Revision</button>
+          ` : ''}
+        </div>
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
       </div>
     </div>

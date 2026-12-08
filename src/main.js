@@ -24,7 +24,7 @@ import {
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase,
   clearTeacherInMemoryCache
-} from './handlers/teacherHandler.js?v=20261209_v2';
+} from './handlers/teacherHandler.js?v=20261209_v3';
 
 import {
   handleSupervisorAction,
@@ -53,7 +53,7 @@ import {
   buildSidebarBrand,
   renderNav,
   syncSectionFromHash
-} from './components/navigation.js?v=20261209_v2';
+} from './components/navigation.js?v=20261209_v3';
 
 import {
   initializeNotifications,
