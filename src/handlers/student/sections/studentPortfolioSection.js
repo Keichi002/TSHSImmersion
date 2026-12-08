@@ -1,4 +1,4 @@
-ï»¿/**
+/**
  * Student Intern: Digital Portfolio Handler
  * Work Immersion Management System
  * 
@@ -13,7 +13,7 @@
  */
 
 import { studentState, saveStudentState } from '../studentState.js?v=20261208_v14';
-import { formatDate, formatTime, round } from '../studentHelpers.js';
+import { formatDate, formatTime, round } from '../studentHelpers.js?v=20261209_v1';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { generatePortfolioPdf, generateDtrPdf, generateOfficialPortfolioHtml } from '../../../storage/portfolioStorage.js?v=20261208_v3';
@@ -706,10 +706,10 @@ function renderDtrTab(data) {
                 const isDayUnlocked = dayNum <= currentDay;
                 const dayLabel = `Day ${dayNum}`;
                 const sh = shifts.find(s => Number(s.dayNumber || s.day_number) === dayNum) || shifts[idx] || null;
-                const amIn = sh?.amArrival || sh?.am_time_in || 'â€”';
-                const amOut = sh?.amDeparture || sh?.am_time_out || 'â€”';
-                const pmIn = sh?.pmArrival || sh?.pm_time_in || 'â€”';
-                const pmOut = sh?.pmDeparture || sh?.pm_time_out || 'â€”';
+                const amIn = sh?.amArrival || sh?.am_time_in || '—';
+                const amOut = sh?.amDeparture || sh?.am_time_out || '—';
+                const pmIn = sh?.pmArrival || sh?.pm_time_in || '—';
+                const pmOut = sh?.pmDeparture || sh?.pm_time_out || '—';
                 const isVerified = sh?.isVerified || (sh?.supervisorStatus === 'VERIFIED');
 
                 if (!isDayUnlocked) {
@@ -717,10 +717,10 @@ function renderDtrTab(data) {
                     <tr style="background:#f8fafc; opacity:0.65;">
                       <td style="padding:10px 12px; border:1px solid #e2e8f0; font-weight:700; color:#94a3b8;"><i class="fa-solid fa-lock mr-1" style="font-size:13px;"></i> ${dayLabel}</td>
                       <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8;">Pending Day ${dayNum}</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">â€”</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">â€”</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">â€”</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">â€”</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">—</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">—</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">—</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#94a3b8; text-align:center;">—</td>
                       <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">0h</td>
                       <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center;">
                         <span class="student-badge student-badge-secondary" style="font-size:12px;">LOCKED</span>
@@ -737,10 +737,10 @@ function renderDtrTab(data) {
                         ${dayNum === currentDay ? '<span class="student-badge student-badge-info" style="font-size:9px; padding:1px 4px; margin-left:4px;">ACTIVE</span>' : ''}
                       </td>
                       <td style="padding:10px 12px; border:1px solid #e2e8f0; color:#64748b;">Auto-recorded on shift end</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">â€”</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">â€”</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">â€”</td>
-                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">â€”</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">—</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">—</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">—</td>
+                      <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; color:#94a3b8;">—</td>
                       <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center; font-weight:700; color:#64748b;">0h</td>
                       <td style="padding:10px 12px; border:1px solid #e2e8f0; text-align:center;">
                         <span class="student-badge student-badge-secondary" style="font-size:12.5px; padding:2px 8px;">PENDING SHIFT</span>
@@ -1642,10 +1642,10 @@ window.openStudentLogDtrModal = function(shiftId = null) {
 
   const todayStr = new Date().toISOString().split('T')[0];
   const shiftDate = existing ? (existing.date || existing.shift_date) : todayStr;
-  const amIn = existing ? (existing.amArrival !== 'â€”' ? existing.amArrival : '') : '08:00';
-  const amOut = existing ? (existing.amDeparture !== 'â€”' ? existing.amDeparture : '') : '12:00';
-  const pmIn = existing ? (existing.pmArrival !== 'â€”' ? existing.pmArrival : '') : '13:00';
-  const pmOut = existing ? (existing.pmDeparture !== 'â€”' ? existing.pmDeparture : '') : '17:00';
+  const amIn = existing ? (existing.amArrival !== '—' ? existing.amArrival : '') : '08:00';
+  const amOut = existing ? (existing.amDeparture !== '—' ? existing.amDeparture : '') : '12:00';
+  const pmIn = existing ? (existing.pmArrival !== '—' ? existing.pmArrival : '') : '13:00';
+  const pmOut = existing ? (existing.pmDeparture !== '—' ? existing.pmDeparture : '') : '17:00';
 
   const modalHtml = `
     <form id="studentDtrShiftModalForm" onsubmit="window.saveStudentDtrShift(event, ${shiftId || 'null'})" style="display:flex; flex-direction:column; gap:16px;">

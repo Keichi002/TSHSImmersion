@@ -17,7 +17,7 @@ import {
   getJournalStats,
   getHoursFromRange,
   areAllRequirementsApproved
-} from '../studentHelpers.js';
+} from '../studentHelpers.js?v=20261209_v1';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';

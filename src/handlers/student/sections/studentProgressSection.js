@@ -1,4 +1,4 @@
-ï»¿import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261208_v14';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261208_v14';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import {
   STUDENT_DOCUMENTS,
@@ -19,7 +19,7 @@ import {
   getHoursFromRange,
   getStudentRenderedHours,
   resolveJournalDayNumber
-} from '../studentHelpers.js?v=20261127_v6';
+} from '../studentHelpers.js?v=20261209_v1';
 import { sanitizeHTML, showToast, openModal, closeModal, openAppConfirm } from '../../../utils/security.js?v=20261208_v1';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
@@ -82,7 +82,7 @@ export function renderStudentProgress(ctx = {}) {
           <nav class="portfolio-tabs-nav" style="display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:16px; scrollbar-width:thin;" role="tablist">
             ${[
               { id: 'overview', label: 'Portfolio Overview', icon: 'fa-table-cells-large' },
-              { id: 'activities', label: 'Activities 1â€“24', icon: 'fa-list-check' },
+              { id: 'activities', label: 'Activities 1–24', icon: 'fa-list-check' },
               { id: 'dtr', label: 'Appendix A (DTR)', icon: 'fa-calendar-days' },
               { id: 'accomplishments', label: 'Appendix I (Accomplishments)', icon: 'fa-clipboard-list' },
               { id: 'reflection', label: 'My Reflection', icon: 'fa-book-open' },
@@ -182,7 +182,7 @@ export const DEPED_ACTIVITY_INSTRUCTIONS = {
   7: "After the pre-immersion orientation, list the specific Do's and Don'ts employed in the workplace you are assigned. Describe your personal understanding of following company rules.",
   8: "Detail the company organizational structure and hierarchy. Paste or upload the company's organizational chart showing leadership, divisions, and your intern placement.",
   9: 'Share an instance during your Work Immersion where you needed to settle a conflict between you and your supervisor or fellow students, or how you would handle such a situation if it arose.',
-  10: 'Elaborate this quote: "Confidentiality is the essence of being trusted." â€” Billy Graham. Explain why safeguarding company data and workplace privacy is critical.',
+  10: 'Elaborate this quote: "Confidentiality is the essence of being trusted." — Billy Graham. Explain why safeguarding company data and workplace privacy is critical.',
   11: 'Day 1 Journal: Document the activities and tasks performed, challenges encountered, hours rendered, and lessons learned during your first day of immersion.',
   12: 'Day 2 Journal: Document your assigned workstation tasks, procedural guidelines, technical learnings, and solutions applied to daily duties.',
   13: 'Day 3 Journal: Detail your activities and duties, technical tools or software utilized, difficulties faced, and skills strengthened.',
@@ -2279,7 +2279,7 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
               </section>
               <section class="student-summary-card" onclick="window.changeStudentModuleView('Requirements &amp; Documents', 'uploads')" style="cursor:pointer;" title="Click to view Pre-Immersion Documents">
                 <div class="section-heading-row">
-                  <h4>Pillar I ï¿½ Pre-Immersion Compliance</h4>
+                  <h4>Pillar I ? Pre-Immersion Compliance</h4>
                   <span class="student-badge ${approvedRequirements >= totalRequirements ? 'student-badge-success' : 'student-badge-warning'}">${approvedRequirements}/${totalRequirements}</span>
                 </div>
                 <p class="progress-stat">${approvedRequirements} of ${totalRequirements} approved</p>
@@ -2288,7 +2288,7 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
 
               <section class="student-summary-card" onclick="window.changeStudentModuleView('Digital Portfolio', 'dtr')" style="cursor:pointer;" title="Click to view Appendix A DTR">
                 <div class="section-heading-row">
-                  <h4>Pillar II ï¿½ Attendance &amp; Timekeeping</h4>
+                  <h4>Pillar II ? Attendance &amp; Timekeeping</h4>
                   <span class="student-badge ${progress.completedHours >= 80 ? 'student-badge-success' : 'student-badge-warning'}">${progress.completedHours}h</span>
                 </div>
                 <p class="progress-stat">${progress.completedHours} / ${progress.requiredHours} Hours</p>
@@ -2297,7 +2297,7 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
 
               <section class="student-summary-card" onclick="window.changeStudentModuleView('Digital Portfolio', 'accomplishments')" style="cursor:pointer;" title="Click to view Accomplishment Reports">
                 <div class="section-heading-row">
-                  <h4>Pillar III ï¿½ Journals &amp; Accomplishment Reports</h4>
+                  <h4>Pillar III ? Journals &amp; Accomplishment Reports</h4>
                   <span class="student-badge student-badge-info">${verifiedJournals}</span>
                 </div>
                 <p class="progress-stat">${verifiedJournals} submitted entries</p>
@@ -2306,7 +2306,7 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
 
               <section class="student-summary-card" onclick="window.changeStudentModuleView('Evaluations', 'overall')" style="cursor:pointer;" title="Click to view Performance Evaluation">
                 <div class="section-heading-row">
-                  <h4>Pillar IV ï¿½ Performance Evaluation</h4>
+                  <h4>Pillar IV ? Performance Evaluation</h4>
                   <span class="student-badge ${liveEval.finalGrade ? 'student-badge-primary' : 'student-badge-warning'}">${liveEval.finalGrade ? `${liveEval.finalGrade}%` : 'Pending'}</span>
                 </div>
                 <p class="progress-stat">${liveEval.finalGrade ? `${Number(liveEval.finalGrade).toFixed(2)}% Final Grade` : 'Awaiting Release'}</p>
@@ -2379,10 +2379,10 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
             const rendered = progress.completedHours || 0;
             const required = progress.requiredHours || 80;
             const dtrRows = (records.length > 0 ? records.slice(0, 10) : []).map((r, idx) => {
-              const amIn = r.amTimeIn || r.timeIn || 'ï¿½';
-              const amOut = r.amTimeOut || 'ï¿½';
-              const pmIn = r.pmTimeIn || 'ï¿½';
-              const pmOut = r.pmTimeOut || r.timeOut || 'ï¿½';
+              const amIn = r.amTimeIn || r.timeIn || '?';
+              const amOut = r.amTimeOut || '?';
+              const pmIn = r.pmTimeIn || '?';
+              const pmOut = r.pmTimeOut || r.timeOut || '?';
               const hrs = r.hoursRendered !== undefined ? r.hoursRendered : getHoursFromRecord(r);
               const isVerified = r.verificationStatus === 'Approved' || (r.status && String(r.status).toLowerCase() === 'approved');
               return `
@@ -2408,7 +2408,7 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
                 <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:20px; box-shadow:0 2px 6px rgba(0,0,0,0.04);">
                   <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
                     <div>
-                      <h4 style="margin:0; font-size:16px; color:#1e293b; font-weight:600;"><i class="fa-solid fa-clipboard-user mr-1 text-blue-600"></i> Appendix A ï¿½ Daily Time Record (DTR)</h4>
+                      <h4 style="margin:0; font-size:16px; color:#1e293b; font-weight:600;"><i class="fa-solid fa-clipboard-user mr-1 text-blue-600"></i> Appendix A ? Daily Time Record (DTR)</h4>
                       <p class="muted" style="margin:4px 0 0 0; font-size:14.5px;">Official DepEd 10-day timekeeping record with morning &amp; afternoon shifts, verified by host company supervisor.</p>
                     </div>
                     <div style="display:flex; gap:8px;">
