@@ -83,14 +83,15 @@ function renderStudentWorkspace(user = null, sec = null, shouldFetch = false) {
       });
     };
     const prevPortfolioSnap = getPortfolioSnapshot();
+    const studentActorQs = `actorUsername=${encodeURIComponent(currentUser.username)}&actorId=${encodeURIComponent(currentUser.id || '')}&actorRole=student`;
     Promise.all([
-      fetch(`api/dtr.php?username=${encodeURIComponent(currentUser.username)}&student_id=${encodeURIComponent(currentUser.id || '')}`).then(r => r.json()).catch(() => null),
-      fetch(`api/reports.php?username=${encodeURIComponent(currentUser.username)}&student_id=${encodeURIComponent(currentUser.id || '')}`).then(r => r.json()).catch(() => null),
+      fetch(`api/dtr.php?username=${encodeURIComponent(currentUser.username)}&student_id=${encodeURIComponent(currentUser.id || '')}&${studentActorQs}`).then(r => r.json()).catch(() => null),
+      fetch(`api/reports.php?username=${encodeURIComponent(currentUser.username)}&student_id=${encodeURIComponent(currentUser.id || '')}&${studentActorQs}`).then(r => r.json()).catch(() => null),
       getFilesByUser(currentUser.username).catch(() => []),
-      fetch(`api/evaluations.php?username=${encodeURIComponent(currentUser.username)}&student_id=${encodeURIComponent(currentUser.id || '')}`).then(r => r.json()).catch(() => null),
-      fetch(`api/students.php?me=1&username=${encodeURIComponent(currentUser.username)}&userId=${encodeURIComponent(currentUser.id || '')}`).then(r => r.json()).catch(() => null),
-      fetch(`api/notifications.php?username=${encodeURIComponent(currentUser.username)}&role=${encodeURIComponent(currentUser.role || 'student')}&limit=30`).then(r => r.json()).catch(() => null),
-      fetch(`api/reflection.php?username=${encodeURIComponent(currentUser.username)}`).then(r => r.json()).catch(() => null)
+      fetch(`api/evaluations.php?username=${encodeURIComponent(currentUser.username)}&student_id=${encodeURIComponent(currentUser.id || '')}&${studentActorQs}`).then(r => r.json()).catch(() => null),
+      fetch(`api/students.php?me=1&username=${encodeURIComponent(currentUser.username)}&userId=${encodeURIComponent(currentUser.id || '')}&${studentActorQs}`).then(r => r.json()).catch(() => null),
+      fetch(`api/notifications.php?username=${encodeURIComponent(currentUser.username)}&role=${encodeURIComponent(currentUser.role || 'student')}&${studentActorQs}&limit=30`).then(r => r.json()).catch(() => null),
+      fetch(`api/reflection.php?username=${encodeURIComponent(currentUser.username)}&${studentActorQs}`).then(r => r.json()).catch(() => null)
     ]).then(([dtrRes, reportRes, filesRes, evalRes, studentRes, notifRes, reflectionRes]) => {
       isStudentSyncing = false;
       if (currentUser?.role !== 'student' || currentSection !== section) return;
