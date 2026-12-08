@@ -28,7 +28,7 @@ export {
 export {
   renderTeacherWorkspace,
   calcStudentDocsCompliance
-} from './teacher/teacherWorkspace.js?v=20261209_v6';
+} from './teacher/teacherWorkspace.js?v=20261209_v7';
 
 export {
   renderTeacherPortfolioSection,

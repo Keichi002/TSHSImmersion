@@ -197,7 +197,6 @@ function buildRoleAssignmentItems(user, role, savedLocal) {
     const department = savedLocal?.department || 'Senior High School Department';
     const track = user?.track || user?.strand || savedLocal?.track || 'Not Assigned';
     const section = user?.sectionAssignment || user?.section || user?.advisorySection || savedLocal?.section || 'Not Assigned';
-    const office = savedLocal?.office || 'Senior High Building';
     const hours = savedLocal?.consultationHours || 'Mon - Fri, 8:00 AM - 5:00 PM';
     const companies = parseMonitoredCompanies(user);
     const items = [
@@ -212,7 +211,6 @@ function buildRoleAssignmentItems(user, role, savedLocal) {
       label: 'Monitored Companies',
       value: companies.length > 0 ? esc(companies.join(', ')) : 'None assigned'
     });
-    items.push({ label: 'Office / Room', value: esc(office) });
     items.push({ label: 'Consultation Hours', value: esc(hours) });
     return items;
   }
@@ -298,10 +296,6 @@ export function renderUnifiedProfilePage(passedUser, options = {}) {
         <input id="upfDepartment" name="department" type="text" class="upf-input" value="${sanitizeHTML(departmentVal)}" placeholder="e.g. TVL / Academic Department" />
       </div>
       <div class="upf-field">
-        <label for="upfOffice">Office / Room Location</label>
-        <input id="upfOffice" name="office" type="text" class="upf-input" value="${sanitizeHTML(officeVal)}" placeholder="e.g. Senior High Building, Room 204" />
-      </div>
-      <div class="upf-field upf-field-full">
         <label for="upfConsultationHours">Consultation Hours</label>
         <input id="upfConsultationHours" name="consultationHours" type="text" class="upf-input" value="${sanitizeHTML(hoursVal)}" placeholder="e.g. Monday - Friday, 8:00 AM - 5:00 PM" />
       </div>

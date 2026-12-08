@@ -27,7 +27,7 @@ import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
 import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261208_v14';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
-import { renderUnifiedProfilePage } from '../../../components/profileEditor.js?v=20261208_v1';
+import { renderUnifiedProfilePage } from '../../../components/profileEditor.js?v=20261209_v1';
 
 /**
  * Renders the Student Profile section.

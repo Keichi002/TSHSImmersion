@@ -6,7 +6,7 @@ import { getAnnouncementsForRole } from '../../storage/announcementStorage.js?v=
 import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261208_v3';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
 import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261206_v15';
-import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261208_v1';
+import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v1';
 import { collectSchoolYearOptions, resolveRecordSchoolYear, matchesYearFilter, renderYearOptionsHtml } from '../../utils/yearFilter.js?v=20261207_v24';
 
 function renderSectionShell(title, intro, content) {
