@@ -4,7 +4,7 @@ import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRol
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, isPartnerMoaExpired } from '../../storage/partnerStorage.js?v=20261206_v16';
 import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../storage/auditStorage.js';
-import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../storage/dtrStorage.js?v=20261208_v3';
+import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../storage/academicStorage.js?v=20261208_v4';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../storage/transferStorage.js';
 import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../storage/evaluationStorage.js?v=20261207_v24';

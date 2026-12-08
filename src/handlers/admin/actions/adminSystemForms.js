@@ -2,7 +2,7 @@ import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=2026
 import { openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement } from '../../../storage/announcementStorage.js?v=20260921_v2';
 import { logAction } from '../../../storage/auditStorage.js';
-import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v3';
+import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v4';
 import { showToast, openInteractiveModal } from '../adminModals.js?v=20261206_v16';
 import { BRIDGE_EVENTS, emitBridgeEvent, isAnnouncementDuplicate } from '../../../storage/connectivityBridge.js';
 

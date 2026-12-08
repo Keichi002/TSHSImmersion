@@ -2,10 +2,10 @@ import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=2026
 import { openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, computeAutoMoaStatus, isPartnerMoaExpired } from '../../../storage/partnerStorage.js?v=20261205_v15';
 import { getAllUsers } from '../../../storage/userStorage.js';
-import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord } from '../../../storage/academicStorage.js?v=20261208_v3';
+import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord } from '../../../storage/academicStorage.js?v=20261208_v4';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer } from '../../../storage/transferStorage.js';
 import { logAction } from '../../../storage/auditStorage.js';
-import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v3';
+import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v4';
 import { showToast, openInteractiveModal, clearFormErrors, showFormErrors } from '../adminModals.js?v=20261206_v16';
 
 function getUser() { return window.currentUser || null; }
@@ -365,7 +365,7 @@ export const openAcademicForm = (mode = 'create', initialValues = {}) => {
   const strandCode = initialValues.strandCode || 'TVL-ICT';
   const strandName = initialValues.strandName || '';
   const sectionName = initialValues.sectionName || '';
-  const teacherName = initialValues.teacherName || initialValues.teacher || '';
+  const teacherName = mode === 'edit' ? (initialValues.teacherName || initialValues.teacher || '') : '';
   const schoolYear = initialValues.schoolYear || '2026-2027';
   const requiredHours = initialValues.requiredHours || '80';
   const status = initialValues.status || 'active';
@@ -458,9 +458,25 @@ export const openAcademicForm = (mode = 'create', initialValues = {}) => {
               <span class="user-field-hint">Active sections appear in rosters</span>
             </div>
           </div>
-          <div style="background: rgba(37, 99, 235, 0.05); border: 1px solid rgba(37, 99, 235, 0.15); border-radius: 8px; padding: 10px 14px; margin-top: 14px; font-size: 14px; color: #1e3a8a; display: flex; align-items: center; gap: 8px;">
-            <i class="fa-solid fa-circle-info" style="color: #2563eb; font-size: 15.5px;"></i>
-            <span id="acadTeacherPreview"><strong>Teacher Adviser:</strong> Automatically assigned from the Teacher Account or existing strand record placed on this section.</span>
+
+          <!-- Section 3: Teacher Adviser (Optional, Never Auto-Assigned) -->
+          <div class="user-form-section" style="margin-top: 14px; margin-bottom: 0;">
+            <div class="user-form-section-title">
+              <i class="fa-solid fa-user-tie"></i> Teacher Adviser (Optional)
+            </div>
+            <div class="user-form-grid">
+              <div class="user-field-group full-width">
+                <label for="acadTeacherName">Assigned Teacher Adviser</label>
+                <div class="user-input-icon-wrap">
+                  <select id="acadTeacherName" name="teacherName" class="user-input-field" style="width:100%; padding:10px 14px 10px 38px; border-radius:8px; height:42px;">
+                    <option value="" ${!teacherName ? 'selected' : ''}>-- Unassigned (Do not auto-assign) --</option>
+                    ${teacherName ? `<option value="${escapeHtml(teacherName)}" selected>${escapeHtml(teacherName)}</option>` : ''}
+                  </select>
+                  <i class="fa-solid fa-chalkboard-user input-icon"></i>
+                </div>
+                <span class="user-field-hint">Optional: Leave as Unassigned or manually select a Teacher Adviser. Adding an academic record will never auto-assign a teacher.</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -476,68 +492,6 @@ export const openAcademicForm = (mode = 'create', initialValues = {}) => {
     </div>
   `;
 
-  const normStrandKey = (val = '') => String(val || '').trim().toLowerCase().replace(/\s+/g, '');
-
-  const resolveMatchedTeacherForSection = (strandCodeVal, secVal, usersList = [], recordsList = [], fallbackTeacher = '') => {
-    const cleanStrand = normStrandKey(strandCodeVal);
-    const cleanSec = String(secVal || '').trim().toLowerCase();
-    const activeTeachers = (usersList || []).filter(u =>
-      ['teacher', 'adviser'].includes(String(u.role || '').toLowerCase()) &&
-      !['deleted', 'inactive'].includes(String(u.status || 'active').toLowerCase())
-    );
-
-    if (cleanSec) {
-      const matchedUser = activeTeachers.find(u => {
-        if (String(u.sectionAssignment || u.section_assignment || u.section || '').trim().toLowerCase() !== cleanSec) return false;
-        const uStrand = normStrandKey(u.track || u.strand || '');
-        if (cleanStrand) return uStrand === cleanStrand;
-        return uStrand === '';
-      });
-      if (matchedUser) {
-        return String(matchedUser.fullName || matchedUser.name || matchedUser.full_name || '').trim();
-      }
-
-      const teacherByKey = new Map();
-      activeTeachers.forEach(u => {
-        const uTrack = normStrandKey(u.track || u.strand || '');
-        const fn = String(u.fullName || u.name || u.full_name || '').trim();
-        const un = String(u.username || '').trim();
-        if (fn) teacherByKey.set(fn.toLowerCase(), { name: fn, track: uTrack });
-        if (un) teacherByKey.set(un.toLowerCase(), { name: fn || un, track: uTrack });
-      });
-
-      const siblingRec = (recordsList || []).find(r => {
-        if (!r) return false;
-        if (String(r.sectionName || r.section_name || '').trim().toLowerCase() !== cleanSec) return false;
-        const rStrand = normStrandKey(r.strandCode || r.strand_code || '');
-        if (!cleanStrand || rStrand !== cleanStrand) return false;
-        const t = String(r.teacherName || r.teacher_name || r.teacher || '').trim();
-        if (!t) return false;
-        if (activeTeachers.length > 0) {
-          const info = teacherByKey.get(t.toLowerCase());
-          if (!info) return false;
-          if (info.track && cleanStrand && info.track !== cleanStrand) return false;
-        }
-        return true;
-      });
-      if (siblingRec) {
-        return String(siblingRec.teacherName || siblingRec.teacher_name || siblingRec.teacher || '').trim();
-      }
-    }
-    const cleanFallback = String(fallbackTeacher || '').trim();
-    if (cleanFallback && activeTeachers.length > 0) {
-      const match = activeTeachers.find(u =>
-        [u.fullName, u.name, u.full_name, u.username].some(v => String(v || '').trim().toLowerCase() === cleanFallback.toLowerCase())
-      );
-      if (match) {
-        const mTrack = normStrandKey(match.track || match.strand || '');
-        if (!cleanStrand || !mTrack || mTrack === cleanStrand) return cleanFallback;
-      }
-      return '';
-    }
-    return cleanFallback;
-  };
-
   openInteractiveModal(mode === 'edit' ? 'Edit Academic Record' : 'Add Academic Record', content, () => {
     const form = document.getElementById('adminAcademicRecordForm');
     document.querySelectorAll('[data-admin-cancel-modal]').forEach(b => b.addEventListener('click', closeModal));
@@ -545,37 +499,45 @@ export const openAcademicForm = (mode = 'create', initialValues = {}) => {
     const strandCodeInput = document.getElementById('acadStrandCode');
     const strandNameInput = document.getElementById('acadStrandName');
     const sectionInput = document.getElementById('acadSectionName');
-    const teacherPreviewEl = document.getElementById('acadTeacherPreview');
+    const teacherSelect = document.getElementById('acadTeacherName');
 
-    let cachedUsers = null;
-    let cachedAcademicRecords = null;
-    const ensureLookupData = async () => {
-      const [usersRes, acadRes] = await Promise.all([
-        cachedUsers ? Promise.resolve(cachedUsers) : getAllUsers().catch(() => []),
-        cachedAcademicRecords ? Promise.resolve(cachedAcademicRecords) : getAllAcademicRecords().catch(() => [])
-      ]);
-      cachedUsers = Array.isArray(usersRes) ? usersRes : [];
-      cachedAcademicRecords = Array.isArray(acadRes) ? acadRes : [];
-      return { users: cachedUsers, records: cachedAcademicRecords };
+    const populateTeacherOptions = async () => {
+      if (!teacherSelect) return;
+      try {
+        const usersList = await getAllUsers().catch(() => []);
+        const currentSelected = String(teacherSelect.value || teacherName || '').trim();
+        const activeTeachers = (Array.isArray(usersList) ? usersList : []).filter(u =>
+          u &&
+          ['teacher', 'adviser'].includes(String(u.role || '').toLowerCase()) &&
+          !['deleted', 'inactive'].includes(String(u.status || 'active').toLowerCase())
+        );
+
+        const seenNames = new Set();
+        const opts = ['<option value="">-- Unassigned (Do not auto-assign) --</option>'];
+        let matchedCurrent = false;
+
+        activeTeachers.forEach(u => {
+          const fullName = String(u.fullName || u.name || u.full_name || '').trim();
+          if (!fullName) return;
+          const key = fullName.toLowerCase();
+          if (seenNames.has(key)) return;
+          seenNames.add(key);
+
+          const uTrack = String(u.track || u.strand || '').trim();
+          const uSec = String(u.sectionAssignment || u.section_assignment || u.section || '').trim();
+          const contextTag = [uTrack, uSec ? `Sec. ${uSec}` : ''].filter(Boolean).join(' • ');
+          const isSel = currentSelected && currentSelected.toLowerCase() === key;
+          if (isSel) matchedCurrent = true;
+          opts.push(`<option value="${escapeHtml(fullName)}" ${isSel ? 'selected' : ''}>${escapeHtml(fullName)}${contextTag ? ` (${escapeHtml(contextTag)})` : ''}</option>`);
+        });
+
+        if (currentSelected && !matchedCurrent) {
+          opts.push(`<option value="${escapeHtml(currentSelected)}" selected>${escapeHtml(currentSelected)}</option>`);
+        }
+        teacherSelect.innerHTML = opts.join('');
+      } catch (e) {}
     };
-
-    const updateTeacherPreview = async () => {
-      if (!teacherPreviewEl) return;
-      const strandVal = strandCodeInput?.value.trim() || '';
-      const secVal = sectionInput?.value.trim() || '';
-      const { users, records } = await ensureLookupData();
-      const matched = resolveMatchedTeacherForSection(strandVal, secVal, users, records, teacherName);
-      if (secVal && matched) {
-        teacherPreviewEl.innerHTML = `<strong>Teacher Adviser:</strong> ${escapeHtml(matched)} <span style="color:#475569;">(assigned to ${escapeHtml(strandVal || 'Strand')} - Section "${escapeHtml(secVal)}")</span>`;
-      } else {
-        teacherPreviewEl.innerHTML = '<strong>Teacher Adviser:</strong> Automatically assigned when a Teacher Account matches this Track/Strand and Section.';
-      }
-    };
-
-    strandCodeInput?.addEventListener('change', updateTeacherPreview);
-    strandCodeInput?.addEventListener('input', updateTeacherPreview);
-    sectionInput?.addEventListener('input', updateTeacherPreview);
-    updateTeacherPreview();
+    populateTeacherOptions();
 
     form?.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -585,6 +547,7 @@ export const openAcademicForm = (mode = 'create', initialValues = {}) => {
       const schoolYearVal = document.getElementById('acadSchoolYear')?.value.trim() || '2026-2027';
       const requiredHoursVal = document.getElementById('acadRequiredHours')?.value.trim() || '80';
       const statusVal = document.getElementById('acadStatus')?.value || 'active';
+      const teacherNameVal = (teacherSelect?.value || '').trim();
 
       if (!strandCodeVal || !strandNameVal || !sectionNameVal) {
         showToast('Please fill in Track/Strand Code, Strand Name, and Section Name.', 'warning');
@@ -618,12 +581,6 @@ export const openAcademicForm = (mode = 'create', initialValues = {}) => {
 
       setTimeout(async () => {
         const currentUser = getUser();
-        let teacherNameVal = '';
-        try {
-          const allUsers = await getAllUsers();
-          const latestRecords = existingRecords.length ? existingRecords : await getAllAcademicRecords().catch(() => []);
-          teacherNameVal = resolveMatchedTeacherForSection(strandCodeVal, sectionNameVal, allUsers, latestRecords, initialValues.teacherName || '');
-        } catch (e) {}
 
         let savedRecord = null;
         try {
@@ -631,7 +588,7 @@ export const openAcademicForm = (mode = 'create', initialValues = {}) => {
             strandCode: strandCodeVal,
             strandName: strandNameVal,
             sectionName: sectionNameVal,
-            teacherName: teacherNameVal || (initialValues.teacherName || ''),
+            teacherName: teacherNameVal,
             schoolYear: schoolYearVal,
             requiredHours: parseInt(requiredHoursVal, 10) || 80,
             status: statusVal
@@ -653,7 +610,7 @@ export const openAcademicForm = (mode = 'create', initialValues = {}) => {
         }
 
         const effectiveId = savedRecord?.id || initialValues.id || Date.now();
-        const resolvedTeacherName = String(savedRecord?.teacherName || teacherNameVal || initialValues.teacherName || '').trim();
+        const resolvedTeacherName = String(savedRecord?.teacherName ?? teacherNameVal ?? '').trim();
 
         updateAdminSection(currentUser, 'Academic Setup', (sectionData) => {
           let rows = Array.isArray(sectionData?.table?.rows) ? sectionData.table.rows : [];
@@ -687,14 +644,6 @@ export const openAcademicForm = (mode = 'create', initialValues = {}) => {
             return !isMatch;
           });
 
-          if (resolvedTeacherName) {
-            rows.forEach(r => {
-              const rSec = String(r._academic?.sectionName || r[2] || '').trim().toLowerCase();
-              if (rSec === sectionNameVal.toLowerCase() && r._academic && !String(r._academic.teacherName || '').trim()) {
-                r._academic.teacherName = resolvedTeacherName;
-              }
-            });
-          }
           sectionData.table.rows = [nextRow, ...rows];
         });
 

@@ -41,7 +41,7 @@ import {
   isStudentClearedForImmersion,
   getTeacherAdvisoryClearedInterns,
   getTeacherStudentRenderedHours
-} from './teacherPortfolio.js?v=20261208_v3';
+} from './teacherData.js?v=20261208_v3';
 import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261208_v3';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261205_v15';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';

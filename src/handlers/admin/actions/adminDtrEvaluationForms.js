@@ -3,7 +3,7 @@ import { openModal, closeModal } from '../../../utils/security.js?v=20261208_v1'
 import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord } from '../../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation } from '../../../storage/evaluationStorage.js?v=20261207_v24';
 import { logAction } from '../../../storage/auditStorage.js';
-import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v3';
+import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v4';
 import { showToast, openInteractiveModal } from '../adminModals.js?v=20261206_v16';
 
 function getUser() { return window.currentUser || null; }

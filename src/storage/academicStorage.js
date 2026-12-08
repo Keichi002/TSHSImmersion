@@ -157,24 +157,12 @@ export async function createAcademicRecord(data = {}, currentUser) {
     throw new Error(`Section "${sectionName}" already exists under ${strandCode} for school year ${schoolYear}.`);
   }
 
-  let resolvedFallbackTeacher = teacherName;
-  if (!resolvedFallbackTeacher && sectionName && strandCode) {
-    const sibling = records.find(r =>
-      String(r.strandCode || r.strand_code || '').trim().toLowerCase() === strandCode.toLowerCase() &&
-      String(r.sectionName || r.section_name || '').trim().toLowerCase() === sectionName.toLowerCase() &&
-      String(r.teacherName || r.teacher_name || r.teacher || '').trim() !== ''
-    );
-    if (sibling) {
-      resolvedFallbackTeacher = String(sibling.teacherName || sibling.teacher_name || sibling.teacher || '').trim();
-    }
-  }
-
   const record = {
     id: nextId(records),
     strandCode,
     strandName,
     sectionName,
-    teacherName: resolvedFallbackTeacher,
+    teacherName,
     schoolYear,
     requiredHours,
     status,
