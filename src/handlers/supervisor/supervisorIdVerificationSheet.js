@@ -450,9 +450,16 @@ export function renderSupervisorIdVerificationSheet(currentUser) {
               <button type="button" id="sv-btn-save-draft" class="sv-btn sv-btn-outline" onclick="window.supervisorVerificationSaveDraft()">
                 <i class="fa-solid fa-floppy-disk"></i> Save Draft
               </button>
-              <button type="button" id="sv-btn-submit" class="sv-btn sv-btn-navy" disabled onclick="window.supervisorVerificationSubmit()">
-                <i class="fa-solid fa-shield-check"></i> Verify ID Authenticity
-              </button>
+              ${(() => {
+                const cachedStatus = String((typeof window !== 'undefined' && window.__supervisorVerificationState?.status) || '').toLowerCase();
+                const btnClass = cachedStatus === 'verified' ? 'sv-btn sv-btn-verified' : 'sv-btn sv-btn-navy';
+                const btnLabel = cachedStatus === 'verified'
+                  ? '<i class="fa-solid fa-circle-check"></i> Verified'
+                  : (cachedStatus === 'submitted'
+                    ? '<i class="fa-solid fa-hourglass-half"></i> Submitted for Verification'
+                    : '<i class="fa-solid fa-shield-check"></i> Verify ID Authenticity');
+                return `<button type="button" id="sv-btn-submit" class="${btnClass}" disabled onclick="window.supervisorVerificationSubmit()">${btnLabel}</button>`;
+              })()}
             </div>
           </article>
         </form>
@@ -554,10 +561,8 @@ gWindow.supervisorVerificationLoadData = async function(currentUser) {
       retBanner.classList.remove('hidden');
     }
 
-    // Check locking (read-only if submitted or verified)
-    if (d.is_locked) {
-      gWindow.supervisorVerificationSetLocked(true, d.status);
-    }
+    // Check locking (read-only if submitted or verified) and sync button state
+    gWindow.supervisorVerificationSetLocked(Boolean(d.is_locked), d.status);
 
     // Re-evaluate live checklist
     gWindow.supervisorVerificationEvaluateChecklist();
@@ -704,11 +709,18 @@ gWindow.supervisorVerificationOnFieldChange = function() {
  */
 gWindow.supervisorVerificationEvaluateChecklist = function() {
   const state = window.__supervisorVerificationState || {};
+  const status = String(state.status || '').toLowerCase();
+  const isLockedStatus = Boolean(state.is_locked) || status === 'submitted' || status === 'verified';
 
   // 1. BIR TIN Check
-  const tinVal = document.getElementById('sv-tin')?.value || '';
+  const tinVal = (document.getElementById('sv-tin')?.value || '').trim();
   const tinDigits = tinVal.replace(/\D/g, '');
-  const isTinValid = tinDigits.length === 9 || tinDigits.length === 12;
+  const isMaskedSavedTin = Boolean(
+    (isLockedStatus || state.has_tin) &&
+    (state.has_tin || Boolean(state.tin_masked)) &&
+    (tinVal === String(state.tin_masked || '').trim() || /[*X•]/i.test(tinVal))
+  );
+  const isTinValid = tinDigits.length === 9 || tinDigits.length === 12 || isMaskedSavedTin;
 
   const checkTinEl = document.getElementById('sv-check-tin');
   const checkTinTxt = document.getElementById('sv-check-tin-text');
@@ -716,7 +728,9 @@ gWindow.supervisorVerificationEvaluateChecklist = function() {
     if (isTinValid) {
       checkTinEl.className = 'sv-check-item sv-done';
       checkTinEl.querySelector('i').className = 'fa-solid fa-circle-check';
-      checkTinTxt.textContent = 'Entered (' + tinDigits.length + ' Digits)';
+      checkTinTxt.textContent = status === 'verified' && isMaskedSavedTin
+        ? 'Verified (Masked)'
+        : (isMaskedSavedTin ? 'Entered (Masked)' : 'Entered (' + tinDigits.length + ' Digits)');
     } else {
       checkTinEl.className = 'sv-check-item';
       checkTinEl.querySelector('i').className = 'fa-solid fa-circle-xmark';
@@ -727,7 +741,12 @@ gWindow.supervisorVerificationEvaluateChecklist = function() {
   // 2. ID Number Check
   const idVal = (document.getElementById('sv-id-number')?.value || '').trim();
   const idType = (document.getElementById('sv-id-type')?.value || '').trim();
-  const isIdValid = idVal.length >= 4 && idVal.length <= 30 && Boolean(idType);
+  const isMaskedSavedId = Boolean(
+    (isLockedStatus || state.has_id_number) &&
+    (state.has_id_number || Boolean(state.id_number_masked)) &&
+    (idVal === String(state.id_number_masked || '').trim() || /[*X•]/i.test(idVal))
+  );
+  const isIdValid = Boolean(idType) && ((idVal.length >= 4 && idVal.length <= 30) || isMaskedSavedId);
 
   const checkIdEl = document.getElementById('sv-check-id');
   const checkIdTxt = document.getElementById('sv-check-id-text');
@@ -735,7 +754,9 @@ gWindow.supervisorVerificationEvaluateChecklist = function() {
     if (isIdValid) {
       checkIdEl.className = 'sv-check-item sv-done';
       checkIdEl.querySelector('i').className = 'fa-solid fa-circle-check';
-      checkIdTxt.textContent = 'Entered';
+      checkIdTxt.textContent = status === 'verified' && isMaskedSavedId
+        ? 'Verified (Masked)'
+        : (isMaskedSavedId ? 'Entered (Masked)' : 'Entered');
     } else {
       checkIdEl.className = 'sv-check-item';
       checkIdEl.querySelector('i').className = 'fa-solid fa-circle-xmark';
@@ -789,7 +810,7 @@ gWindow.supervisorVerificationEvaluateChecklist = function() {
   const submitBtn = document.getElementById('sv-btn-submit');
   if (submitBtn) {
     const allReady = isTinValid && isIdValid && isFrontDone && isBackDone && isPersonalValid;
-    submitBtn.disabled = !allReady || Boolean(state.is_locked);
+    submitBtn.disabled = !allReady || isLockedStatus;
   }
 };
 
@@ -1089,16 +1110,34 @@ gWindow.supervisorVerificationSetLocked = function(locked, status) {
     el.disabled = locked;
   });
 
+  const normStatus = String(status || '').toLowerCase();
   const saveBtn = document.getElementById('sv-btn-save-draft');
   const submitBtn = document.getElementById('sv-btn-submit');
   if (saveBtn) saveBtn.disabled = locked;
-  if (submitBtn) submitBtn.disabled = locked;
+  if (submitBtn) {
+    if (normStatus === 'verified') {
+      submitBtn.disabled = true;
+      submitBtn.classList.remove('sv-btn-navy');
+      submitBtn.classList.add('sv-btn-verified');
+      submitBtn.innerHTML = '<i class="fa-solid fa-circle-check"></i> Verified';
+    } else if (normStatus === 'submitted') {
+      submitBtn.disabled = true;
+      submitBtn.classList.remove('sv-btn-verified');
+      submitBtn.classList.add('sv-btn-navy');
+      submitBtn.innerHTML = '<i class="fa-solid fa-hourglass-half"></i> Submitted for Verification';
+    } else {
+      submitBtn.disabled = locked;
+      submitBtn.classList.remove('sv-btn-verified');
+      submitBtn.classList.add('sv-btn-navy');
+      submitBtn.innerHTML = '<i class="fa-solid fa-shield-check"></i> Verify ID Authenticity';
+    }
+  }
 
   const instructTxt = document.getElementById('sv-verify-instruction-text');
   if (instructTxt) {
-    if (status === 'submitted') {
+    if (normStatus === 'submitted') {
       instructTxt.innerHTML = '<strong>Your ID has been submitted. An administrator will verify it.</strong>';
-    } else if (status === 'verified') {
+    } else if (normStatus === 'verified') {
       instructTxt.innerHTML = '<strong style="color:#047857;"><i class="fa-solid fa-circle-check"></i> Official ID Verification is Complete and Accredited.</strong>';
     }
   }

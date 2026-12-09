@@ -31,7 +31,7 @@ import {
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261209_v23';
+} from './handlers/supervisorHandler.js?v=20261209_v25';
 
 import {
   handleAdminAction,

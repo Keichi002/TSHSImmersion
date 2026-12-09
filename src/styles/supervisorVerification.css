@@ -518,6 +518,16 @@
   filter: brightness(1.06);
 }
 
+.sv-btn-verified,
+.sv-btn-verified:disabled {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+  color: #ffffff;
+  border-color: #059669;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.22);
+  opacity: 1;
+  cursor: default;
+}
+
 .sv-btn-outline {
   background: var(--c-surface, #ffffff);
   color: var(--c-text-body, #334155);
