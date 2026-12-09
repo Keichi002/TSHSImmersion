@@ -4,8 +4,8 @@ import {
   openStudentInfoSheetModal,
   viewStudentInfoSheet,
   showNeedHelpModal
-} from './student/studentInfoSheet.js?v=20261209_v35';
-import { renderStudentWorkspace, isStudentJournalFormActive } from './student/studentWorkspace.js?v=20261209_v35';
+} from './student/studentInfoSheet.js?v=20261209_v36';
+import { renderStudentWorkspace, isStudentJournalFormActive } from './student/studentWorkspace.js?v=20261209_v36';
 import {
   studentState,
   resetStudentState,

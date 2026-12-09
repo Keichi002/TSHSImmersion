@@ -48,7 +48,7 @@ import {
 import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261209_v29';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261208_v14';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
-import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v32';
+import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v36';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,

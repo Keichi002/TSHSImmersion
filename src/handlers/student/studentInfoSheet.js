@@ -114,7 +114,7 @@ export async function openStudentInfoSheetModal(targetSection = null) {
   const activeUser = window.currentUser || {};
   const currentUsername = String(activeUser.username || '').trim().toLowerCase();
 
-  if (activeUser.role === 'student' && (!window.__studentInfoSheetData || !window.__studentInfoSheetPrefill)) {
+  if (activeUser.role === 'student') {
     await checkStudentInfoSheetStatus(activeUser);
   }
 
@@ -240,58 +240,50 @@ export async function openStudentInfoSheetModal(targetSection = null) {
     return { firstName, middleName, lastName, suffix };
   };
 
-  const nameVal = pickFullestName(
-    sheet.name,
+  const nameVal = firstClean(
+    prefill.registered_full_name,
     prefill.name,
-    joinParts(liveProf.first_name || liveProf.firstName, liveProf.middle_name || liveProf.middleName, liveProf.last_name || liveProf.lastName, liveProf.suffix),
-    liveProf.full_name || liveProf.fullName,
-    joinParts(activeUser.firstName || activeUser.first_name, activeUser.middleName || activeUser.middle_name, activeUser.lastName || activeUser.last_name, activeUser.suffix),
-    activeUser.fullName || activeUser.full_name,
-    joinParts(profile.firstName, profile.middleName, profile.lastName, profile.suffix),
-    profile.fullName || profile.name,
-    joinParts(localProf.firstName, localProf.middleName, localProf.lastName, localProf.suffix),
-    localProf.fullName || localProf.name,
+    activeUser.fullName,
+    activeUser.full_name,
+    liveProf.full_name,
+    liveProf.fullName,
+    profile.fullName,
+    sheet.name,
     activeUser.displayName
   );
   const parsedFallbackName = parseSisNameParts(nameVal);
+  const hasAuthoritativePrefillSplit = Boolean(cleanSisVal(prefill.first_name) && cleanSisVal(prefill.last_name));
+  const hasAuthoritativeUserSplit = Boolean(cleanSisVal(activeUser.firstName || activeUser.first_name) && cleanSisVal(activeUser.lastName || activeUser.last_name));
   const firstNameVal = firstClean(
     prefill.first_name,
-    liveProf.first_name,
-    liveProf.firstName,
     activeUser.firstName,
     activeUser.first_name,
+    liveProf.first_name,
+    liveProf.firstName,
     profile.firstName,
     localProf.firstName,
     parsedFallbackName.firstName
   );
-  const middleNameVal = firstClean(
-    prefill.middle_name,
-    liveProf.middle_name,
-    liveProf.middleName,
-    activeUser.middleName,
-    activeUser.middle_name,
-    profile.middleName,
-    localProf.middleName,
-    parsedFallbackName.middleName
-  );
+  const middleNameVal = hasAuthoritativePrefillSplit
+    ? cleanSisVal(prefill.middle_name)
+    : (hasAuthoritativeUserSplit
+        ? cleanSisVal(activeUser.middleName || activeUser.middle_name)
+        : firstClean(liveProf.middle_name, liveProf.middleName, profile.middleName, localProf.middleName, parsedFallbackName.middleName));
   const lastNameVal = firstClean(
     prefill.last_name,
-    liveProf.last_name,
-    liveProf.lastName,
     activeUser.lastName,
     activeUser.last_name,
+    liveProf.last_name,
+    liveProf.lastName,
     profile.lastName,
     localProf.lastName,
     parsedFallbackName.lastName
   );
-  const suffixVal = firstClean(
-    prefill.suffix,
-    liveProf.suffix,
-    activeUser.suffix,
-    profile.suffix,
-    localProf.suffix,
-    parsedFallbackName.suffix
-  );
+  const suffixVal = hasAuthoritativePrefillSplit
+    ? cleanSisVal(prefill.suffix)
+    : (hasAuthoritativeUserSplit
+        ? cleanSisVal(activeUser.suffix)
+        : firstClean(liveProf.suffix, profile.suffix, localProf.suffix, parsedFallbackName.suffix));
 
   const expectedRegisteredName = {
     firstName: firstClean(prefill.registered_first_name, prefill.first_name, firstNameVal),

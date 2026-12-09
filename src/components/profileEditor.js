@@ -647,6 +647,10 @@ function bindUnifiedProfileEvents(currentUser, defaultAvatar) {
         });
         if (currentUser.config?.sections?.Profile) {
           Object.assign(currentUser.config.sections.Profile, {
+            firstName: currentUser.firstName,
+            middleName: currentUser.middleName,
+            lastName: currentUser.lastName,
+            suffix: currentUser.suffix,
             fullName: currentUser.fullName,
             name: currentUser.fullName,
             email: currentUser.email,
@@ -658,11 +662,24 @@ function bindUnifiedProfileEvents(currentUser, defaultAvatar) {
         if (window.currentUser && window.currentUser !== currentUser) {
           Object.assign(window.currentUser, currentUser);
         }
-        if (window.__studentLiveProfile && actorRole === 'student') {
-          window.__studentLiveProfile.full_name = currentUser.fullName;
-          window.__studentLiveProfile.email = currentUser.email;
-          window.__studentLiveProfile.contact_number = currentUser.contactNumber;
-          window.__studentLiveProfile.photo = finalPhoto;
+        if (actorRole === 'student') {
+          if (window.__studentLiveProfile) {
+            window.__studentLiveProfile.full_name = currentUser.fullName;
+            window.__studentLiveProfile.fullName = currentUser.fullName;
+            window.__studentLiveProfile.first_name = currentUser.firstName || '';
+            window.__studentLiveProfile.firstName = currentUser.firstName || '';
+            window.__studentLiveProfile.middle_name = currentUser.middleName || '';
+            window.__studentLiveProfile.middleName = currentUser.middleName || '';
+            window.__studentLiveProfile.last_name = currentUser.lastName || '';
+            window.__studentLiveProfile.lastName = currentUser.lastName || '';
+            window.__studentLiveProfile.suffix = currentUser.suffix || '';
+            window.__studentLiveProfile.email = currentUser.email;
+            window.__studentLiveProfile.contact_number = currentUser.contactNumber;
+            window.__studentLiveProfile.photo = finalPhoto;
+          }
+          // Invalidate cached Student Info Sheet prefill/data so next open reflects updated Profile details immediately
+          window.__studentInfoSheetPrefill = null;
+          window.__studentInfoSheetData = null;
         }
         try {
           setSession('user', currentUser);

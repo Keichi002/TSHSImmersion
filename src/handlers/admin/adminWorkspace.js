@@ -12,7 +12,7 @@ import { getAllDtrRecords } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations } from '../../storage/evaluationStorage.js?v=20261207_v24';
 import { getAllAnnouncements } from '../../storage/announcementStorage.js?v=20261209_v23';
 import { getSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
-import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v32';
+import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v36';
 import { renderAdminSupervisorVerificationShell } from './adminSupervisorVerification.js?v=20261206_v15';
 
 

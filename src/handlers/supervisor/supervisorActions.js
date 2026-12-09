@@ -26,7 +26,7 @@ import {
   getDtrForStudent,
   getJournalsForStudent,
   getMilestonesForStudent
-} from './supervisorSections.js?v=20261209_v32';
+} from './supervisorSections.js?v=20261209_v36';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
 import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261209_v25';
 import { matchesYearFilter } from '../../utils/yearFilter.js?v=20261207_v24';
