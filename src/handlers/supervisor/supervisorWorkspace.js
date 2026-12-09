@@ -7,8 +7,8 @@ import {
   renderJournalsAccomplishments,
   renderSupervisorProfile,
   renderSupervisorSettings
-} from './supervisorSections.js?v=20261209_v2';
-import { renderSupervisorAppraisals } from './supervisorAppraisals.js?v=20261209_v2';
+} from './supervisorSections.js?v=20261209_v3';
+import { renderSupervisorAppraisals } from './supervisorAppraisals.js?v=20261209_v3';
 
 export function renderSupervisorWorkspace(currentUser, currentSection) {
   if (!currentUser || currentUser.role !== 'supervisor') return '';
@@ -29,6 +29,7 @@ export function renderSupervisorWorkspace(currentUser, currentSection) {
     case 'Attendance DTR Verification':
     case 'Attendance Monitoring':
       return renderDtrVerification(currentUser);
+    case 'Daily Learning Journal':
     case 'Accomplishment Report':
     case 'Journals & Accomplishments':
     case 'Daily Accomplishment Reports':

@@ -24,6 +24,7 @@ export const studentState = {
     'Requirements & Documents': 'uploads',
     Documents: 'uploads',
     Attendance: 'log',
+    'Daily Learning Journal': 'management',
     'Accomplishment Report': 'management',
     Reports: 'management',
     Evaluations: 'teacher'
@@ -58,6 +59,7 @@ export function resetStudentState() {
     'Requirements & Documents': 'uploads',
     Documents: 'uploads',
     Attendance: 'log',
+    'Daily Learning Journal': 'management',
     'Accomplishment Report': 'management',
     Reports: 'management',
     Evaluations: 'teacher'

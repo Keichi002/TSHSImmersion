@@ -35,7 +35,7 @@ import { getAnnouncementPriorityMeta, getAnnouncementsForRole, markAnnouncementA
 import { BRIDGE_EVENTS, emitBridgeEvent, validateAction } from '../../storage/connectivityBridge.js';
 import { generateOfficialPortfolioHtml } from '../../storage/portfolioStorage.js?v=20261208_v3';
 import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
-import { findJournalById } from '../../utils/journalView.js?v=20261209_v1';
+import { findJournalById } from '../../utils/journalView.js?v=20261209_v2';
 
 
 let currentUser = window.currentUser || null;
@@ -1180,6 +1180,8 @@ window.openStudentJournalEditor = function() {
   studentState.journalEditId = null;
   studentState.journalDraft = null;
   if (!studentState.moduleViews) studentState.moduleViews = {};
+  studentState.moduleViews['Daily Learning Journal'] = 'add';
+  studentModuleViews['Daily Learning Journal'] = 'add';
   studentState.moduleViews['Accomplishment Report'] = 'add';
   studentModuleViews['Accomplishment Report'] = 'add';
   studentState.moduleViews['Reports'] = 'add';
@@ -1195,6 +1197,8 @@ window.openStudentJournalManagement = function() {
   studentState.journalEditId = null;
   studentState.journalDraft = null;
   if (!studentState.moduleViews) studentState.moduleViews = {};
+  studentState.moduleViews['Daily Learning Journal'] = 'management';
+  studentModuleViews['Daily Learning Journal'] = 'management';
   studentState.moduleViews['Accomplishment Report'] = 'management';
   studentModuleViews['Accomplishment Report'] = 'management';
   studentState.moduleViews['Reports'] = 'management';
@@ -1219,9 +1223,11 @@ window.changeStudentModuleView = function(section, viewId) {
     studentModuleViews['Documents'] = viewId;
   }
 
-  if (cleanSection === 'Accomplishment Report' || cleanSection === 'Reports') {
+  if (cleanSection === 'Daily Learning Journal' || cleanSection === 'Accomplishment Report' || cleanSection === 'Reports') {
     studentJournalView = viewId;
     studentState.journalView = viewId;
+    studentState.moduleViews['Daily Learning Journal'] = viewId;
+    studentModuleViews['Daily Learning Journal'] = viewId;
     studentState.moduleViews['Accomplishment Report'] = viewId;
     studentState.moduleViews['Reports'] = viewId;
     if (viewId === 'add') {
@@ -1465,6 +1471,8 @@ window.handleStudentJournalSubmit = async function(event) {
   studentState.journalDraft = null;
   studentState.journalView = 'management';
   if (!studentState.moduleViews) studentState.moduleViews = {};
+  studentState.moduleViews['Daily Learning Journal'] = 'management';
+  studentModuleViews['Daily Learning Journal'] = 'management';
   studentState.moduleViews['Accomplishment Report'] = 'management';
   studentModuleViews['Accomplishment Report'] = 'management';
   studentState.moduleViews['Reports'] = 'management';
@@ -1590,6 +1598,8 @@ window.viewStudentReport = function(reportId) {
   studentState.journalEditId = report.id;
   studentState.journalView = 'view';
   if (!studentState.moduleViews) studentState.moduleViews = {};
+  studentState.moduleViews['Daily Learning Journal'] = 'view';
+  studentModuleViews['Daily Learning Journal'] = 'view';
   studentState.moduleViews['Accomplishment Report'] = 'view';
   studentModuleViews['Accomplishment Report'] = 'view';
   studentState.moduleViews['Reports'] = 'view';
@@ -1625,6 +1635,8 @@ window.editStudentReport = function(reportId) {
   studentState.journalDraft = report;
   studentState.journalView = 'add';
   if (!studentState.moduleViews) studentState.moduleViews = {};
+  studentState.moduleViews['Daily Learning Journal'] = 'add';
+  studentModuleViews['Daily Learning Journal'] = 'add';
   studentState.moduleViews['Accomplishment Report'] = 'add';
   studentModuleViews['Accomplishment Report'] = 'add';
   studentState.moduleViews['Reports'] = 'add';

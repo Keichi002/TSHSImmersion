@@ -550,34 +550,31 @@ export async function getJournals() {
 }
 
 export async function saveJournalRemarks(journalId, remarks) {
-  try {
-    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
-      const cleanId = String(journalId).replace(/^jr-/, '');
-      const supCtxUser = (typeof window !== 'undefined' && (window.__supervisorCtx || window.currentUser)) || null;
-      await fetch('api/reports.php', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: cleanId,
-          supervisorRemarks: remarks,
-          status: 'reviewed',
-          actorUsername: supCtxUser?.username || '',
-          actorRole: 'supervisor',
-          actorId: supCtxUser?.id || null
-        })
-      });
+  const cleanId = String(journalId).replace(/^jr-/, '');
+  const supCtxUser = (typeof window !== 'undefined' && (window.__supervisorCtx || window.currentUser)) || null;
+  if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+    const res = await apiRequest('api/reports.php', {
+      method: 'PUT',
+      body: JSON.stringify({
+        id: cleanId,
+        supervisorRemarks: remarks,
+        actorUsername: supCtxUser?.username || '',
+        actorRole: 'supervisor',
+        actorId: supCtxUser?.id || null
+      })
+    });
+    if (!res || !res.success) {
+      throw new Error(res?.error || 'Unable to save supervisor remark.');
     }
-  } catch (e) {
-    console.warn('[SupervisorStorage] saveJournalRemarks API error:', e);
   }
 
   const journals = getCollection(JOURNALS_KEY, SEED_JOURNALS);
-  const target = journals.find((j) => String(j.id) === String(journalId));
-  if (!target) throw new Error('Journal not found.');
-  target.guidanceRemarks = remarks;
-  target.status = 'reviewed';
-  persist(JOURNALS_KEY, journals);
-  return target;
+  const target = journals.find((j) => String(j.id) === String(journalId) || String(j.dbId) === cleanId);
+  if (target) {
+    target.guidanceRemarks = remarks;
+    persist(JOURNALS_KEY, journals);
+  }
+  return target || { id: journalId, guidanceRemarks: remarks };
 }
 
 export async function getMilestones() {

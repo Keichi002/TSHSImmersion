@@ -1,5 +1,5 @@
 import { sanitizeHTML, showToast } from '../utils/security.js?v=20261208_v1';
-import { faIcon, navIcon } from '../utils/icons.js?v=20261206_v5';
+import { faIcon, navIcon } from '../utils/icons.js?v=20261209_v1';
 
 let navContext = window.__capstoneNavContext || {
   getUser: () => window.currentUser || null,
@@ -70,7 +70,7 @@ export function getActionForSection(section) {
       'Review Documents': 'Document Management',
       'Validate DTR': 'Attendance Monitoring',
       'Grade Assessment': 'Student Evaluation',
-      'View Reports': 'Accomplishment Report',
+      'View Reports': 'Daily Learning Journal',
       'Manage Partners': 'Partners',
       'Manage Accounts': 'Accounts',
       'View Analytics': 'Analytics',
@@ -212,12 +212,18 @@ export function navigateToSection(section) {
   if (currentUser.role === 'admin' && (section === 'DTR & Accomplishment Reports' || slugify(section) === 'dtr-accomplishment-reports')) {
     section = 'Dashboard';
   }
-  if (currentUser.role === 'student' && section === 'Reports') {
-    section = 'Accomplishment Report';
+  if (currentUser.role === 'student' && (section === 'Reports' || section === 'Accomplishment Report')) {
+    section = 'Daily Learning Journal';
+  }
+  if (currentUser.role === 'monitor' && (section === 'Submitted Accomplishment report' || section === 'Submitted Accomplishment Reports')) {
+    section = 'Daily Learning Journal';
+  }
+  if (currentUser.role === 'supervisor' && section === 'Accomplishment Report') {
+    section = 'Daily Learning Journal';
   }
   const isSupervisorHiddenSection = currentUser.role === 'supervisor' && (section === 'Attendance DTR Verification' || section === 'Attendance Monitoring');
   const isMonitorHiddenSection = ['monitor', 'teacher_monitor', 'teacher monitor'].includes(String(currentUser.role || '').toLowerCase().trim()) && section === 'DTR & Attendance Monitoring';
-  if (!validSections.includes(section) && !isSupervisorHiddenSection && !isMonitorHiddenSection && section !== 'Dashboard' && section !== 'Requirements & Documents' && section !== 'Settings' && section !== 'Profile' && section !== 'Help / Guidelines' && section !== 'Evaluations' && section !== 'Evaluation' && section !== 'Accomplishment Report' && section !== 'Reports' && section !== 'Digital Portfolio') {
+  if (!validSections.includes(section) && !isSupervisorHiddenSection && !isMonitorHiddenSection && section !== 'Dashboard' && section !== 'Requirements & Documents' && section !== 'Settings' && section !== 'Profile' && section !== 'Help / Guidelines' && section !== 'Evaluations' && section !== 'Evaluation' && section !== 'Daily Learning Journal' && section !== 'Accomplishment Report' && section !== 'Reports' && section !== 'Digital Portfolio') {
     section = 'Dashboard';
   }
   closeMobileSidebar();
@@ -369,7 +375,7 @@ export function renderNav() {
     if (!isMonitorRole && ['Monitoring', 'MOA'].includes(sec)) {
       return 'Monitoring & MOA';
     }
-    if (['Dashboard', 'Student Management', 'Monitoring', 'MOA', 'Document Compliance & Review', 'DTR & Attendance Monitoring', 'Daily Learning Journals', 'Submitted Accomplishment report', 'Submitted Accomplishment Reports', 'Activity Bank'].includes(sec)) {
+    if (['Dashboard', 'Student Management', 'Monitoring', 'MOA', 'Document Compliance & Review', 'DTR & Attendance Monitoring', 'Daily Learning Journals', 'Daily Learning Journal', 'Submitted Accomplishment report', 'Submitted Accomplishment Reports', 'Activity Bank'].includes(sec)) {
       return 'Main Monitoring';
     }
     if (['Immersion Evaluation & Grading', 'DepEd Final Immersion Evaluation & Grading', 'Evaluation and Feedback', 'Digital Portfolio Progress & Clearance', 'Class Record'].includes(sec)) {

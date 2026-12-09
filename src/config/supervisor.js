@@ -5,7 +5,7 @@ export default {
     "Assigned Student",
     "MOA",
     // "Attendance DTR Verification", // Hidden from sidebar for now; section & DTR data preserved
-    "Accomplishment Report",
+    "Daily Learning Journal",
     "Evaluation & Feedback"
   ],
   actions: [],
@@ -58,8 +58,8 @@ export default {
     "Attendance DTR Verification": {
       intro: "View assigned student intern daily attendance logs, clock-in/clock-out times, and rendered hours."
     },
-    "Accomplishment Report": {
-      intro: "Review daily learning journals and milestone accomplishment reports."
+    "Daily Learning Journal": {
+      intro: "View student daily learning journals and provide supervisor remarks."
     },
     "Evaluation & Feedback": {
       intro: "Conduct official DepEd 60% Work Immersion performance evaluations and seal evaluations for assigned student interns.",

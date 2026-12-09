@@ -3,12 +3,12 @@ import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { getAnnouncementsForRole } from '../../storage/announcementStorage.js?v=20261208_v14';
-import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261208_v3';
+import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261209_v1';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
 import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261206_v15';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v1';
 import { collectSchoolYearOptions, resolveRecordSchoolYear, matchesYearFilter, renderYearOptionsHtml } from '../../utils/yearFilter.js?v=20261207_v24';
-import { formatJournalPeriod, renderAccomplishmentTable } from '../../utils/journalView.js?v=20261209_v1';
+import { formatJournalPeriod, renderAccomplishmentTable } from '../../utils/journalView.js?v=20261209_v2';
 
 function renderSectionShell(title, intro, content) {
   return `
@@ -143,10 +143,10 @@ function renderDashboardOverview(currentUser) {
     attentionItems.push({
       student: sName,
       type: 'journal',
-      title: `${count} Journal Log${count > 1 ? 's' : ''} Awaiting Feedback`,
-      detail: `${sanitizeHTML(sName)} submitted daily learning entries awaiting supervisor remarks.`,
-      actionLabel: 'Review Journal',
-      actionFn: "window.supervisorNavigate('Accomplishment Report')",
+      title: `${count} Daily Learning Journal${count > 1 ? 's' : ''} Without Remarks`,
+      detail: `${sanitizeHTML(sName)} submitted daily learning entries open for supervisor remarks.`,
+      actionLabel: 'View Journal',
+      actionFn: "window.supervisorNavigate('Daily Learning Journal')",
       icon: 'book-open',
       badgeClass: 'supervisor-badge-info'
     });
@@ -666,7 +666,7 @@ function renderJournalsAccomplishments(currentUser) {
     headerClass: 'supervisor-card-header',
     tableWrapClass: 'supervisor-table-wrap',
     tableClass: 'supervisor-table',
-    title: 'Accomplishment Reports',
+    title: 'Daily Learning Journals',
     searchId: 'supervisorAccompSearch',
     searchValue: savedSearch,
     onSearch: 'window.supervisorFilterAccomplishments && window.supervisorFilterAccomplishments()',
@@ -674,10 +674,11 @@ function renderJournalsAccomplishments(currentUser) {
     tbodyId: 'supervisorAccompTableBody',
     rowClass: 'supervisor-accomp-row',
     reports: tableReports,
-    onViewFnName: 'window.supervisorViewAccomplishmentReport'
+    onViewFnName: 'window.supervisorViewAccomplishmentReport',
+    emptyText: 'No daily learning journal entries submitted yet.'
   });
 
-  return renderSectionShell('Accomplishment Report', currentUser.config.sections?.['Accomplishment Report']?.intro || currentUser.config.sections?.['Journals & Accomplishments']?.intro || '', content);
+  return renderSectionShell('Daily Learning Journal', currentUser.config.sections?.['Daily Learning Journal']?.intro || currentUser.config.sections?.['Accomplishment Report']?.intro || currentUser.config.sections?.['Journals & Accomplishments']?.intro || '', content);
 }
 
 function renderSupervisorProfile(currentUser) {

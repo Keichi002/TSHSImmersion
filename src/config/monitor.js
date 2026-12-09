@@ -3,7 +3,7 @@ export default {
   nav: [
     "Dashboard",
     "MOA",
-    "Submitted Accomplishment report",
+    "Daily Learning Journal",
     "Monitoring",
     "Evaluation and Feedback",
     "Announcements"
@@ -21,8 +21,8 @@ export default {
     MOA: {
       intro: "Accredit partner industries, publish Memorandum of Agreement (MOA) contracts, and manage intern slot allocations."
     },
-    "Submitted Accomplishment report": {
-      intro: "Audit, verify, and grade periodic student accomplishment reports and logged immersion tasks."
+    "Daily Learning Journal": {
+      intro: "View student daily learning journals and logged immersion tasks."
     },
     Monitoring: {
       intro: "Real-time monitoring of host company deployment, hours progress, and daily attendance logs."

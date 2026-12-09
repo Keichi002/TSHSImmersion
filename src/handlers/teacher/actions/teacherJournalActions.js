@@ -37,7 +37,7 @@ import {
   getTeacherAdvisoryStudentNames
 } from '../teacherData.js?v=20261208_v18';
 import { BRIDGE_EVENTS, emitBridgeEvent } from '../../../storage/connectivityBridge.js';
-import { findJournalById, formatJournalPeriod, openAccomplishmentDetailModal } from '../../../utils/journalView.js?v=20261209_v1';
+import { findJournalById, formatJournalPeriod, openAccomplishmentDetailModal } from '../../../utils/journalView.js?v=20261209_v2';
 
 export function initTeacherJournalActions() {
 
@@ -52,7 +52,7 @@ window.viewTeacherJournalDetails = function(studentName, journalIndex, journalId
     tasks: j.tasksCompleted || '—',
     skills: j.skillsApplied || '',
     reflection: j.reflection || '',
-    remarks: j.teacherRemarks || j.supervisorRemarks || ''
+    remarks: j.supervisorRemarks || ''
   });
 };
 
@@ -215,17 +215,18 @@ window.viewAccomplishmentReport = function(reportId) {
         skills: j.skillsApplied || '',
         reflection: j.reflection || '',
         version: 'v1',
-        remarks: j.teacherRemarks || j.supervisorRemarks || ''
+        remarks: j.supervisorRemarks || ''
       };
     }
   }
   if (!report) report = reports[0];
   if (!report) {
-    showToast('Accomplishment report record could not be found.', 'warning');
+    showToast('Daily learning journal record could not be found.', 'warning');
     return;
   }
   openAccomplishmentDetailModal({
     ...report,
+    remarks: report.supervisorRemarks || report.remarks || '',
     period: report.period || formatJournalPeriod(report)
   });
 };

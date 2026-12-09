@@ -105,6 +105,7 @@ const NAV_ICON_MAP = {
   'Document Compliance & Review': 'file-circle-check',
   'DTR & Attendance Monitoring': 'clipboard-check',
   'Daily Learning Journals': 'book-open',
+  'Daily Learning Journal': 'book-open',
   'Accomplishment Reports': 'file-invoice',
   'Submitted Accomplishment report': 'file-invoice',
   'Submitted Accomplishment Reports': 'file-invoice',

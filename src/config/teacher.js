@@ -70,12 +70,7 @@ export default {
       ]
     },
     "Daily Learning Journals": {
-      intro: "Review student daily journals, provide feedback, and validate with attendance records.",
-      subnav: [
-        { id: 'pending', label: 'Pending Review' },
-        { id: 'approved', label: 'Approved' },
-        { id: 'returned', label: 'Returned' }
-      ]
+      intro: "View student daily learning journals and supervisor remarks."
     },
     "Activity Bank": {
       intro: "Create, manage, and distribute advisory-wide custom activities for student digital portfolios."

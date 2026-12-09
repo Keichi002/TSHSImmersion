@@ -11,7 +11,7 @@ import {
   findRawAnnouncementById
 } from '../storage/announcementStorage.js?v=20261208_v14';
 import { getFlaggedAttendanceForStudentCached, getFlaggedAttendanceCache } from '../storage/flaggedAttendanceStorage.js?v=20260922_v1';
-import { navigateToSection } from './navigation.js?v=20261209_v6';
+import { navigateToSection } from './navigation.js?v=20261209_v7';
 
 const $ = (id) => document.getElementById(id);
 const DEFAULT_NOTIFICATIONS = [];
@@ -651,7 +651,7 @@ window.handleNotificationItemClick = function(category, notifId = null) {
     if (category === 'moa') {
       navigateToSection('MOA');
     } else if (category === 'documents' || category === 'reports') {
-      navigateToSection('Submitted Accomplishment report');
+      navigateToSection('Daily Learning Journal');
     } else if (category === 'attendance') {
       navigateToSection('Monitoring');
     } else if (category === 'evaluations') {
@@ -669,7 +669,7 @@ window.handleNotificationItemClick = function(category, notifId = null) {
     } else if (category === 'attendance') {
       navigateToSection('Attendance DTR Verification');
     } else if (category === 'reports') {
-      navigateToSection('Accomplishment Report');
+      navigateToSection('Daily Learning Journal');
     } else if (category === 'evaluations') {
       navigateToSection('Evaluation & Feedback');
     } else {
@@ -691,7 +691,7 @@ window.handleNotificationItemClick = function(category, notifId = null) {
     } else if (category === 'attendance') {
       navigateToSection('Attendance');
     } else if (category === 'reports') {
-      navigateToSection('Accomplishment Report');
+      navigateToSection('Daily Learning Journal');
     } else if (category === 'evaluations' || category === 'grades') {
       navigateToSection('Evaluations');
     } else {

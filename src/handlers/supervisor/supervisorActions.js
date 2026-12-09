@@ -13,8 +13,8 @@ import {
   sealAppraisal,
   getRecentActivity,
   getSupervisorKpis
-} from '../../storage/supervisorStorage.js?v=20261208_v3';
-import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261209_v2';
+} from '../../storage/supervisorStorage.js?v=20261209_v1';
+import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261209_v3';
 import {
   renderSectionShell,
   renderKpiCard,
@@ -25,9 +25,9 @@ import {
   getDtrForStudent,
   getJournalsForStudent,
   getMilestonesForStudent
-} from './supervisorSections.js?v=20261209_v2';
+} from './supervisorSections.js?v=20261209_v3';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
-import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261209_v2';
+import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261209_v3';
 import { matchesYearFilter } from '../../utils/yearFilter.js?v=20261207_v24';
 import { getMoaSubmissions, receiveMoaSubmission } from '../../storage/moaStorage.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
@@ -38,7 +38,7 @@ import {
   notifySupervisorEvalSealed,
   syncStudentHoursCache
 } from '../../storage/connectivityBridge.js';
-import { findJournalById, formatJournalPeriod, openAccomplishmentDetailModal } from '../../utils/journalView.js?v=20261209_v1';
+import { findJournalById, formatJournalPeriod, openAccomplishmentDetailModal } from '../../utils/journalView.js?v=20261209_v2';
 
 
 let isSyncingSupervisorData = false;
@@ -184,7 +184,7 @@ function openStudentDossier(studentId) {
         </div>
 
         <div class="supervisor-dossier-section">
-          <h5>${faIcon('book-open', 'solid')} Accomplishment Reports</h5>
+          <h5>${faIcon('book-open', 'solid')} Daily Learning Journals</h5>
           <div class="supervisor-detail-list">
             <div><span>Total Journal Entries</span><strong>${journals.length}</strong></div>
             <div><span>Total Milestone Reports</span><strong>${milestones.length}</strong></div>
@@ -246,7 +246,7 @@ window.supervisorNavigate = function (section) {
 
 window.supervisorSetJournalTab = async function (tab) {
   supervisorState.journalTab = tab;
-  await refreshSupervisorWorkspace('Accomplishment Report');
+  await refreshSupervisorWorkspace('Daily Learning Journal');
 };
 
 window.supervisorOpenDossier = function (studentId) {
@@ -443,18 +443,23 @@ window.supervisorToggleNotifPref = async function (checkbox, label) {
 
 
 window.supervisorSaveJournalRemarks = async function (journalId) {
-  const textarea = document.getElementById(`journalRemarks-${journalId}`);
+  const modalInput = document.getElementById('journalModalRemarkInput');
+  const cardInput = document.getElementById(`journalRemarks-${journalId}`);
+  const textarea = modalInput || cardInput;
   const remarks = textarea?.value?.trim() || '';
   if (!remarks) {
-    showToast('Please enter guidance remarks before saving.', 'warning');
+    showToast('Please enter a supervisor remark before saving.', 'warning');
     return;
   }
   try {
     await saveJournalRemarks(journalId, remarks);
-    showToast('Supervisor guidance remarks saved.', 'success');
-    await refreshSupervisorWorkspace('Accomplishment Report');
+    const target = findJournalById(supervisorState.journals, journalId);
+    if (target) target.guidanceRemarks = remarks;
+    if (modalInput) closeModal();
+    showToast('Supervisor remark saved.', 'success');
+    await refreshSupervisorWorkspace('Daily Learning Journal');
   } catch (error) {
-    showToast(error.message || 'Unable to save remarks.', 'error');
+    showToast(error.message || 'Unable to save supervisor remark.', 'error');
   }
 };
 
@@ -893,7 +898,7 @@ export function bindSupervisorWorkspaceActions() {
 window.supervisorSetJournalYear = function (yearVal) {
   window.__supervisorJournalYear = yearVal || 'all';
   supervisorState.journalYearFilter = yearVal || 'all';
-  refreshSupervisorWorkspace(window.__supervisorActiveSection || 'Accomplishment Report');
+  refreshSupervisorWorkspace(window.__supervisorActiveSection || 'Daily Learning Journal');
 };
 
 window.supervisorFilterAccomplishments = function () {
@@ -913,7 +918,7 @@ window.supervisorFilterAccomplishments = function () {
 window.supervisorViewAccomplishmentReport = function (journalId) {
   const j = findJournalById(supervisorState.journals, journalId);
   if (!j) {
-    showToast('Accomplishment report record could not be found.', 'warning');
+    showToast('Daily learning journal record could not be found.', 'warning');
     return;
   }
 
@@ -951,8 +956,16 @@ window.supervisorViewAccomplishmentReport = function (journalId) {
     tasks: j.tasksCompleted || j.reflectiveLearning || '—',
     skills: j.skillsApplied || '',
     reflection: j.reflectiveLearning || '',
-    remarks: j.guidanceRemarks || j.teacherRemarks || ''
-  }, { photoOnClick, photoLabel });
+    remarks: ''
+  }, {
+    photoOnClick,
+    photoLabel,
+    editableRemark: {
+      id: j.id,
+      value: j.guidanceRemarks || '',
+      onSaveFnName: 'window.supervisorSaveJournalRemarks'
+    }
+  });
 };
 
 window.supervisorSetEvalYear = function (yearVal) {

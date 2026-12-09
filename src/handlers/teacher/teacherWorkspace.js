@@ -53,7 +53,7 @@ import {
   emitBridgeEvent,
   notifyTeacherEvalSubmitted
 } from '../../storage/connectivityBridge.js';
-import { findJournalById, formatJournalPeriod, renderAccomplishmentTable, openAccomplishmentDetailModal } from '../../utils/journalView.js?v=20261209_v1';
+import { findJournalById, formatJournalPeriod, renderAccomplishmentTable, openAccomplishmentDetailModal } from '../../utils/journalView.js?v=20261209_v2';
 import {
   collectCheckedStudents,
   toggleStudentCheckboxGroup,
@@ -2248,7 +2248,6 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                           <th>Skills Applied</th>
                           <th>Reflection</th>
                           <th>Supervisor Remarks</th>
-                          <th>Teacher Remarks</th>
                           <th style="width:100px;">Actions</th>
                         </tr>
                       </thead>
@@ -2261,8 +2260,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                             <td style="max-width:220px;" title="${sanitizeHTML(journal.tasksCompleted || '')}">${sanitizeHTML((journal.tasksCompleted || 'Tasks performed').substring(0, 70))}${journal.tasksCompleted?.length > 70 ? '...' : ''}</td>
                             <td style="max-width:160px;" title="${sanitizeHTML(journal.skillsApplied || '')}">${sanitizeHTML((journal.skillsApplied || 'Technical').substring(0, 40))}${journal.skillsApplied?.length > 40 ? '...' : ''}</td>
                             <td style="max-width:200px;" title="${sanitizeHTML(journal.reflection || '')}">${sanitizeHTML((journal.reflection || 'Reflection').substring(0, 50))}${journal.reflection?.length > 50 ? '...' : ''}</td>
-                            <td style="font-size:13.5px; color:#475569;">${sanitizeHTML(journal.supervisorRemarks || 'No remarks yet')}</td>
-                            <td style="font-size:13.5px; color:#475569;">${sanitizeHTML(journal.teacherRemarks || 'No remarks yet')}</td>
+                            <td style="font-size:13.5px; color:#475569;">${sanitizeHTML(journal.supervisorRemarks || 'No supervisor remarks yet')}</td>
                             <td>
                               <div class="teacher-actions-inline">
                                 <button class="btn btn-secondary btn-small" type="button" onclick="window.viewTeacherJournalDetails('${sanitizeHTML(journal.studentName)}', ${journal.originalIdx}, '${journal.id}')" title="View Details">View</button>
@@ -2325,7 +2323,6 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     <th>Skills Applied</th>
                     <th>Reflection</th>
                     <th>Supervisor Remarks</th>
-                    <th>Teacher Remarks</th>
                     <th style="width:100px;">Actions</th>
                   </tr>
                 </thead>
@@ -2344,8 +2341,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                       <td style="max-width:220px;" title="${sanitizeHTML(journal.tasksCompleted || '')}">${sanitizeHTML((journal.tasksCompleted || 'Tasks performed').substring(0, 60))}${journal.tasksCompleted?.length > 60 ? '...' : ''}</td>
                       <td style="max-width:160px;" title="${sanitizeHTML(journal.skillsApplied || '')}">${sanitizeHTML((journal.skillsApplied || 'Technical').substring(0, 30))}${journal.skillsApplied?.length > 30 ? '...' : ''}</td>
                       <td style="max-width:200px;" title="${sanitizeHTML(journal.reflection || '')}">${sanitizeHTML((journal.reflection || 'Reflection').substring(0, 40))}${journal.reflection?.length > 40 ? '...' : ''}</td>
-                      <td style="font-size:13.5px; color:#475569;">${sanitizeHTML(journal.supervisorRemarks || 'No remarks yet')}</td>
-                      <td style="font-size:13.5px; color:#475569;">${sanitizeHTML(journal.teacherRemarks || 'No remarks yet')}</td>
+                      <td style="font-size:13.5px; color:#475569;">${sanitizeHTML(journal.supervisorRemarks || 'No supervisor remarks yet')}</td>
                       <td>
                         <div class="teacher-actions-inline">
                           <button class="btn btn-secondary btn-small" type="button" onclick="window.viewTeacherJournalDetails('${sanitizeHTML(journal.studentName)}', ${idx}, '${journal.id}')">View</button>
@@ -2366,6 +2362,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       return renderSectionShell('Daily Learning Journals', sectionData.intro || '', content);
     }
 
+    case 'Daily Learning Journal':
     case 'Submitted Accomplishment report':
     case 'Submitted Accomplishment Reports': {
       const advisoryStudentNames = isMonitorUser(currentUser)
@@ -2381,7 +2378,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           const prof = studentProfiles[j.studentName]?.profile || {};
           const dayLabel = j.dayNumber ? `Day ${j.dayNumber}` : '';
           const dateLabel = j.date ? formatAttendanceDate(j.date) : '';
-          const period = [dayLabel, dateLabel].filter(Boolean).join(' — ') || 'Daily Report';
+          const period = [dayLabel, dateLabel].filter(Boolean).join(' — ') || 'Daily Learning Journal';
           return {
             id: `journal-${j.id}`,
             journalId: j.id,
@@ -2395,7 +2392,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
             version: 'v1',
             status: j.status || 'pending',
             schoolYear: resolveTeacherStudentSy(j.studentName, null, prof, [j.schoolYear, j.date]),
-            remarks: j.teacherRemarks || j.supervisorRemarks || ''
+            remarks: j.supervisorRemarks || ''
           };
         });
       const reports = storedReports.length > 0 ? storedReports : journalReports;
@@ -2435,16 +2432,17 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         headerClass: 'teacher-card-header',
         tableWrapClass: 'teacher-table-wrap',
         tableClass: 'teacher-table',
-        title: 'Accomplishment Reports',
+        title: 'Daily Learning Journals',
         searchId: 'teacherAccompSearch',
         onSearch: 'window.filterTeacherAccomplishments()',
         yearSelectHtml,
         tbodyId: 'teacherAccompTableBody',
         rowClass: 'teacher-accomp-row',
         reports: tableReports,
-        onViewFnName: 'window.viewAccomplishmentReport'
+        onViewFnName: 'window.viewAccomplishmentReport',
+        emptyText: 'No daily learning journal entries submitted yet.'
       });
-      return renderSectionShell(currentSection || 'Submitted Accomplishment report', sectionData.intro || '', content);
+      return renderSectionShell(currentSection || 'Daily Learning Journal', sectionData.intro || '', content);
     }
 
     case 'Evaluation and Feedback':
@@ -9298,7 +9296,7 @@ window.viewTeacherJournalDetails = function(studentName, journalIndex, journalId
     tasks: j.tasksCompleted || '—',
     skills: j.skillsApplied || '',
     reflection: j.reflection || '',
-    remarks: j.teacherRemarks || j.supervisorRemarks || ''
+    remarks: j.supervisorRemarks || ''
   });
 };
 
@@ -9440,17 +9438,18 @@ window.viewAccomplishmentReport = function(reportId) {
         skills: j.skillsApplied || '',
         reflection: j.reflection || '',
         version: 'v1',
-        remarks: j.teacherRemarks || j.supervisorRemarks || ''
+        remarks: j.supervisorRemarks || ''
       };
     }
   }
   if (!report) report = reports[0];
   if (!report) {
-    showToast('Accomplishment report record could not be found.', 'warning');
+    showToast('Daily learning journal record could not be found.', 'warning');
     return;
   }
   openAccomplishmentDetailModal({
     ...report,
+    remarks: report.supervisorRemarks || report.remarks || '',
     period: report.period || formatJournalPeriod(report, formatAttendanceDate)
   });
 };
@@ -9809,7 +9808,7 @@ window.openTeacherMonitoringAccomplishmentModal = async function() {
       const dedupeKey = `api:${r.id}`;
       if (seen.has(dedupeKey)) return;
       seen.add(dedupeKey);
-      const periodLabel = r.dayNumber ? `Day ${r.dayNumber}${r.date ? ' • ' + r.date : ''}` : (r.date || 'Daily Accomplishment');
+      const periodLabel = r.dayNumber ? `Day ${r.dayNumber}${r.date ? ' • ' + r.date : ''}` : (r.date || 'Daily Learning Journal');
       const reportKey = `mon_acc_${++keySeq}`;
       const item = {
         reportKey,
@@ -9823,7 +9822,7 @@ window.openTeacherMonitoringAccomplishmentModal = async function() {
         tasks: r.tasksCompleted || r.tasks_completed || '—',
         skills: r.skillsApplied || r.skills_applied || '',
         reflection: r.reflection || '',
-        remarks: r.teacherRemarks || r.teacher_remarks || r.supervisorRemarks || r.supervisor_remarks || '',
+        remarks: r.supervisorRemarks || r.supervisor_remarks || '',
         status: String(r.status || 'pending').toLowerCase()
       };
       cache[reportKey] = item;
@@ -9843,7 +9842,7 @@ window.openTeacherMonitoringAccomplishmentModal = async function() {
         lrn: r.lrn || st.lrn || '—',
         monitorName: st.resolvedMonitorName,
         company: st.company || '—',
-        period: r.period || 'Milestone Accomplishment',
+        period: r.period || 'Daily Learning Journal',
         tasks: r.tasks || '—',
         skills: '',
         reflection: '',
@@ -9889,7 +9888,7 @@ window.openTeacherMonitoringAccomplishmentModal = async function() {
 
           ${!items.length ? `
             <div class="tma-empty-inline">
-              No accomplishment reports submitted by this learner yet.
+              No daily learning journals submitted by this learner yet.
             </div>
           ` : `
             <div class="tma-report-list">
@@ -9917,18 +9916,18 @@ window.openTeacherMonitoringAccomplishmentModal = async function() {
     </div>
   `;
 
-  openModal('Teacher Monitor-Handled Students — Accomplishments', `
+  openModal('Teacher Monitor-Handled Students — Daily Learning Journals', `
     <div class="teacher-monitoring-accomplishment-modal">
       <div class="tma-hero">
         <p class="tma-hero-sub">
-          Showing learners assigned to a <strong>Teacher Monitor</strong> and their submitted Accomplishment Reports.
+          Showing learners assigned to a <strong>Teacher Monitor</strong> and their submitted Daily Learning Journals.
         </p>
         <div class="tma-hero-stats">
           <span class="tma-stat-pill is-blue">
             <i class="fa-solid fa-users"></i> ${monitorHandledStudents.length} Monitor-Handled Student${monitorHandledStudents.length === 1 ? '' : 's'}
           </span>
           <span class="tma-stat-pill is-teal">
-            <i class="fa-solid fa-file-lines"></i> ${totalReports} Report${totalReports === 1 ? '' : 's'}
+            <i class="fa-solid fa-file-lines"></i> ${totalReports} Entr${totalReports === 1 ? 'y' : 'ies'}
           </span>
         </div>
       </div>

@@ -1,6 +1,6 @@
 export default {
   name: 'Student',
-  nav: ['Dashboard', 'Requirements & Documents', 'Attendance', 'Accomplishment Report', 'Digital Portfolio', 'Announcements', 'Help / Guidelines'],
+  nav: ['Dashboard', 'Requirements & Documents', 'Attendance', 'Daily Learning Journal', 'Digital Portfolio', 'Announcements', 'Help / Guidelines'],
   kpis: [],
   actions: [],
   sections: {
@@ -54,10 +54,10 @@ export default {
       ]
     },
 
-    'Accomplishment Report': {
-      intro: 'Submit and manage your daily accomplishment reports and learning journals.',
+    'Daily Learning Journal': {
+      intro: 'Submit and manage your daily learning journals.',
       subnav: [
-        { id: 'management', label: 'Daily Accomplishment Journals' },
+        { id: 'management', label: 'Daily Learning Journals' },
         { id: 'add', label: 'Add Journal Entry' }
       ]
     },
@@ -67,7 +67,7 @@ export default {
         { id: 'overview', label: 'Portfolio Overview' },
         { id: 'activities', label: 'Activities' },
         { id: 'dtr', label: 'Appendix A (DTR)' },
-        { id: 'accomplishments', label: 'Accomplishment Reports' },
+        { id: 'accomplishments', label: 'Daily Learning Journals' },
         { id: 'reflection', label: 'My Reflection' },
         { id: 'checklist', label: 'Completeness Check' },
         { id: 'generate', label: 'Generate & Download' }

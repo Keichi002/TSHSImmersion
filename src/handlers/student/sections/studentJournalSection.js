@@ -30,7 +30,7 @@ import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
 import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261208_v14';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20260922_v1';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20260922_v1';
-import { findJournalById } from '../../../utils/journalView.js?v=20261209_v1';
+import { findJournalById } from '../../../utils/journalView.js?v=20261209_v2';
 
 export function renderStudentReports(ctx = {}) {
   const currentUser = ctx.currentUser || window.currentUser || {};
@@ -219,7 +219,7 @@ export function renderStudentReports(ctx = {}) {
                   <div class="detail-item"><dt>Problems Encountered</dt><dd>${sanitizeHTML(entry.problemsEncountered || 'None listed')}</dd></div>
                   <div class="detail-item"><dt>Solutions Applied</dt><dd>${sanitizeHTML(entry.solutionsApplied || 'None listed')}</dd></div>
                   <div class="detail-item" style="background: #f0fdf4; border-radius: 6px; padding: 10px; margin: 6px 0;"><dt style="color: #15803d; font-weight: 700;">Learner's Reflection</dt><dd style="color: #166534; font-weight: 500;">${sanitizeHTML(entry.reflection || 'No reflection recorded.')}</dd></div>
-                  <div class="detail-item"><dt>Teacher / Supervisor Remarks</dt><dd>${sanitizeHTML(entry.remarks || entry.teacherRemarks || entry.supervisorRemarks || 'No remarks yet')}</dd></div>
+                  <div class="detail-item"><dt>Supervisor Remarks</dt><dd>${sanitizeHTML(entry.supervisorRemarks || 'No supervisor remarks yet')}</dd></div>
                   <div class="detail-item"><dt>Attachments</dt><dd>${sanitizeHTML((entry.attachments || []).join(', ') || 'No attachments')}</dd></div>
                 </div>
               </div>
@@ -235,8 +235,8 @@ export function renderStudentReports(ctx = {}) {
                   <p class="eyebrow" style="margin:0;">Journal Management</p>
                   <span class="student-badge student-badge-info" style="font-weight:700;">Active Immersion: Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} of 10</span>
                 </div>
-                <h3 style="margin:4px 0 2px 0;">Daily Accomplishment Journal</h3>
-                <p class="muted">Track your daily work immersion activities and rendered hours for your active immersion shift.</p>
+                <h3 style="margin:4px 0 2px 0;">Daily Learning Journal</h3>
+                <p class="muted">Track your daily learning journals and rendered hours for your active immersion shift.</p>
               </div>
             </div>
             ${moduleSubnav}
@@ -342,7 +342,7 @@ export function renderStudentReports(ctx = {}) {
                     <th class="table-header">Time Out</th>
                     <th class="table-header">Hours</th>
                     <th class="table-header">Activity Summary</th>
-                    <th class="table-header">Remarks</th>
+                    <th class="table-header">Supervisor Remarks</th>
                     <th class="table-header">Actions</th>
                   </tr>
                 </thead>
@@ -355,7 +355,7 @@ export function renderStudentReports(ctx = {}) {
                       <td class="table-cell">${sanitizeHTML(entry.timeOut || '—')}</td>
                       <td class="table-cell">${sanitizeHTML(String(entry.hoursRendered || 0))}h</td>
                       <td class="table-cell">${sanitizeHTML(entry.activitySummary || entry.dailyActivity || entry.summary || 'No summary')}</td>
-                      <td class="table-cell">${sanitizeHTML(entry.remarks || entry.teacherRemarks || entry.supervisorRemarks || 'No remarks yet')}</td>
+                      <td class="table-cell">${sanitizeHTML(entry.supervisorRemarks || 'No supervisor remarks yet')}</td>
                       <td class="table-cell">
                         <div class="document-action-group">
                           <button class="btn btn-secondary btn-small" type="button" onclick="window.viewStudentReport('${sanitizeHTML(String(entry.id))}')">View</button>

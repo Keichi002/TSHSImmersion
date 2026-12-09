@@ -1,7 +1,7 @@
-import studentConfig from './config/student.js?v=20261128_v2';
-import teacherConfig from './config/teacher.js?v=20261127_v2';
-import monitorConfig from './config/monitor.js?v=20261127_v2';
-import supervisorConfig from './config/supervisor.js?v=20261208_v7';
+import studentConfig from './config/student.js?v=20261209_v1';
+import teacherConfig from './config/teacher.js?v=20261209_v1';
+import monitorConfig from './config/monitor.js?v=20261209_v1';
+import supervisorConfig from './config/supervisor.js?v=20261209_v1';
 import adminConfig from './config/admin.js?v=20261208_v6';
 import { BRIDGE_EVENTS, onBridgeEvent } from './storage/connectivityBridge.js?v=20261208_v4';
 
@@ -17,21 +17,21 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261209_v7';
+} from './handlers/studentHandler.js?v=20261209_v8';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase,
   clearTeacherInMemoryCache
-} from './handlers/teacherHandler.js?v=20261209_v11';
+} from './handlers/teacherHandler.js?v=20261209_v12';
 
 import {
   handleSupervisorAction,
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261209_v3';
+} from './handlers/supervisorHandler.js?v=20261209_v4';
 
 import {
   handleAdminAction,
@@ -53,7 +53,7 @@ import {
   buildSidebarBrand,
   renderNav,
   syncSectionFromHash
-} from './components/navigation.js?v=20261209_v6';
+} from './components/navigation.js?v=20261209_v7';
 
 import {
   initializeNotifications,
@@ -64,7 +64,7 @@ import {
   toggleNotificationDropdown,
   markAllNotificationsRead,
   setNotificationUser
-} from './components/notifications.js?v=20261208_v14';
+} from './components/notifications.js?v=20261209_v1';
 
 import {
   initProfileMenu,
@@ -349,7 +349,7 @@ async function startAppFromAuth(userData, isFreshLogin = false) {
               if (hashClean === 'requirements' || hashClean === 'documents') restoredSection = 'Requirements & Documents';
               else if (hashClean === 'portfolio' || hashClean === 'digitalportfolio' || hashClean === 'digital-portfolio') restoredSection = 'Digital Portfolio';
               else if (hashClean === 'evaluation' || hashClean === 'evaluations') restoredSection = 'Evaluations';
-              else if (hashClean === 'reports' || hashClean === 'journal' || hashClean === 'journals' || hashClean === 'accomplishment-report') restoredSection = 'Accomplishment Report';
+              else if (hashClean === 'reports' || hashClean === 'journal' || hashClean === 'journals' || hashClean === 'accomplishment-report' || hashClean === 'daily-learning-journal') restoredSection = 'Daily Learning Journal';
             } else if (['teacher', 'adviser', 'monitor'].includes(user.role)) {
               if (hashClean === 'portfolio' || hashClean === 'digital-portfolio' || hashClean === 'clearance') restoredSection = 'Digital Portfolio Progress & Clearance';
               else if (hashClean === 'attendance' || hashClean === 'dtr') restoredSection = 'DTR & Attendance Monitoring';
@@ -358,10 +358,11 @@ async function startAppFromAuth(userData, isFreshLogin = false) {
               else if (hashClean === 'monitoring') restoredSection = 'Monitoring';
               else if (hashClean === 'moa') restoredSection = 'MOA';
               else if (hashClean === 'evaluations' || hashClean === 'grading') restoredSection = 'Immersion Evaluation & Grading';
-              else if (hashClean === 'journals') restoredSection = 'Daily Learning Journals';
+              else if (hashClean === 'journals' || hashClean === 'daily-learning-journal' || hashClean === 'submitted-accomplishment-report') restoredSection = user.role === 'monitor' ? 'Daily Learning Journal' : 'Daily Learning Journals';
               else if (hashClean === 'activity-bank' || hashClean === 'activitybank' || hashClean === 'activities') restoredSection = 'Activity Bank';
             } else if (user.role === 'supervisor') {
               if (hashClean === 'moa') restoredSection = 'MOA';
+              else if (hashClean === 'journals' || hashClean === 'accomplishment-report' || hashClean === 'daily-learning-journal') restoredSection = 'Daily Learning Journal';
             }
           }
         }

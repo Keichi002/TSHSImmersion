@@ -3,7 +3,7 @@ import { getHoursFromRange, areAllRequirementsApproved, areAllRequirementsSubmit
 import { sanitizeHTML, showToast } from '../../utils/security.js?v=20261208_v1';
 import { avatarDataUri } from '../../utils/icons.js?v=20260922_v1';
 import { getFilesByUser } from '../../storage/fileStorage.js?v=20260922_v1';
-import { checkStudentLateStatus } from './studentActions.js?v=20261209_v2';
+import { checkStudentLateStatus } from './studentActions.js?v=20261209_v3';
 import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20261207_v2';
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20261205_v5';
 
@@ -11,7 +11,7 @@ import { renderStudentDashboard, renderStudentExecutiveOverview } from './sectio
 import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261208_v14';
 import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261208_v14';
 import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261209_v1';
-import { renderStudentReports } from './sections/studentJournalSection.js?v=20261209_v2';
+import { renderStudentReports } from './sections/studentJournalSection.js?v=20261209_v3';
 import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261209_v1';
 import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261208_v14';
 import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261208_v14';
@@ -28,7 +28,7 @@ export function isStudentJournalFormActive() {
   const formEl = document.getElementById('studentJournalForm');
   if (!formEl) return false;
   const sec = window.currentSection || currentSection || '';
-  return (sec === 'Accomplishment Report' || sec === 'Reports') && studentState.journalView === 'add';
+  return (sec === 'Daily Learning Journal' || sec === 'Accomplishment Report' || sec === 'Reports') && studentState.journalView === 'add';
 }
 
 function renderStudentWorkspace(user = null, sec = null, shouldFetch = false) {
@@ -387,7 +387,7 @@ function renderStudentWorkspace(user = null, sec = null, shouldFetch = false) {
   }
 
   const activeModuleView = studentState.moduleViews[section] || (
-    (section === 'Accomplishment Report' || section === 'Reports') ? 'management' :
+    (section === 'Daily Learning Journal' || section === 'Accomplishment Report' || section === 'Reports') ? 'management' :
     section === 'Attendance' ? 'log' :
     (section === 'Evaluations' || section === 'Evaluation') ? 'all' :
     section === 'Digital Portfolio' ? 'overview' :
@@ -403,7 +403,7 @@ function renderStudentWorkspace(user = null, sec = null, shouldFetch = false) {
   ` : '';
 
   let html = (section === 'Dashboard' || !sectionInfo.intro) ? '' : `<p class="section-intro">${sanitizeHTML(sectionInfo.intro)}</p>`;
-  html += (section === 'Accomplishment Report' || section === 'Reports') ? '' : moduleSubnav;
+  html += (section === 'Daily Learning Journal' || section === 'Accomplishment Report' || section === 'Reports') ? '' : moduleSubnav;
 
   let activeFiles = window.studentFiles;
   if (!Array.isArray(activeFiles) || !activeFiles.length) {
@@ -617,6 +617,7 @@ function renderStudentWorkspace(user = null, sec = null, shouldFetch = false) {
     case 'Attendance':
       html += renderStudentAttendance(ctx);
       break;
+    case 'Daily Learning Journal':
     case 'Accomplishment Report':
     case 'Reports':
       html += renderStudentReports(ctx);
@@ -697,7 +698,7 @@ function bindStudentWorkspaceEvents(section, currentUser) {
     }
   }
 
-  if (section === 'Accomplishment Report' || section === 'Reports') {
+  if (section === 'Daily Learning Journal' || section === 'Accomplishment Report' || section === 'Reports') {
     if (studentState.journalView === 'management') {
       const searchInput = document.getElementById('studentJournalSearch');
       const statusSelect = document.getElementById('studentJournalStatus');

@@ -26,18 +26,18 @@ export function formatJournalPeriod(entry = {}, formatDateFn = null) {
   const dateLabel = rawDate
     ? (typeof formatDateFn === 'function' ? formatDateFn(rawDate) : String(rawDate))
     : '';
-  return [dayLabel, dateLabel].filter(Boolean).join(' — ') || 'Daily Report';
+  return [dayLabel, dateLabel].filter(Boolean).join(' — ') || 'Daily Learning Journal';
 }
 
 /**
- * Render the unified view-only Accomplishment Reports table shared by Teacher, Monitor, and Supervisor.
+ * Render the unified view-only Daily Learning Journals table shared by Teacher, Monitor, and Supervisor.
  */
 export function renderAccomplishmentTable({
   cardClass = 'teacher-card',
   headerClass = 'teacher-card-header',
   tableWrapClass = 'teacher-table-wrap',
   tableClass = 'teacher-table',
-  title = 'Accomplishment Reports',
+  title = 'Daily Learning Journals',
   searchId,
   searchValue = '',
   onSearch = '',
@@ -46,7 +46,7 @@ export function renderAccomplishmentTable({
   rowClass = 'accomp-row',
   reports = [],
   onViewFnName,
-  emptyText = 'No accomplishment reports submitted yet.'
+  emptyText = 'No daily learning journal entries submitted yet.'
 }) {
   const safeSearch = sanitizeHTML(String(searchValue || ''));
   const rowsHtml = reports.length > 0 ? reports.map((report) => {
@@ -59,7 +59,7 @@ export function renderAccomplishmentTable({
           <strong>${sanitizeHTML(report.studentName || 'Student')}</strong>
           <div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${sanitizeHTML(report.lrn || '—')}</span></div>
         </td>
-        <td style="white-space:nowrap;">${sanitizeHTML(report.period || 'Daily Report')}</td>
+        <td style="white-space:nowrap;">${sanitizeHTML(report.period || 'Daily Learning Journal')}</td>
         <td style="max-width:360px; white-space:normal; word-break:break-word; line-height:1.45;">${sanitizeHTML(report.tasks || '—')}</td>
         <td style="white-space:nowrap;">
           <div class="teacher-actions-inline" style="display:inline-flex; align-items:center; gap:6px; flex-wrap:nowrap;">
@@ -79,7 +79,7 @@ export function renderAccomplishmentTable({
       <div class="${headerClass}" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <h4>${sanitizeHTML(title)}</h4>
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <input id="${sanitizeHTML(searchId)}" class="form-input" type="text" placeholder="Search student or report..." value="${safeSearch}" oninput="${onSearch}" style="height:36px; min-width:200px; font-size:14px;" />
+          <input id="${sanitizeHTML(searchId)}" class="form-input" type="text" placeholder="Search student or journal..." value="${safeSearch}" oninput="${onSearch}" style="height:36px; min-width:200px; font-size:14px;" />
           ${yearSelectHtml}
         </div>
       </div>
@@ -89,7 +89,7 @@ export function renderAccomplishmentTable({
             <tr>
               <th style="white-space:nowrap;">Student</th>
               <th style="white-space:nowrap;">Reporting Period</th>
-              <th style="min-width:220px;">Tasks Accomplished</th>
+              <th style="min-width:220px;">Tasks Completed</th>
               <th style="white-space:nowrap;">Actions</th>
             </tr>
           </thead>
@@ -103,12 +103,12 @@ export function renderAccomplishmentTable({
 }
 
 /**
- * Open the unified view-only Accomplishment Report detail modal (no status or approve/revise actions).
+ * Open the unified Daily Learning Journal detail modal (supervisor may optionally add/edit remarks; all other roles view-only).
  */
-export function openAccomplishmentDetailModal(entry = {}, { backOnClick = '', photoOnClick = '', photoLabel = '' } = {}) {
+export function openAccomplishmentDetailModal(entry = {}, { backOnClick = '', photoOnClick = '', photoLabel = '', editableRemark = null } = {}) {
   const studentName = entry.studentName || 'Student';
   const lrn = entry.lrn || '—';
-  const period = entry.period || 'Daily Accomplishment Report';
+  const period = entry.period || 'Daily Learning Journal';
   const tasks = entry.tasks || entry.tasksCompleted || '—';
   const skills = entry.skills || entry.skillsApplied || '';
   const reflection = entry.reflection || entry.reflectiveLearning || '';
@@ -134,7 +134,16 @@ export function openAccomplishmentDetailModal(entry = {}, { backOnClick = '', ph
     </div>
   `;
 
-  openModal(`Accomplishment Report — ${sanitizeHTML(studentName)}`, `
+  const remarksBlock = editableRemark ? `
+    <div class="tad-section">
+      <p class="tad-section-label"><i class="fa-solid fa-comment-dots" style="color:#f59e0b;"></i> Supervisor Remarks</p>
+      <textarea id="journalModalRemarkInput" class="form-input" rows="3" placeholder="Write supervisor remark for this journal entry..." style="width:100%; font-size:14px; resize:vertical;">${sanitizeHTML(editableRemark.value || '')}</textarea>
+    </div>
+  ` : section('fa-comment-dots', '#f59e0b', 'Supervisor Remarks', sanitizeHTML(remarks || 'No supervisor remarks yet.'), 'is-remarks');
+
+  const safeEditId = editableRemark ? sanitizeHTML(String(editableRemark.id)) : '';
+
+  openModal(`Daily Learning Journal — ${sanitizeHTML(studentName)}`, `
     <div class="teacher-accomplishment-detail-modal">
       <div class="tad-hero">
         <div>
@@ -143,7 +152,7 @@ export function openAccomplishmentDetailModal(entry = {}, { backOnClick = '', ph
         </div>
       </div>
 
-      ${section('fa-list-check', 'var(--c-info, #2563eb)', 'Summary of Tasks Accomplished', sanitizeHTML(tasks))}
+      ${section('fa-list-check', 'var(--c-info, #2563eb)', 'Tasks Completed', sanitizeHTML(tasks))}
       ${skills ? section('fa-screwdriver-wrench', '#10b981', 'Skills Applied', sanitizeHTML(skills), 'is-skills') : ''}
       ${reflection && reflection !== tasks ? section('fa-lightbulb', '#8b5cf6', 'Reflection &amp; Insights', sanitizeHTML(reflection), 'is-reflection') : ''}
       ${photoOnClick ? `
@@ -156,11 +165,14 @@ export function openAccomplishmentDetailModal(entry = {}, { backOnClick = '', ph
           </div>
         </div>
       ` : ''}
-      ${remarks ? section('fa-comment-dots', '#f59e0b', 'Remarks', sanitizeHTML(remarks), 'is-remarks') : ''}
+      ${remarksBlock}
 
-      <div class="tad-footer" style="${backOnClick ? '' : 'justify-content:flex-end;'}">
+      <div class="tad-footer" style="${backOnClick || editableRemark ? '' : 'justify-content:flex-end;'}">
         ${backOnClick ? `<button type="button" class="btn btn-secondary" onclick="${backOnClick}" style="display:inline-flex; align-items:center; gap:6px;"><i class="fa-solid fa-arrow-left"></i> Back</button>` : ''}
-        <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
+        <div class="tad-footer-actions" style="display:flex; gap:8px; flex-wrap:wrap; margin-left:auto;">
+          ${editableRemark ? `<button type="button" class="btn btn-primary" onclick="${editableRemark.onSaveFnName}('${safeEditId}')"><i class="fa-solid fa-paper-plane"></i> Save Remark</button>` : ''}
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
+        </div>
       </div>
     </div>
   `);

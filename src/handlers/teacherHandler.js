@@ -28,7 +28,7 @@ export {
 export {
   renderTeacherWorkspace,
   calcStudentDocsCompliance
-} from './teacher/teacherWorkspace.js?v=20261209_v9';
+} from './teacher/teacherWorkspace.js?v=20261209_v10';
 
 export {
   renderTeacherPortfolioSection,
@@ -38,4 +38,4 @@ export {
 export {
   handleTeacherAction,
   handleTeacherTableClick
-} from './teacher/teacherActions.js?v=20261209_v5';
+} from './teacher/teacherActions.js?v=20261209_v6';
