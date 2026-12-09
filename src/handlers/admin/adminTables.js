@@ -1,6 +1,6 @@
 import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal, generateComplexPassword, validateComplexPassword, openAppPrompt } from '../../utils/security.js?v=20261209_v32';
-import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus, invalidateUsersCache } from '../../storage/userStorage.js?v=20261206_v12';
+import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus, invalidateUsersCache } from '../../storage/userStorage.js?v=20261209_v33';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, isPartnerMoaExpired } from '../../storage/partnerStorage.js?v=20261208_v14';
 import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../storage/auditStorage.js';
@@ -401,7 +401,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
           <button class="admin-btn-icon-sq admin-btn-deactivate" type="button" onclick="window.adminToggleUserStatusRow('${escapeHtml(String(uId))}', '${escapeHtml(uUsername)}', '${isDeactivated ? 'active' : 'inactive'}')" title="${isDeactivated ? 'Activate User' : 'Deactivate User'}">
             <i class="fa-solid ${isDeactivated ? 'fa-user-check' : 'fa-user-slash'}"></i>
           </button>
-          <button class="admin-btn-icon-sq admin-btn-reset-key" type="button" onclick="window.adminResetUserPasswordPrompt('${escapeHtml(String(uId))}', '${escapeHtml(uUsername)}', '${escapeHtml(uName)}')" title="Reset Password">
+          <button class="admin-btn-icon-sq admin-btn-reset-key" type="button" data-user-id="${escapeHtml(String(uId))}" data-username="${escapeHtml(uUsername)}" data-user-name="${escapeHtml(uName)}" onclick="window.adminResetUserPasswordPrompt(this.dataset.userId, this.dataset.username, this.dataset.userName)" title="Reset Password">
             <i class="fa-solid fa-key"></i>
           </button>
           <button class="admin-btn-icon-sq admin-btn-delete-trash" type="button" data-admin-action="delete-user" data-user-id="${escapeHtml(String(uId))}" data-username="${escapeHtml(uUsername)}" data-user-name="${escapeHtml(uName)}" data-user-email="${escapeHtml(uEmail)}" data-user-role="${escapeHtml(uRole)}" data-modal-title="Delete User" title="Delete">
@@ -3447,11 +3447,14 @@ if (typeof window !== 'undefined') {
       return;
     }
     try {
-      const currentUser = window.currentUser || {};
+      let currentUser = window.currentUser || null;
+      if (!currentUser || !currentUser.username) {
+        try { currentUser = JSON.parse(sessionStorage.getItem('user') || 'null'); } catch (e) {}
+      }
       await updateUser(userId || username, { password: cleanPassword }, currentUser);
       showToast(`Password for "${username}" reset to "${cleanPassword}".`, 'success');
     } catch (err) {
-      showToast('Failed to reset password: ' + err.message, 'error');
+      showToast('Failed to reset password: ' + (err?.message || 'Unknown error'), 'error');
     }
   };
 }

@@ -3,7 +3,7 @@ import { openModal, closeModal, sanitizeHTML, showToast, confirmAction } from '.
 import { studentProfiles } from '../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../storage/fileStorage.js?v=20260921_v2';
-import { createUser, deleteUser } from '../../storage/userStorage.js?v=20260921_v2';
+import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261209_v33';
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';

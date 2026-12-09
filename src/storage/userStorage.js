@@ -286,13 +286,19 @@ export async function createUser(data = {}, currentUser) {
 }
 
 export async function updateUser(id, data = {}, currentUser) {
-  let actor = currentUser;
-  if (!actor && typeof window !== 'undefined' && window.currentUser) actor = window.currentUser;
+  let actor = (currentUser && currentUser.username) ? currentUser : null;
+  if (!actor && typeof window !== 'undefined' && window.currentUser && window.currentUser.username) actor = window.currentUser;
   if (!actor && typeof sessionStorage !== 'undefined') {
-    try { actor = JSON.parse(sessionStorage.getItem('user') || 'null'); } catch (e) {}
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem('user') || 'null');
+      if (parsed && parsed.username) actor = parsed;
+    } catch (e) {}
   }
   if (!actor && typeof localStorage !== 'undefined') {
-    try { actor = JSON.parse(localStorage.getItem('currentUser') || localStorage.getItem('user') || 'null'); } catch (e) {}
+    try {
+      const parsed = JSON.parse(localStorage.getItem('currentUser') || localStorage.getItem('user') || 'null');
+      if (parsed && parsed.username) actor = parsed;
+    } catch (e) {}
   }
   const actorUsername = actor?.username || 'admin';
   const actorRole = actor?.role || 'admin';
@@ -348,6 +354,9 @@ export async function updateUser(id, data = {}, currentUser) {
       const err = new Error(json.error || json.message);
       if (json.field) err.field = json.field;
       throw err;
+    }
+    if (!json) {
+      throw new Error('Unable to reach server to update account. Please try again.');
     }
   } catch (e) {
     throw e;

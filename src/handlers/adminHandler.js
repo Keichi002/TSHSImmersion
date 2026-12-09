@@ -11,7 +11,7 @@ export {
   adminTableFilterStrand,
   adminRefreshAcademicStrandFilter,
   adminTableFilterStatus
-} from './admin/adminTables.js?v=20261209_v32';
+} from './admin/adminTables.js?v=20261209_v33';
 
 export {
   exportTableToExcel,
@@ -46,4 +46,4 @@ export {
   setAdminContext,
   loadAdminKpis,
   ensureDatabaseReady
-} from './admin/adminActions.js?v=20261209_v32';
+} from './admin/adminActions.js?v=20261209_v33';
