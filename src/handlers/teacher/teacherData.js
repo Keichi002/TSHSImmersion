@@ -3,7 +3,7 @@ import { openModal, closeModal, sanitizeHTML, showToast, confirmAction } from '.
 import { studentProfiles } from '../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../storage/fileStorage.js?v=20260921_v2';
-import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261209_v45';
+import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261209_v44';
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
@@ -734,19 +734,12 @@ if (typeof window !== 'undefined') {
 
 let isSyncingTeacherData = false;
 let lastTeacherSyncTime = 0;
-let teacherSyncSeq = 0;
-
-export function bumpTeacherSyncSeq() {
-  teacherSyncSeq += 1;
-  return teacherSyncSeq;
-}
 
 export function syncTeacherDataFromDatabase(currentUser, force = false) {
   const now = Date.now();
   if (!force && (isSyncingTeacherData || (now - lastTeacherSyncTime < 15000))) {
     return Promise.resolve();
   }
-  const mySyncSeq = ++teacherSyncSeq;
   isSyncingTeacherData = true;
   lastTeacherSyncTime = now;
 
@@ -766,15 +759,14 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
   const isStrictMonitor = isMonitorRoleUser(resolvedTeacher);
   const teacherSection = String(resolvedTeacher?.sectionAssignment || resolvedTeacher?.section || resolvedTeacher?.advisorySection || '').trim().toLowerCase();
   const teacherTrack = String(resolvedTeacher?.track || resolvedTeacher?.strand || '').trim().toLowerCase();
-  const teacherQuery = `?teacher_username=${encodeURIComponent(teacherUser)}&teacher_id=${encodeURIComponent(teacherId)}&teacher_name=${encodeURIComponent(teacherName)}&actorUsername=${encodeURIComponent(teacherUser)}&actorRole=${encodeURIComponent(teacherRole)}&actorSubRole=${encodeURIComponent(teacherSubRole)}&actorId=${encodeURIComponent(teacherId)}&_t=${now}`;
+  const teacherQuery = `?teacher_username=${encodeURIComponent(teacherUser)}&teacher_id=${encodeURIComponent(teacherId)}&teacher_name=${encodeURIComponent(teacherName)}&actorUsername=${encodeURIComponent(teacherUser)}&actorRole=${encodeURIComponent(teacherRole)}&actorSubRole=${encodeURIComponent(teacherSubRole)}&actorId=${encodeURIComponent(teacherId)}`;
 
   for (const name of DUMMY_NAMES) {
     delete studentProfiles[name];
   }
 
   // 1. Sync Assigned Students from MySQL for this Teacher / Monitor
-  const pStudents = fetch(getApiEndpoint(`api/students.php${teacherQuery}`), { cache: 'no-store', credentials: 'include' }).then(r => r.json()).then(res => {
-    if (mySyncSeq !== teacherSyncSeq) return;
+  const pStudents = fetch(getApiEndpoint(`api/students.php${teacherQuery}`)).then(r => r.json()).then(res => {
     if (res.success && Array.isArray(res.data)) {
       let changed = false;
       const dbNames = new Set(res.data.map(s => (s.full_name || s.fullName || '').trim().toLowerCase()).filter(Boolean));
@@ -863,10 +855,6 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           prof.teacherId = s.teacher_id || null;
           prof.teacherUsername = s.teacher_username || '';
           prof.teacherName = s.teacher_name || '';
-          if (!isStrictMonitor) {
-            prof._syncedForTeacher = teacherUserLower;
-            prof._syncedForTeacherId = Number(teacherId || 0);
-          }
           prof.supervisorId = s.supervisor_id || null;
           prof.supervisorUsername = s.supervisor_username || '';
           prof.supervisorName = s.supervisor_name || '';
@@ -1208,24 +1196,19 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
     }
   }).catch(() => {});
 
-    // 8. Sync Custom Teacher Activities from MySQL (scoped per teacher username + ID)
-  const actQs = new URLSearchParams({ include_hidden: '1', _t: String(Date.now()) });
+    // 8. Sync Custom Teacher Activities from MySQL
+  const actQs = new URLSearchParams({ include_hidden: '1' });
   if (teacherUser) actQs.set('actorUsername', teacherUser);
   if (resolvedTeacher?.role) actQs.set('actorRole', resolvedTeacher.role);
   if (teacherId) actQs.set('actorId', String(teacherId));
-  const scopedActKey = (teacherUser || teacherId)
-    ? `teacher_custom_activities_list_${String(teacherUser || 'user').trim().toLowerCase()}_${String(teacherId || 0).trim()}`
-    : '';
-  try { localStorage.removeItem('teacher_custom_activities_list'); } catch (e) {}
-  const pCustomActs = fetch(getApiEndpoint(`api/teacher-activities.php?${actQs.toString()}`), { credentials: 'include' }).then(r => r.json()).then(res => {
-    if (!scopedActKey) return;
+  const pCustomActs = fetch(getApiEndpoint(`api/teacher-activities.php?${actQs.toString()}`)).then(r => r.json()).then(res => {
     if (res && res.success && Array.isArray(res.data?.activities)) {
       try {
-        localStorage.setItem(scopedActKey, JSON.stringify(res.data.activities));
+        localStorage.setItem('teacher_custom_activities_list', JSON.stringify(res.data.activities));
       } catch (e) {}
-    } else if (res && res.success) {
+    } else {
       try {
-        localStorage.setItem(scopedActKey, JSON.stringify([]));
+        localStorage.setItem('teacher_custom_activities_list', JSON.stringify([]));
       } catch (e) {}
     }
   }).catch(() => {});
@@ -1283,9 +1266,6 @@ export function getTeacherAdvisoryStudentNames(currentUser) {
     if (!p) return false;
     if (isStrictMonitor) {
       return doesStudentMatchMonitor(p, activeUser);
-    }
-    if ((teacherUser && p._syncedForTeacher === teacherUser) || (teacherId > 0 && Number(p._syncedForTeacherId) === teacherId)) {
-      return true;
     }
     const pUser = String(p.teacherUsername || p.teacher_username || '').toLowerCase();
     const pId = Number(p.teacherId || p.teacher_id || 0);

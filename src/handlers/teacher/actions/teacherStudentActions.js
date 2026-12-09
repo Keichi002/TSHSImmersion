@@ -2,8 +2,8 @@ import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generate
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../../storage/fileStorage.js?v=20260921_v2';
-import { createUser, deleteUser } from '../../../storage/userStorage.js?v=20261209_v45';
-import { purgeLocalStudentCaches } from '../../../utils/studentBulkCleanup.js?v=20261209_v45';
+import { createUser, deleteUser } from '../../../storage/userStorage.js?v=20261209_v44';
+import { purgeLocalStudentCaches } from '../../../utils/studentBulkCleanup.js?v=20261209_v44';
 import { validateTeacherStudentPayload } from '../../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260921_v2';
@@ -36,9 +36,8 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames,
-  isMonitorRoleUser,
-  bumpTeacherSyncSeq
-} from '../teacherData.js?v=20261209_v48';
+  isMonitorRoleUser
+} from '../teacherData.js?v=20261209_v44';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -49,16 +48,16 @@ import {
 import {
   collectCheckedStudents,
   openTeacherBulkDeleteStudentsModal,
-} from './teacherStudentBulkDelete.js?v=20261209_v48';
+} from './teacherStudentBulkDelete.js?v=20261209_v44';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261209_v48';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261209_v44';
 import {
   showBulkDeployStudentsModal,
   normalizeCompanyMatchKey,
   parseCompanyAssignmentsList,
   syncMonitorSelectForCompany
-} from './teacherStudentBulkDeploy.js?v=20261209_v48';
+} from './teacherStudentBulkDeploy.js?v=20261209_v44';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {
@@ -392,7 +391,6 @@ window.showTeacherCreateStudent = function() {
       } else {
         const resp = await fetch(getApiEndpoint('api/students.php'), {
           method: 'POST',
-          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             syncId,
@@ -428,17 +426,14 @@ window.showTeacherCreateStudent = function() {
           throw new Error(errorMsg);
         }
 
-        await fetch(getApiEndpoint('api/roster-search.php'), {
+        await fetch('api/roster-search.php', {
           method: 'POST',
-          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ lrn, teacher_id: teacherId, actorUsername: teacherUser, actorRole: activeTeacher.role || 'teacher', actorId: teacherId })
         }).catch(() => {});
         showToast(`Student "${fullName}" added to advisory roster!`, 'success');
       }
 
-      try { bumpTeacherSyncSeq(); } catch (e) {}
-      const teacherUserLower = String(teacherUser || '').trim().toLowerCase();
       studentProfiles[fullName] = {
         profile: {
           id: json?.data?.id || null,
@@ -457,18 +452,16 @@ window.showTeacherCreateStudent = function() {
           email,
           teacherId,
           teacherUsername: teacherUser,
-          teacherName,
-          _syncedForTeacher: teacherUserLower,
-          _syncedForTeacherId: teacherId
+          teacherName
         },
         hours: 0,
         documents: [],
         portalAccount: null
       };
 
-      if (teacherUserLower) {
+      if (teacherUser) {
         try {
-          localStorage.setItem(`capstone_teacher_synced_students_${teacherUserLower}`, JSON.stringify(studentProfiles));
+          localStorage.setItem(`capstone_teacher_synced_students_${teacherUser}`, JSON.stringify(studentProfiles));
         } catch (e) {}
       }
 
@@ -830,14 +823,11 @@ window.processBulkStudentImport = async function() {
     return;
   }
 
-  let sessionUser = {};
-  try { sessionUser = JSON.parse(sessionStorage.getItem('user') || '{}') || {}; } catch (e) {}
-  const activeTeacher = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || sessionUser || {};
-  const teacherUser = String(activeTeacher.username || '').trim();
-  const teacherId = Number(activeTeacher.id || activeTeacher.userId || activeTeacher.dbId || 0);
-  const teacherName = String(activeTeacher.displayName || activeTeacher.fullName || activeTeacher.full_name || '').trim();
-  const teacherRole = String(activeTeacher.role || 'teacher').toLowerCase();
-  const actorQuery = `actorUsername=${encodeURIComponent(teacherUser)}&actorRole=${encodeURIComponent(teacherRole)}&actorId=${encodeURIComponent(teacherId)}&_t=${Date.now()}`;
+  const teacherUser = window.__teacherActiveUser?.username || window.__capstoneCurrentUser?.username || 'teacher1';
+  const teacherId = window.__teacherActiveUser?.id || window.__capstoneCurrentUser?.id || 2;
+  const teacherName = window.__teacherActiveUser?.displayName || window.__teacherActiveUser?.fullName || window.__capstoneCurrentUser?.displayName || window.__capstoneCurrentUser?.fullName || 'Mrs. Maria dela Cruz';
+  const teacherRole = (window.__teacherActiveUser?.role || window.__capstoneCurrentUser?.role || 'teacher').toString().toLowerCase();
+  const actorQuery = `actorUsername=${encodeURIComponent(teacherUser)}&actorRole=${encodeURIComponent(teacherRole)}&actorId=${encodeURIComponent(teacherId)}`;
 
   const formData = new FormData();
   formData.append('file', file);
@@ -858,7 +848,6 @@ window.processBulkStudentImport = async function() {
     try {
       const response = await fetch(getApiEndpoint(`api/roster-import.php?preview=1&${actorQuery}`), {
         method: 'POST',
-        credentials: 'include',
         body: formData
       });
 
@@ -955,7 +944,6 @@ window.processBulkStudentImport = async function() {
   try {
     const response = await fetch(getApiEndpoint(`api/roster-import.php?${actorQuery}`), {
       method: 'POST',
-      credentials: 'include',
       body: formData
     });
 
@@ -963,32 +951,28 @@ window.processBulkStudentImport = async function() {
 
     if (json && json.success) {
       const d = json.data || {};
-      const importedList = Array.isArray(d.importedRows) ? d.importedRows : [];
+      const importedList = (Array.isArray(d.importedRows) && d.importedRows.length > 0)
+        ? d.importedRows
+        : (Array.isArray(window.__teacherBulkPreviewRows) ? window.__teacherBulkPreviewRows : []);
       if (importedList.length > 0) {
-        cacheImportedRosterStudents(importedList, teacherUser, { username: teacherUser, id: teacherId, displayName: teacherName });
-        window.dispatchEvent(new CustomEvent('teacher-data-updated'));
-        if (typeof window.renderWorkspace === 'function') {
-          window.renderWorkspace();
-        }
+        cacheImportedRosterStudents(importedList, teacherUser, { username: teacherUser, id: teacherId, displayName: teacherName }); window.dispatchEvent(new CustomEvent('teacher-data-updated')); if (typeof window.renderWorkspace === 'function') { window.renderWorkspace(); }
       }
       window.__teacherBulkPreviewRows = [];
-      window.__teacherBulkPreviewMode = false;
-      const firstSkipReason = Array.isArray(d.skippedRows) && d.skippedRows[0]?.reason ? ` (${d.skippedRows[0].reason})` : '';
-      const summaryMsg = `Successfully imported: ${d.added || 0} added, ${d.updated || 0} updated, ${d.skipped || 0} skipped.${firstSkipReason}`;
-      showToast(summaryMsg, (d.added > 0 || d.updated > 0) ? 'success' : 'warning');
+      const summaryMsg = `Successfully imported: ${d.added || 0} added, ${d.updated || 0} updated, ${d.skipped || 0} skipped.`;
+      showToast(summaryMsg, 'success');
 
       if (resultDiv) {
         resultDiv.style.display = 'block';
-        resultDiv.style.background = (d.added > 0 || d.updated > 0) ? '#f0fdf4' : '#fffbeb';
-        resultDiv.style.border = (d.added > 0 || d.updated > 0) ? '1px solid #bbf7d0' : '1px solid #fde68a';
-        resultDiv.style.color = (d.added > 0 || d.updated > 0) ? '#166534' : '#92400e';
-        resultDiv.innerHTML = `<i class="fa-solid fa-circle-check"></i> <strong>Import Complete:</strong> ${sanitizeHTML(summaryMsg)}`;
+        resultDiv.style.background = '#f0fdf4';
+        resultDiv.style.border = '1px solid #bbf7d0';
+        resultDiv.style.color = '#166534';
+        resultDiv.innerHTML = `<i class="fa-solid fa-circle-check"></i> <strong>Import Complete:</strong> ${summaryMsg}`;
       }
 
       setTimeout(async () => {
         closeModal();
         try {
-          await syncTeacherDataFromDatabase(activeTeacher, true);
+          await syncTeacherDataFromDatabase(window.__teacherActiveUser || window.__capstoneCurrentUser, true);
         } catch (e) {}
         window.dispatchEvent(new CustomEvent('teacher-data-updated'));
         if (typeof window.renderWorkspace === 'function') {

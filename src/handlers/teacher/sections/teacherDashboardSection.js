@@ -8,7 +8,7 @@ import {
   getTeacherAdvisoryStudentNames,
   getTeacherStudentRenderedHours,
   isMonitorRoleUser
-} from '../teacherData.js?v=20261209_v48';
+} from '../teacherData.js?v=20261209_v44';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherExecutiveOverview(currentUser, sectionData) {

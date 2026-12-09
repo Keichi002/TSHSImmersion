@@ -5,10 +5,9 @@ import {
   getStudentEvaluations,
   getAttendanceRecords,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261209_v48';
+} from '../teacherData.js?v=20261209_v44';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 import { generatePortfolioPdf } from '../../../storage/portfolioStorage.js?v=20261208_v3';
-import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 
 function renderWorkspace() {
   if (typeof window.renderWorkspace === 'function') window.renderWorkspace();
@@ -148,14 +147,9 @@ window.teacherChangePortfolioSubnav = function(subnavId) {
 
 window.teacherFetchActivities = async function() {
   try {
-    const activeTeacher = window.__teacherActiveUser || window.currentUser || {};
-    const qs = new URLSearchParams({ include_hidden: '1', _t: String(Date.now()) });
-    if (activeTeacher.username) qs.set('actorUsername', activeTeacher.username);
-    if (activeTeacher.role) qs.set('actorRole', activeTeacher.role);
-    if (activeTeacher.id) qs.set('actorId', String(activeTeacher.id));
-    const res = await fetch(getApiEndpoint(`api/teacher-activities.php?${qs.toString()}`), { credentials: 'include' });
+    const res = await fetch('api/teacher-activities.php');
     const json = await res.json();
-    const list = Array.isArray(json) ? json : (Array.isArray(json?.data?.activities) ? json.data.activities : (Array.isArray(json?.data) ? json.data : []));
+    const list = Array.isArray(json) ? json : (json.data || []);
     window.__teacherActivitiesCache = list.map(item => {
       const id = Number(item.id || item.activity_id);
       const isClearance = Boolean(Number(item.required_for_clearance));
@@ -192,7 +186,7 @@ window.teacherFetchActivities = async function() {
 
 window.teacherFetchClearanceActivities = async function() {
   try {
-    const res = await fetch(getApiEndpoint('api/clearance-activities.php'), { credentials: 'include' });
+    const res = await fetch('api/clearance-activities.php');
     const json = await res.json();
     window.__clearanceActivitiesCache = Array.isArray(json) ? json : (json.data || []);
     renderWorkspace();
@@ -528,9 +522,8 @@ window.teacherSaveActivity = async function(activityId) {
 
   try {
     const method = activityId ? 'PUT' : 'POST';
-    const res = await fetch(getApiEndpoint('api/teacher-activities.php'), {
+    const res = await fetch('api/teacher-activities.php', {
       method,
-      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });

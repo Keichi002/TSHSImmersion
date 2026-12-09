@@ -25,7 +25,7 @@ import {
   getTeacherAdvisoryStudentsWithAccounts,
   getTeacherAdvisoryClearedInterns,
   getTeacherStudentRenderedHours
-} from './teacherData.js?v=20261209_v48';
+} from './teacherData.js?v=20261209_v44';
 import { BRIDGE_EVENTS, emitBridgeEvent } from '../../storage/connectivityBridge.js?v=20261209_v29';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 
@@ -83,40 +83,19 @@ export function saveStudentActivityState(studentName, actNumber, state) {
   } catch (e) {}
 }
 
-export function getTeacherActivitiesStorageKey(currentUser = null) {
-  let sessionUser = {};
-  try { sessionUser = JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (e) {}
-  const active = currentUser || window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || sessionUser || {};
-  const uname = String(active.username || '').trim().toLowerCase();
-  const uid = String(active.id || active.userId || active.dbId || 0).trim();
-  if (!uname && uid === '0') return '';
-  return `teacher_custom_activities_list_${uname || 'user'}_${uid || '0'}`;
-}
-
-export function getCustomTeacherActivities(currentUser = null) {
+export function getCustomTeacherActivities() {
+  const key = 'teacher_custom_activities_list';
   try {
-    // Purge legacy unscoped global key so activities never leak across accounts
-    if (localStorage.getItem('teacher_custom_activities_list') !== null) {
-      localStorage.removeItem('teacher_custom_activities_list');
-    }
-    const key = getTeacherActivitiesStorageKey(currentUser);
-    if (!key) return [];
     const raw = localStorage.getItem(key);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
-    }
+    if (raw) return JSON.parse(raw);
   } catch (e) {}
 
   return [];
 }
 
-export function saveCustomTeacherActivities(list, currentUser = null) {
+export function saveCustomTeacherActivities(list) {
   try {
-    localStorage.removeItem('teacher_custom_activities_list');
-    const key = getTeacherActivitiesStorageKey(currentUser);
-    if (!key) return;
-    localStorage.setItem(key, JSON.stringify(Array.isArray(list) ? list : []));
+    localStorage.setItem('teacher_custom_activities_list', JSON.stringify(list));
   } catch (e) {}
 }
 
@@ -1238,9 +1217,8 @@ window.submitTeacherCustomActivity = function(editId = null) {
     // Sync update to API
     const activeTeacher = window.__teacherActiveUser || window.currentUser || {};
     try {
-      fetch(getApiEndpoint('api/teacher-activities.php'), {
+      fetch('api/teacher-activities.php', {
         method: 'POST',
-        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'update',
@@ -1280,9 +1258,8 @@ window.submitTeacherCustomActivity = function(editId = null) {
     // Sync create to API and adopt real MySQL auto-increment ID
     const activeTeacher = window.__teacherActiveUser || window.currentUser || {};
     try {
-      fetch(getApiEndpoint('api/teacher-activities.php'), {
+      fetch('api/teacher-activities.php', {
         method: 'POST',
-        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'create',
@@ -1324,9 +1301,8 @@ window.toggleTeacherActivityStatus = function(activityId) {
 
     const activeTeacher = window.__teacherActiveUser || window.currentUser || {};
     try {
-      fetch(getApiEndpoint('api/teacher-activities.php'), {
+      fetch('api/teacher-activities.php', {
         method: 'POST',
-        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'update_status',
@@ -1359,9 +1335,8 @@ window.deleteTeacherActivity = function(activityId) {
 
       const activeTeacher = window.__teacherActiveUser || window.currentUser || {};
       try {
-        fetch(getApiEndpoint('api/teacher-activities.php'), {
+        fetch('api/teacher-activities.php', {
           method: 'POST',
-          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'delete',
@@ -1408,7 +1383,7 @@ window.viewTeacherActivitySubmissions = function(activityId) {
     if (activeTeacher.username) qs.set('actorUsername', activeTeacher.username);
     if (activeTeacher.role) qs.set('actorRole', activeTeacher.role);
     if (activeTeacher.id) qs.set('actorId', String(activeTeacher.id));
-    fetch(getApiEndpoint(`api/activity-submissions.php?${qs.toString()}`), { credentials: 'include' })
+    fetch(`api/activity-submissions.php?${qs.toString()}`)
       .then(r => r.json())
       .then(json => {
         if (json && json.success && Array.isArray(json.data?.submissions)) {
@@ -1738,9 +1713,8 @@ window.saveTeacherSubmissionReview = function(studentName, activityId, action, r
   // Sync to API
   const activeTeacher = window.__teacherActiveUser || window.currentUser || {};
   try {
-    fetch(getApiEndpoint('api/activity-submissions.php'), {
+    fetch('api/activity-submissions.php', {
       method: 'POST',
-      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action,

@@ -60,22 +60,12 @@ export function purgeLocalStudentCaches(items = [], studentProfilesMap = null, t
     } catch (e) {}
   }
 
-  // Reset in-memory teacher MOA & Activity Bank caches so stale entries never linger
-  try {
-    if (typeof window !== 'undefined') {
-      window.__teacherMoaState = null;
-      window.__teacherActivitiesCache = null;
-      window.__teacherCustomSubsCache = null;
-    }
-  } catch (e) {}
-
-  // Remove per-user localStorage/sessionStorage keys (reports, attendance, files, profiles, artifacts, activities, face, notifications, themes)
+  // Remove per-user localStorage/sessionStorage keys (reports, attendance, files, profiles, artifacts, notifications, themes)
   try {
     const exactSuffixPrefixes = [
       'capstone_student_profile_',
       'capstone_student_artifacts_',
       'capstone_student_info_sheet_',
-      'capstone_student_face_',
       'capstone_teacher_profile_',
       'capstone_teacher_files_',
       'capstone_teacher_synced_students_',
@@ -86,13 +76,7 @@ export function purgeLocalStudentCaches(items = [], studentProfilesMap = null, t
       'capstone_theme_config_'
     ];
 
-    // Always drop legacy unscoped global activity bank cache
-    try { localStorage.removeItem('teacher_custom_activities_list'); } catch (e) {}
-
-    const normNamesSet = new Set([...namesSet].map(n => n.replace(/[^a-z0-9]/g, '')).filter(Boolean));
-    const encodedNamesSet = new Set([...namesSet].map(n => encodeURIComponent(n).toLowerCase()).filter(Boolean));
-
-    if ((usernamesSet.size > 0 || namesSet.size > 0) && typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+    if (usernamesSet.size > 0 && typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
       const keysToRemove = [];
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
@@ -100,7 +84,7 @@ export function purgeLocalStudentCaches(items = [], studentProfilesMap = null, t
         const lowerKey = key.toLowerCase();
         let shouldRemove = false;
         for (const u of usernamesSet) {
-          if (lowerKey.startsWith(`student_${u}_`) || lowerKey.startsWith(`teacher_custom_activities_list_${u}_`)) {
+          if (lowerKey.startsWith(`student_${u}_`)) {
             shouldRemove = true;
             break;
           }
@@ -111,22 +95,6 @@ export function purgeLocalStudentCaches(items = [], studentProfilesMap = null, t
             }
           }
           if (shouldRemove) break;
-        }
-        if (!shouldRemove && normNamesSet.size > 0) {
-          for (const nn of normNamesSet) {
-            if (lowerKey.startsWith(`portfolio_act_sub_${nn}_`)) {
-              shouldRemove = true;
-              break;
-            }
-          }
-        }
-        if (!shouldRemove && encodedNamesSet.size > 0) {
-          for (const en of encodedNamesSet) {
-            if (lowerKey.startsWith(`portfolio_act_${en}_`) || lowerKey === `portfolio_clearance_${en}`) {
-              shouldRemove = true;
-              break;
-            }
-          }
         }
         if (shouldRemove) keysToRemove.push(key);
       }
