@@ -815,9 +815,6 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                 <button class="btn btn-secondary" type="button" onclick="window.showTeacherBulkImport()" style="display:inline-flex; align-items:center; gap:6px;">
                   <i class="fa-solid fa-file-excel" style="color:#10b981;"></i> Upload Excel
                 </button>
-                <button class="btn btn-secondary" type="button" onclick="window.exportTeacherStudentList()" style="display:inline-flex; align-items:center; gap:6px;">
-                  <i class="fa-solid fa-download"></i> Download Template
-                </button>
               </div>
             </div>
 
