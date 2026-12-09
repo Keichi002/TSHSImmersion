@@ -1,4 +1,4 @@
-import { sanitizeHTML } from '../../../utils/security.js?v=20261208_v1';
+import { sanitizeHTML } from '../../../utils/security.js?v=20261209_v32';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260921_v2';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { getAnnouncementsForRole } from '../../../storage/announcementStorage.js?v=20261209_v23';

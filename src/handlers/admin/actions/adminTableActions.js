@@ -1,5 +1,5 @@
-import { escapeHtml, adminTableRefresh, adminTablePage, adminTableFilterRole, adminTableFilterSchoolYear, adminTableFilterStrand, adminTableFilterStatus } from '../adminTables.js?v=20261209_v29';
-import { openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
+import { escapeHtml, adminTableRefresh, adminTablePage, adminTableFilterRole, adminTableFilterSchoolYear, adminTableFilterStrand, adminTableFilterStatus } from '../adminTables.js?v=20261209_v32';
+import { openModal, closeModal } from '../../../utils/security.js?v=20261209_v32';
 
 if (typeof window !== 'undefined') {
   window.adminTableRefresh = adminTableRefresh;

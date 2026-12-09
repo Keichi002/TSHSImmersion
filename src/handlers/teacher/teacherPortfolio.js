@@ -13,7 +13,7 @@
  * - PDF portfolio export via jsPDF
  */
 
-import { openModal, closeModal, sanitizeHTML, showToast, confirmAction } from '../../utils/security.js?v=20261208_v1';
+import { openModal, closeModal, sanitizeHTML, showToast, confirmAction } from '../../utils/security.js?v=20261209_v32';
 import { studentProfiles } from '../../data/profiles.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { generatePortfolioPdf } from '../../storage/portfolioStorage.js?v=20261208_v3';

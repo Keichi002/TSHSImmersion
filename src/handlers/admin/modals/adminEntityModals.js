@@ -1,5 +1,5 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
-import { openModal, closeModal, validateComplexPassword } from '../../../utils/security.js?v=20261208_v1';
+import { openModal, closeModal, validateComplexPassword } from '../../../utils/security.js?v=20261209_v32';
 import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js?v=20261205_v2';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, computeAutoMoaStatus } from '../../../storage/partnerStorage.js?v=20261208_v14';
 import { getAllTracks, getTrackById, createTrack } from '../../../storage/trackStorage.js';
@@ -12,7 +12,7 @@ import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnn
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
 import { renderThemeSettingsCard } from '../../../utils/theme.js';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
-import { escapeHtml } from '../adminTables.js?v=20261209_v29';
+import { escapeHtml } from '../adminTables.js?v=20261209_v32';
 import {
   showToast,
   clearFormErrors,
@@ -225,8 +225,8 @@ async function showEditAccount(id, name) {
       </div>
       <div class="form-group">
         <label class="text-xs font-medium">Reset Password</label>
-        <input name="password" type="password" class="w-full mt-1 p-2 border rounded" placeholder="Leave blank to keep current password" minlength="8" />
-        <p class="text-xs text-slate-400 mt-1">Leave blank to keep the current password (minimum 8 characters)</p>
+        <input name="password" type="password" class="w-full mt-1 p-2 border rounded" placeholder="Leave blank to keep current password" minlength="4" autocomplete="new-password" />
+        <p class="text-xs text-slate-400 mt-1">Leave blank to keep the current password (minimum 4 characters)</p>
       </div>
       <div class="flex gap-2">
         <button type="submit" class="px-4 py-2 bg-[#1e3a5f] text-white rounded-lg flex-1">Save Changes</button>

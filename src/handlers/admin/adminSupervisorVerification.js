@@ -1,5 +1,5 @@
 import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
-import { openModal, closeModal, showToast, sanitizeHTML, openAppConfirm } from '../../utils/security.js?v=20261208_v1';
+import { openModal, closeModal, showToast, sanitizeHTML, openAppConfirm } from '../../utils/security.js?v=20261209_v32';
 
 let svAdminRecords = [];
 let svAdminStatusFilter = '';

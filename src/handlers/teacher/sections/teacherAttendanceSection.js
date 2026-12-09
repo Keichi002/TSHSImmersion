@@ -1,4 +1,4 @@
-import { sanitizeHTML, openModal, closeModal, showToast } from '../../../utils/security.js?v=20261208_v1';
+import { sanitizeHTML, openModal, closeModal, showToast } from '../../../utils/security.js?v=20261209_v32';
 import { faIcon } from '../../../utils/icons.js?v=20260921_v2';
 import {
   formatAttendanceDate,

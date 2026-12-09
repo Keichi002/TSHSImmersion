@@ -1,4 +1,4 @@
-import { sanitizeHTML } from '../../utils/security.js?v=20261208_v1';
+import { sanitizeHTML } from '../../utils/security.js?v=20261209_v32';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
@@ -6,7 +6,7 @@ import { getAnnouncementsForRole } from '../../storage/announcementStorage.js?v=
 import { getSupervisorKpis } from '../../storage/supervisorStorage.js?v=20261209_v1';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
 import { renderSupervisorIdVerificationSheet } from './supervisorIdVerificationSheet.js?v=20261209_v25';
-import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v1';
+import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v32';
 import { collectSchoolYearOptions, resolveRecordSchoolYear, matchesYearFilter, renderYearOptionsHtml } from '../../utils/yearFilter.js?v=20261207_v24';
 import { formatJournalPeriod, renderAccomplishmentTable } from '../../utils/journalView.js?v=20261209_v2';
 
@@ -738,12 +738,12 @@ function renderSupervisorSettings(currentUser) {
               <input id="supCurrentPassword" type="password" autocomplete="off" placeholder="Enter current password" style="padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15.5px; width: 100%; box-sizing: border-box;" />
             </div>
             <div style="display: flex; flex-direction: column; gap: 4px;">
-              <label style="font-size: 14px; font-weight: 600; color: #334155;">New Password (Min 8 Characters)</label>
-              <input id="supNewPassword" type="password" minlength="8" autocomplete="off" placeholder="Minimum 8 characters" style="padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15.5px; width: 100%; box-sizing: border-box;" />
+              <label style="font-size: 14px; font-weight: 600; color: #334155;">New Password (Min 4 Characters)</label>
+              <input id="supNewPassword" type="password" minlength="4" autocomplete="off" placeholder="Minimum 4 characters" style="padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15.5px; width: 100%; box-sizing: border-box;" />
             </div>
             <div style="display: flex; flex-direction: column; gap: 4px;">
               <label style="font-size: 14px; font-weight: 600; color: #334155;">Confirm New Password</label>
-              <input id="supConfirmPassword" type="password" minlength="8" autocomplete="off" placeholder="Re-enter new password" style="padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15.5px; width: 100%; box-sizing: border-box;" />
+              <input id="supConfirmPassword" type="password" minlength="4" autocomplete="off" placeholder="Re-enter new password" style="padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15.5px; width: 100%; box-sizing: border-box;" />
             </div>
             <div style="margin-top: 4px;">
               <button class="btn btn-primary" type="submit" style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 20px; font-size: 14.5px;">${faIcon('key', 'solid')} Update Password</button>

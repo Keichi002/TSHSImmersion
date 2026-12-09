@@ -1,4 +1,4 @@
-import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword, openAppConfirm } from '../../../utils/security.js?v=20261208_v1';
+import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword, openAppConfirm } from '../../../utils/security.js?v=20261209_v32';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../../storage/fileStorage.js?v=20260921_v2';
@@ -51,7 +51,7 @@ import {
 } from './teacherStudentBulkDelete.js?v=20261209_v23';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261209_v23';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261209_v32';
 import {
   showBulkDeployStudentsModal,
   normalizeCompanyMatchKey,
@@ -1441,8 +1441,8 @@ window.createStudentAccount = async function(studentName) {
 
         <div class="tas-field">
           <label for="accPassword" class="tas-label">Assign Password <span class="tas-required">*</span></label>
-          <input type="text" id="accPassword" class="form-input" value="${sanitizeHTML(defaultPassword)}" minlength="8" title="Must be at least 8 characters" required />
-          <span class="tas-field-hint">Minimum 8 characters (uppercase, lowercase, number, and symbol recommended).</span>
+          <input type="text" id="accPassword" class="form-input" value="${sanitizeHTML(defaultPassword)}" minlength="4" title="Must be at least 4 characters" required />
+          <span class="tas-field-hint">Minimum 4 characters.</span>
         </div>
       </div>
 
@@ -1566,8 +1566,8 @@ window.resetStudentPassword = function(studentName) {
             <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate
           </button>
         </div>
-        <input type="text" id="resetNewPassword" class="form-input" value="${sanitizeHTML(defaultResetPassword)}" minlength="8" required />
-        <span style="font-size:11.5px; color:#64748b; margin-top:3px; display:block;">Minimum 8 characters.</span>
+        <input type="text" id="resetNewPassword" class="form-input" value="${sanitizeHTML(defaultResetPassword)}" minlength="4" required />
+        <span style="font-size:11.5px; color:#64748b; margin-top:3px; display:block;">Minimum 4 characters.</span>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>

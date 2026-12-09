@@ -1,5 +1,5 @@
 
-import { openModal, closeModal, sanitizeHTML, showToast, confirmAction } from '../../utils/security.js?v=20261208_v1';
+import { openModal, closeModal, sanitizeHTML, showToast, confirmAction } from '../../utils/security.js?v=20261209_v32';
 import { studentProfiles } from '../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../storage/fileStorage.js?v=20260921_v2';

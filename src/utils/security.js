@@ -56,8 +56,8 @@ export function generateComplexPassword(length = 12) {
 
 export function validateComplexPassword(password) {
   const value = String(password || '');
-  if (value.length < 8) {
-    return 'Password must be at least 8 characters long.';
+  if (value.length < 4) {
+    return 'Password must be at least 4 characters long.';
   }
   return null;
 }

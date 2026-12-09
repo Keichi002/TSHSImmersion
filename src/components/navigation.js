@@ -1,4 +1,4 @@
-import { sanitizeHTML, showToast } from '../utils/security.js?v=20261208_v1';
+import { sanitizeHTML, showToast } from '../utils/security.js?v=20261209_v32';
 import { faIcon, navIcon } from '../utils/icons.js?v=20261209_v1';
 
 let navContext = window.__capstoneNavContext || {

@@ -6,7 +6,7 @@ import adminConfig from './config/admin.js?v=20261209_v23';
 import { BRIDGE_EVENTS, onBridgeEvent } from './storage/connectivityBridge.js?v=20261209_v29';
 
 
-import { sanitizeHTML, checkRateLimit, recordAttempt, setSession, getSession, clearSession, validateInput, openModal, closeModal, showToast } from './utils/security.js?v=20261208_v1';
+import { sanitizeHTML, checkRateLimit, recordAttempt, setSession, getSession, clearSession, validateInput, openModal, closeModal, showToast } from './utils/security.js?v=20261209_v32';
 
 import {
   handleStudentAction,
@@ -17,21 +17,21 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261209_v29';
+} from './handlers/studentHandler.js?v=20261209_v32';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase,
   clearTeacherInMemoryCache
-} from './handlers/teacherHandler.js?v=20261209_v29';
+} from './handlers/teacherHandler.js?v=20261209_v32';
 
 import {
   handleSupervisorAction,
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261209_v29';
+} from './handlers/supervisorHandler.js?v=20261209_v32';
 
 import {
   handleAdminAction,
@@ -40,7 +40,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261209_v31';
+} from './handlers/adminHandler.js?v=20261209_v32';
 import './handlers/admin/adminExports.js?v=20261208_v6';
 
 import {
@@ -74,7 +74,7 @@ import {
   toggleProfileMenu,
   handleProfileAction,
   setProfileMenuUser
-} from './components/profileMenu.js?v=20261206_v3';
+} from './components/profileMenu.js?v=20261209_v32';
 
 import { logAction } from './storage/auditStorage.js?v=20260922_v1';
 import { getAllUsers } from './storage/userStorage.js?v=20261206_v12';

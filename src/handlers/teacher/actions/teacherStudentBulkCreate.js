@@ -1,4 +1,4 @@
-import { openModal, closeModal, sanitizeHTML, showToast, generateComplexPassword, validateComplexPassword } from '../../../utils/security.js?v=20261208_v1';
+import { openModal, closeModal, sanitizeHTML, showToast, generateComplexPassword, validateComplexPassword } from '../../../utils/security.js?v=20261209_v32';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import {
@@ -347,7 +347,7 @@ export function showBulkCreateStudentAccountsModal() {
             <option value="custom">Shared Default Password</option>
           </select>
           <div id="bulkCreateCustomPasswordWrap" style="display:none; align-items:center; gap:6px;">
-            <input type="text" id="bulkCreateCustomPassword" class="form-input" value="${sanitizeHTML(generateComplexPassword())}" minlength="8" placeholder="Min 8 chars" style="width:150px; text-align:center; font-family:monospace; font-weight:700; font-size:13px;" />
+            <input type="text" id="bulkCreateCustomPassword" class="form-input" value="${sanitizeHTML(generateComplexPassword())}" minlength="4" placeholder="Min 4 chars" style="width:150px; text-align:center; font-family:monospace; font-weight:700; font-size:13px;" />
           </div>
         </div>
       </div>

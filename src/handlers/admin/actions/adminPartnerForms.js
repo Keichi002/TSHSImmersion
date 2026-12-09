@@ -1,12 +1,12 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
-import { openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
+import { openModal, closeModal } from '../../../utils/security.js?v=20261209_v32';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, computeAutoMoaStatus, isPartnerMoaExpired, invalidatePartnersCache } from '../../../storage/partnerStorage.js?v=20261208_v14';
 import { getAllUsers } from '../../../storage/userStorage.js';
 import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord } from '../../../storage/academicStorage.js?v=20261208_v4';
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer } from '../../../storage/transferStorage.js';
 import { logAction } from '../../../storage/auditStorage.js';
-import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261209_v29';
-import { showToast, openInteractiveModal, clearFormErrors, showFormErrors } from '../adminModals.js?v=20261209_v29';
+import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261209_v32';
+import { showToast, openInteractiveModal, clearFormErrors, showFormErrors } from '../adminModals.js?v=20261209_v32';
 
 function getUser() { return window.currentUser || null; }
 

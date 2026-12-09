@@ -1,8 +1,8 @@
-import { sanitizeHTML, openModal, closeModal, showToast, validateComplexPassword } from '../../../utils/security.js?v=20261208_v1';
+import { sanitizeHTML, openModal, closeModal, showToast, validateComplexPassword } from '../../../utils/security.js?v=20261209_v32';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20261205_v9';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
-import { renderUnifiedProfilePage, openUnifiedChangePasswordModal } from '../../../components/profileEditor.js?v=20261209_v1';
+import { renderUnifiedProfilePage, openUnifiedChangePasswordModal } from '../../../components/profileEditor.js?v=20261209_v32';
 
 export function renderTeacherProfile(currentUser, sectionData) {
   if (typeof window !== 'undefined') {

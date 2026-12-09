@@ -1,4 +1,4 @@
-import { showToast } from '../../utils/security.js?v=20261208_v1';
+import { showToast } from '../../utils/security.js?v=20261209_v32';
 
 const escapeHtml = (val) => {
   return String(val ?? '')

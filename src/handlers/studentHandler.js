@@ -1,11 +1,11 @@
-import { openModal } from '../utils/security.js?v=20261208_v1';
+import { openModal } from '../utils/security.js?v=20261209_v32';
 import {
   checkStudentInfoSheetStatus,
   openStudentInfoSheetModal,
   viewStudentInfoSheet,
   showNeedHelpModal
 } from './student/studentInfoSheet.js?v=20261209_v29';
-import { renderStudentWorkspace, isStudentJournalFormActive } from './student/studentWorkspace.js?v=20261209_v29';
+import { renderStudentWorkspace, isStudentJournalFormActive } from './student/studentWorkspace.js?v=20261209_v32';
 import {
   studentState,
   resetStudentState,

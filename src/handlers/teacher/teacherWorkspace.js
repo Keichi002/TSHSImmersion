@@ -1,4 +1,4 @@
-import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword, openAppConfirm, openAppPrompt } from '../../utils/security.js?v=20261208_v1';
+import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generateComplexPassword, validateComplexPassword, openAppConfirm, openAppPrompt } from '../../utils/security.js?v=20261209_v32';
 import { studentProfiles } from '../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../storage/fileStorage.js?v=20260921_v2';
@@ -48,7 +48,7 @@ import {
 import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261209_v29';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261208_v14';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
-import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v1';
+import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v32';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -61,7 +61,7 @@ import {
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
 } from './actions/teacherStudentBulkDelete.js?v=20261209_v23';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261209_v23';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261209_v32';
 import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261209_v23';
 import {
   collectSchoolYearOptions,
@@ -3940,12 +3940,12 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                 <input id="teacherCurrentPassword" type="password" class="form-input" placeholder="Enter current password" required />
               </div>
               <div>
-                <label style="font-size:14.5px; font-weight:600;">New Password (Min 8 chars)</label>
-                <input id="teacherNewPassword" type="password" class="form-input" minlength="8" placeholder="Minimum 8 characters" required />
+                <label style="font-size:14.5px; font-weight:600;">New Password (Min 4 chars)</label>
+                <input id="teacherNewPassword" type="password" class="form-input" minlength="4" placeholder="Minimum 4 characters" required />
               </div>
               <div>
                 <label style="font-size:14.5px; font-weight:600;">Confirm New Password</label>
-                <input id="teacherConfirmPassword" type="password" class="form-input" minlength="8" placeholder="Confirm new password" required />
+                <input id="teacherConfirmPassword" type="password" class="form-input" minlength="4" placeholder="Confirm new password" required />
               </div>
               <button class="btn btn-primary" type="submit"><i class="fa-solid fa-key"></i> Update Password in Database</button>
             </form>
@@ -8137,7 +8137,7 @@ window.createStudentAccount = async function(studentName) {
       </div>
       <div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;"><label style="font-weight:600; font-size:14.5px; margin:0;">Assign Password <span style="color:#ef4444;">*</span></label><button type="button" id="btnTeacherGenStudentPass" class="btn btn-secondary btn-small" style="font-size:12px; padding:3px 8px;"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate</button></div>
-        <input type="text" id="accPassword" class="form-input" value="${sanitizeHTML(defaultPassword)}" minlength="8" title="Must be at least 8 characters" required /><span style="font-size:12px; color:#64748b; margin-top:3px; display:block;">Minimum 8 characters.</span>
+        <input type="text" id="accPassword" class="form-input" value="${sanitizeHTML(defaultPassword)}" minlength="4" title="Must be at least 4 characters" required /><span style="font-size:12px; color:#64748b; margin-top:3px; display:block;">Minimum 4 characters.</span>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
@@ -8247,7 +8247,7 @@ window.resetStudentPassword = function(studentName) {
     <form id="resetPasswordForm" class="teacher-form space-y-4" style="padding:8px;">
       <div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;"><label style="font-weight:600; font-size:14.5px; margin:0;">Enter New Password for ${sanitizeHTML(studentName)}</label><button type="button" id="btnGenResetStudentPass" class="btn btn-secondary btn-small" style="font-size:12px; padding:3px 8px;"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate</button></div>
-        <input type="text" id="resetNewPassword" class="form-input" value="${sanitizeHTML(defaultResetPassword)}" minlength="8" required /><span style="font-size:12px; color:#64748b; margin-top:3px; display:block;">Minimum 8 characters.</span>
+        <input type="text" id="resetNewPassword" class="form-input" value="${sanitizeHTML(defaultResetPassword)}" minlength="4" required /><span style="font-size:12px; color:#64748b; margin-top:3px; display:block;">Minimum 4 characters.</span>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>

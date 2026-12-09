@@ -1,5 +1,5 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
-import { openModal, closeModal, generateComplexPassword, validateComplexPassword, openAppConfirm } from '../../../utils/security.js?v=20261208_v1';
+import { openModal, closeModal, generateComplexPassword, validateComplexPassword, openAppConfirm } from '../../../utils/security.js?v=20261209_v32';
 import { getAllUsers, getCachedUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js?v=20261206_v12';
 import { getAllPartners, getCachedPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../../storage/partnerStorage.js?v=20261208_v14';
 import { getAllTracks, getTrackById, createTrack } from '../../../storage/trackStorage.js';
@@ -12,11 +12,11 @@ import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnn
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
 import { renderThemeSettingsCard } from '../../../utils/theme.js';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261209_v29';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261209_v32';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack
-} from '../adminModals.js?v=20261209_v29';
+} from '../adminModals.js?v=20261209_v32';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -929,13 +929,13 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
                 </button>
               </div>
               <div class="user-input-icon-wrap">
-                <input type="password" id="userPassword" name="newAccountPassword" minlength="8" autocomplete="new-password" readonly placeholder="Enter password (min 8 chars)" value="${escapeHtml(initialValues.password || '')}" required />
+                <input type="password" id="userPassword" name="newAccountPassword" minlength="4" autocomplete="new-password" readonly placeholder="Enter password (min 4 chars)" value="${escapeHtml(initialValues.password || '')}" required />
                 <i class="fa-solid fa-lock input-icon"></i>
                 <button type="button" id="btnTogglePassword" class="btn-toggle-pass" aria-label="Toggle password visibility">
                   <i class="fa-solid fa-eye"></i>
                 </button>
               </div>
-              <span class="user-field-hint">Must be at least 8 characters</span>
+              <span class="user-field-hint">Must be at least 4 characters</span>
             </div>
           </div>
         </div>
@@ -1662,9 +1662,9 @@ const openEditUserModal = async (initialValues = {}) => {
                 <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Generate Password
               </button>
             </div>
-            <p class="edit-user-security-note">Leave this field blank to keep the user's existing login password unchanged. Enter a new password (minimum 8 characters) only if you need to reset their credentials.</p>
+            <p class="edit-user-security-note">Leave this field blank to keep the user's existing login password unchanged. Enter a new password (minimum 4 characters) only if you need to reset their credentials.</p>
             <div class="user-input-icon-wrap">
-              <input type="password" id="editUserPassword" name="resetAccountPassword" minlength="8" autocomplete="new-password" readonly placeholder="Enter new password (min 8 chars) or leave blank" value="" />
+              <input type="password" id="editUserPassword" name="resetAccountPassword" minlength="4" autocomplete="new-password" readonly placeholder="Enter new password (min 4 chars) or leave blank" value="" />
               <i class="fa-solid fa-lock input-icon"></i>
               <button type="button" id="btnEditTogglePassword" class="btn-toggle-pass" aria-label="Toggle password visibility">
                 <i class="fa-solid fa-eye"></i>

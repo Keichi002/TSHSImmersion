@@ -1,7 +1,7 @@
 import { apiRequest } from './apiClient.js?v=20261107_v7';
 import { load, save, seedIfEmpty, nextId, findById, findByUsername } from './localStore.js';
 import { purgeLocalStudentCaches } from '../utils/studentBulkCleanup.js';
-import { generateComplexPassword } from '../utils/security.js?v=20261208_v1';
+import { generateComplexPassword } from '../utils/security.js?v=20261209_v32';
 
 const SEED_USERS = [];
 

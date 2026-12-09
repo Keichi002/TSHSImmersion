@@ -1,4 +1,4 @@
-import { openModal, sanitizeHTML } from './security.js?v=20261208_v1';
+import { openModal, sanitizeHTML } from './security.js?v=20261209_v32';
 
 /**
  * Find a journal or accomplishment report by string-normalized id, dbId, or journalId.

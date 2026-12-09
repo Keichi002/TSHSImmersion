@@ -1,4 +1,4 @@
-import { openModal, closeModal, sanitizeHTML, showToast } from '../../../utils/security.js?v=20261208_v1';
+import { openModal, closeModal, sanitizeHTML, showToast } from '../../../utils/security.js?v=20261209_v32';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../../storage/connectivityMonitor.js?v=20260921_v2';
