@@ -1265,7 +1265,7 @@ function renderGenerateTab(data) {
 
   // Build missing items checklist if not 100%
   const missingItems = [];
-  if (!pillars.docs?.complete) missingItems.push({ label: 'Compliance Documents (9/9 Approved required)', action: () => window.switchStudentPortfolioTab('checklist') });
+  if (!pillars.docs?.complete) missingItems.push({ label: 'Compliance Documents (8/8 Approved required)', action: () => window.switchStudentPortfolioTab('checklist') });
   if (!pillars.attendance?.complete) missingItems.push({ label: 'Attendance Target (80 Hours required)', action: () => window.switchStudentPortfolioTab('dtr') });
   if (!pillars.journals?.complete) missingItems.push({ label: 'Accomplishment Reports (10 Days recorded required)', action: () => window.switchStudentPortfolioTab('accomplishments') });
   if (!pillars.evaluation?.complete) missingItems.push({ label: 'Performance Evaluation (Teacher & Supervisor evaluation required)', action: () => window.switchStudentPortfolioTab('checklist') });

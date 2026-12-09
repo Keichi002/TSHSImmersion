@@ -401,9 +401,10 @@ export function renderStudentExecutiveOverview(ctx = {}) {
   if (!Array.isArray(files)) files = [];
   const progress = getStudentProgressMetrics(files, studentAttendanceRecords, studentReports);
   const profileInfo = currentUser.config.sections.Profile || {};
-  const pendingDocs = getDocumentSummary(files).filter(doc => !doc.uploaded);
-  const totalRequirements = 9;
-  const approvedRequirements = getDocumentSummary(files).filter(d => d.status === 'approved').length;
+  const docSummary = getDocumentSummary(files);
+  const pendingDocs = docSummary.filter(doc => !doc.uploaded);
+  const totalRequirements = docSummary.length || 8;
+  const approvedRequirements = docSummary.filter(d => d.status === 'approved').length;
   const verifiedJournals = studentReports.filter(r => String(r.status || '').toLowerCase() === 'approved').length;
   const compHours = Number(progress.completedHours) || 0;
   const reqHours = Number(progress.requiredHours) || 80;
@@ -465,7 +466,7 @@ export function renderStudentExecutiveOverview(ctx = {}) {
         <section class="student-summary-card">
           <div class="section-heading-row">
             <h4>Mandatory Requirements Compliance</h4>
-            <span class="student-badge ${approvedRequirements >= 9 ? 'student-badge-success' : 'student-badge-warning'}">${approvedRequirements}/${totalRequirements}</span>
+            <span class="student-badge ${approvedRequirements >= totalRequirements ? 'student-badge-success' : 'student-badge-warning'}">${approvedRequirements}/${totalRequirements}</span>
           </div>
           <p class="progress-stat">${approvedRequirements} of ${totalRequirements} approved</p>
           <div class="progress-group">

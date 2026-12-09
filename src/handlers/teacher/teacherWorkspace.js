@@ -978,7 +978,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                           ${student.approvedDocs >= 8 
                             ? '<span class="teacher-badge success" style="font-weight:700; font-size:13px;"><i class="fa-solid fa-check"></i> 8/8 Approved</span>'
                             : student.totalDocsSubmitted === 0
-                            ? '<span class="teacher-badge" style="background:#f1f5f9; color:#94a3b8; font-size:13px;">0/9 Submitted</span>'
+                            ? '<span class="teacher-badge" style="background:#f1f5f9; color:#94a3b8; font-size:13px;">0/8 Submitted</span>'
                             : `<span class="teacher-badge warning" style="font-weight:700; font-size:13px;">${student.approvedDocs}/8 Approved</span>`}
                         </td>
 
@@ -1435,7 +1435,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
             if (comp.approvedDocs >= 8) {
               cell.innerHTML = '<span class="teacher-badge success" style="font-weight:700;"><i class="fa-solid fa-check"></i> 8/8 Approved</span>';
             } else if (comp.totalDocsSubmitted === 0) {
-              cell.innerHTML = '<span class="teacher-badge" style="background:#f1f5f9; color:#94a3b8;">0/9 Submitted</span>';
+              cell.innerHTML = '<span class="teacher-badge" style="background:#f1f5f9; color:#94a3b8;">0/8 Submitted</span>';
             } else {
               cell.innerHTML = `<span class="teacher-badge warning" style="font-weight:700;">${comp.approvedDocs}/8 Approved</span>`;
             }
@@ -8719,7 +8719,7 @@ window.showViewAllStudentsModal = function() {
                 <td>${sanitizeHTML(s.track)} - ${sanitizeHTML(s.section)}</td>
                 <td style="max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${sanitizeHTML(s.company)}</td>
                 <td><strong>${s.hours}h</strong></td>
-                <td><span class="teacher-badge ${s.documentCompliance === '9/9' ? 'success' : 'warning'}">${sanitizeHTML(s.documentCompliance)}</span></td>
+                <td><span class="teacher-badge ${s.documentCompliance === '8/8' ? 'success' : 'warning'}">${sanitizeHTML(s.documentCompliance)}</span></td>
                 <td><span class="teacher-badge ${s.accountStatus === 'Active' ? 'success' : 'danger'}">${sanitizeHTML(s.accountStatus)}</span></td>
                 <td style="text-align: right;">
                   <div style="display: inline-flex; gap: 6px; align-items: center;">

@@ -133,9 +133,9 @@ window.exportTeacherReport = function() {
       track: data.profile?.track || data.profile?.strand || '',
       company: data.profile?.company || data.profile?.company_assignment || 'Not assigned',
       hours,
-      docs: `${approvedDocs}/9`,
+      docs: `${approvedDocs}/8`,
       grade: typeof finalGrade === 'number' ? `${finalGrade.toFixed(2)}%` : finalGrade,
-      clearance: (approvedDocs >= 9 && hours >= 80 && eval_) ? 'Ready for Clearance' : 'In Progress'
+      clearance: (approvedDocs >= 8 && hours >= 80 && eval_) ? 'Ready for Clearance' : 'In Progress'
     };
   });
 
