@@ -1,7 +1,7 @@
 import { openModal, closeModal, sanitizeHTML, showToast } from '../../../utils/security.js?v=20261209_v32';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
-import { getTeacherAdvisoryStudentNames, isDummyStudent } from '../teacherData.js?v=20261209_v38';
-import { getAllPartners } from '../../../storage/partnerStorage.js?v=20261208_v14';
+import { getTeacherAdvisoryStudentNames, isDummyStudent, syncTeacherDataFromDatabase } from '../teacherData.js?v=20261210_v51';
+import { getAllPartners, invalidatePartnersCache } from '../../../storage/partnerStorage.js?v=20261210_v51';
 
 let cachedPartnersList = [];
 let cachedMonitorsList = [];
@@ -1096,6 +1096,12 @@ export async function executeBulkStudentDeployment() {
         localStorage.setItem(rosterKey, JSON.stringify(roster));
       } catch (re) {}
 
+      try { invalidatePartnersCache(); } catch (e) {}
+      if (typeof window !== 'undefined') {
+        window.__teacherMoaPartnersSyncedAt = 0;
+        if (window.__teacherMoaState) window.__teacherMoaState.syncedAt = 0;
+      }
+
       closeModal();
       showToast(`Successfully deployed ${studentsToDeploy.length} student intern(s) to ${companyVal}!`, 'success');
 
@@ -1104,9 +1110,7 @@ export async function executeBulkStudentDeployment() {
         window.clearTeacherMasterStudentSelection();
       }
       window.dispatchEvent(new CustomEvent('teacher-data-updated'));
-      if (typeof window.syncTeacherDataFromDatabase === 'function') {
-        window.syncTeacherDataFromDatabase(activeTeacher, true);
-      }
+      syncTeacherDataFromDatabase(activeTeacher, true);
       if (typeof window.renderWorkspace === 'function') {
         window.renderWorkspace();
       } else if (typeof window.renderTeacherWorkspace === 'function') {

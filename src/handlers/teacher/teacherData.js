@@ -726,6 +726,7 @@ if (typeof window !== 'undefined') {
   window.getTeacherNotificationPreferences = getTeacherNotificationPreferences;
   window.getTeacherReadNotificationIds = getTeacherReadNotificationIds;
   window.setTeacherNotificationReadState = setTeacherNotificationReadState;
+  window.syncTeacherDataFromDatabase = syncTeacherDataFromDatabase;
 }
 
 // -------------------------------------------------------------
@@ -766,8 +767,11 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
   }
 
   // 1. Sync Assigned Students from MySQL for this Teacher / Monitor
-  const pStudents = fetch(getApiEndpoint(`api/students.php${teacherQuery}`)).then(r => r.json()).then(res => {
+  const pStudents = fetch(getApiEndpoint(`api/students.php${teacherQuery}&_t=${Date.now()}`)).then(r => r.json()).then(res => {
     if (res.success && Array.isArray(res.data)) {
+      if (typeof window !== 'undefined') {
+        window.__teacherLiveStudents = res.data.filter(s => !isDummyStudent(s.username || s.portal_username, s.full_name || s.fullName));
+      }
       let changed = false;
       const dbNames = new Set(res.data.map(s => (s.full_name || s.fullName || '').trim().toLowerCase()).filter(Boolean));
 

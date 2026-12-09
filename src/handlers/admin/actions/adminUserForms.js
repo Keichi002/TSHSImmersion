@@ -1,7 +1,7 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal, generateComplexPassword, validateComplexPassword, openAppConfirm } from '../../../utils/security.js?v=20261209_v32';
 import { getAllUsers, getCachedUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus } from '../../../storage/userStorage.js?v=20261209_v33';
-import { getAllPartners, getCachedPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../../storage/partnerStorage.js?v=20261208_v14';
+import { getAllPartners, getCachedPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus } from '../../../storage/partnerStorage.js?v=20261210_v51';
 import { getAllTracks, getTrackById, createTrack } from '../../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../../storage/auditStorage.js';
 import { getAllAcademicRecords, getCachedAcademicRecords, getAcademicRecordById, createAcademicRecord, updateAcademicRecord, deleteAcademicRecord, formatAcademicStatus } from '../../../storage/academicStorage.js?v=20261208_v4';
@@ -12,11 +12,11 @@ import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnn
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
 import { renderThemeSettingsCard } from '../../../utils/theme.js';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261209_v38';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261210_v51';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack
-} from '../adminModals.js?v=20261209_v38';
+} from '../adminModals.js?v=20261210_v51';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,

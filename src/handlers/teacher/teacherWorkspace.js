@@ -44,9 +44,9 @@ import {
   isStudentAssignedToOtherMonitor,
   getTeacherStudentRenderedHours,
   isMonitorRoleUser
-} from './teacherData.js?v=20261209_v38';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261209_v38';
-import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261208_v14';
+} from './teacherData.js?v=20261210_v51';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261210_v51';
+import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261210_v51';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v36';
 import {
@@ -60,9 +60,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261209_v38';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261209_v38';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261209_v38';
+} from './actions/teacherStudentBulkDelete.js?v=20261210_v51';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261210_v51';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261210_v51';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,
@@ -77,6 +77,88 @@ if (typeof window !== 'undefined') {
 
 
 const norm = s => String(s || '').toLowerCase().replace(/&#x27;|&#39;|&apos;/g, "'").replace(/[^a-z0-9]/g, '');
+
+const UNASSIGNED_COMPANY_KEYS = new Set(['', 'not assigned', 'unassigned', 'none', 'null', 'n/a', 'na', '-', '\u2014']);
+function isRealCompanyAssignment(raw) {
+  return !UNASSIGNED_COMPANY_KEYS.has(String(raw || '').trim().toLowerCase());
+}
+
+function getCompanyDeployedInterns(companyName, extraLiveStudents = []) {
+  const targetNorm = String(companyName || '').toLowerCase().trim();
+  if (!isRealCompanyAssignment(targetNorm)) return [];
+  const byKey = new Map();
+
+  const upsertStudent = (rawName, rawObj = {}, overwrite = false) => {
+    const fullName = String(rawName || '').trim();
+    if (!fullName || isDummyStudent(rawObj.username || rawObj.portal_username, fullName)) return;
+    const key = fullName.toLowerCase();
+    if (byKey.has(key) && !overwrite) return;
+    const prev = byKey.get(key) || {};
+    const compVal = rawObj.companyAssignment ?? rawObj.company_assignment ?? rawObj.company ?? prev.companyAssignment ?? '';
+    byKey.set(key, {
+      fullName,
+      companyAssignment: String(compVal || '').trim(),
+      track: rawObj.track || rawObj.strand || prev.track || 'TVL',
+      section: rawObj.section || prev.section || 'Section A',
+      hours: Number(rawObj.hours ?? rawObj.hoursRendered ?? rawObj.hours_rendered ?? prev.hours ?? 0) || 0,
+    });
+  };
+
+  Object.entries(studentProfiles || {}).forEach(([name, entry]) => {
+    const prof = entry?.profile || {};
+    upsertStudent(name, {
+      username: prof.portalUsername || prof.username,
+      companyAssignment: prof.company || prof.companyAssignment || '',
+      track: prof.track || prof.strand,
+      section: prof.section,
+      hours: entry?.hours ?? prof.hoursRendered,
+    }, false);
+  });
+
+  if (typeof window !== 'undefined' && Array.isArray(window.__teacherLiveStudents)) {
+    window.__teacherLiveStudents.forEach(s => {
+      upsertStudent(s.full_name || s.fullName || s.name || '', {
+        username: s.username || s.portal_username,
+        companyAssignment: s.company_assignment || s.companyAssignment || '',
+        track: s.track || s.strand,
+        section: s.section,
+        hours: s.hoursRendered ?? s.hours_rendered,
+      }, true);
+    });
+  }
+
+  if (Array.isArray(extraLiveStudents)) {
+    extraLiveStudents.forEach(s => {
+      upsertStudent(s.full_name || s.fullName || s.name || '', {
+        username: s.username || s.portal_username,
+        companyAssignment: s.company_assignment || s.companyAssignment || '',
+        track: s.track || s.strand,
+        section: s.section,
+        hours: s.hoursRendered ?? s.hours_rendered,
+      }, true);
+    });
+  }
+
+  try {
+    const cachedUsers = JSON.parse(localStorage.getItem('capstone_users') || '[]').filter(u =>
+      String(u.role).toLowerCase() === 'student'
+    );
+    cachedUsers.forEach(u => {
+      upsertStudent(u.fullName || u.full_name || u.name || u.username || '', {
+        username: u.username,
+        companyAssignment: u.companyAssignment || u.company_assignment || u.company || '',
+        track: u.track || u.strand,
+        section: u.section,
+        hours: u.hours ?? u.hoursRendered,
+      }, false);
+    });
+  } catch (e) {}
+
+  return Array.from(byKey.values()).filter(s =>
+    isRealCompanyAssignment(s.companyAssignment) &&
+    String(s.companyAssignment).toLowerCase().trim() === targetNorm
+  );
+}
 
 function getTeacherSavedYear(scopeKey, fallback = 'all') {
   if (typeof window === 'undefined') return fallback;
@@ -300,7 +382,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
     case 'Executive Overview': {
       const allStudentNames = getTeacherAdvisoryStudentNames();
       const totalStudents = allStudentNames.length;
-      const unassigned = allStudentNames.filter(name => !studentProfiles[name]?.profile?.company).length;
+      const unassigned = allStudentNames.filter(name => !isRealCompanyAssignment(studentProfiles[name]?.profile?.company)).length;
       const activeInIndustry = totalStudents - unassigned;
       const attendance = getAttendanceRecords();
       const evaluations = getStudentEvaluations();
@@ -2645,7 +2727,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       ) {
         window.__teacherMoaPartnersSyncKey = syncKey;
         window.__teacherMoaPartnersSyncedAt = nowMs;
-        getAllPartners(currentUser).then((data) => {
+        getAllPartners(currentUser, true).then((data) => {
           if (Array.isArray(data)) {
             localStorage.setItem('capstone_partners', JSON.stringify(data));
             if (typeof window.renderWorkspace === 'function') window.renderWorkspace();
@@ -2819,7 +2901,12 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const expiredPartners = displayedPartners.filter(p => isPartnerMoaExpired(p.expirationDate)).length;
 
       const totalSlots = displayedPartners.reduce((sum, p) => sum + (Number(p.slotsAvailable || p.slots) || 0), 0);
-      const totalDeployed = liveStudents.filter(s => s.companyAssignment && s.companyAssignment !== 'Unassigned').length;
+      const totalDeployed = displayedPartners.reduce((sum, p) => {
+        const compName = p.companyName || p.name || '';
+        const matchedInterns = getCompanyDeployedInterns(compName);
+        const dbSlotsTaken = Number(p.slotsTaken ?? p.slots_taken ?? 0) || 0;
+        return sum + Math.max(matchedInterns.length, dbSlotsTaken);
+      }, 0);
 
       const roleLabelText = isMoaMonitor ? 'Teacher Monitor' : 'Teacher';
       const monitorBannerHtml = assignedCount === 0
@@ -3019,7 +3106,9 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     const phone = p.contactNumber || p.phone || '';
                     const email = p.email || '';
                     const avail = Number(p.slotsAvailable || p.slots) || 0;
-                    const assigned = liveStudents.filter(s => (s.companyAssignment || '').toLowerCase() === compName.toLowerCase()).length;
+                    const matchedInterns = getCompanyDeployedInterns(compName);
+                    const dbSlotsTaken = Number(p.slotsTaken ?? p.slots_taken ?? 0) || 0;
+                    const assigned = Math.max(matchedInterns.length, dbSlotsTaken);
                     const pct = avail > 0 ? Math.min(100, Math.round((assigned / avail) * 100)) : 0;
                     const isExp = isPartnerMoaExpired(p.expirationDate);
                     const moaStatusLabel = isExp ? 'Expired' : 'Active';
@@ -3158,14 +3247,14 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           targetHours,
           pct,
           isClockedInToday,
-          status: hours >= 80 ? 'Completed' : (company && company !== 'Unassigned' ? (isClockedInToday ? 'On Duty' : 'Active Placement') : 'Pending Placement')
+          status: hours >= 80 ? 'Completed' : (isRealCompanyAssignment(company) ? (isClockedInToday ? 'On Duty' : 'Active Placement') : 'Pending Placement')
         };
       });
 
       const totalStudents = students.length;
       const onDutyCount = students.filter(s => s.isClockedInToday).length;
       const completedCount = students.filter(s => s.hours >= 80).length;
-      const placedCount = students.filter(s => s.company && s.company !== 'Unassigned').length;
+      const placedCount = students.filter(s => isRealCompanyAssignment(s.company)).length;
       const emptyMonitoringMsg = 'No learners assigned to you for monitoring yet.';
 
       let initialViewMode = 'table';
@@ -11504,50 +11593,60 @@ window.submitTeacherEditMoa = async function(partnerId) {
   }
 };
 
-window.teacherViewMoaInterns = function(companyName) {
-  const targetNorm = String(companyName || '').toLowerCase().trim();
-  const byName = new Map();
-
-  Object.entries(studentProfiles || {}).forEach(([name, entry]) => {
-    if (!name || isDummyStudent(null, name)) return;
-    const prof = entry?.profile || {};
-    byName.set(name.toLowerCase().trim(), {
-      fullName: name,
-      companyAssignment: prof.company || prof.companyAssignment || '',
-      track: prof.track || prof.strand || 'TVL',
-      section: prof.section || 'Section A',
-      hours: Number(entry?.hours ?? prof.hoursRendered ?? 0) || 0,
-    });
-  });
-
-  if (Array.isArray(window.__teacherLiveStudents)) {
-    window.__teacherLiveStudents.forEach(s => {
-      const sName = String(s.full_name || s.fullName || s.name || '').trim();
-      if (!sName || isDummyStudent(s.username || s.portal_username, sName)) return;
-      byName.set(sName.toLowerCase(), {
-        fullName: sName,
-        companyAssignment: s.company_assignment || s.companyAssignment || '',
-        track: s.track || s.strand || 'TVL',
-        section: s.section || 'Section A',
-        hours: Number(s.hoursRendered ?? s.hours_rendered ?? byName.get(sName.toLowerCase())?.hours ?? 0) || 0,
-      });
-    });
+function renderMoaInternsBodyHtml(assignedList) {
+  if (!Array.isArray(assignedList) || assignedList.length === 0) {
+    return `
+      <div style="text-align:center; padding:32px 16px; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1;">
+        <i class="fa-solid fa-user-slash" style="font-size:28px; color:#94a3b8; margin-bottom:8px;"></i>
+        <p style="margin:0; font-size:15px; color:#64748b; font-weight:600;">No students are currently deployed at this partner establishment.</p>
+      </div>
+    `;
   }
+  return `
+    <div class="teacher-table-wrap" style="max-height:360px; overflow-y:auto;">
+      <table class="teacher-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th>Student Intern</th>
+            <th>Track / Strand</th>
+            <th>Section</th>
+            <th>Hours Rendered</th>
+            <th>Deployment Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${assignedList.map(s => {
+            const sName = s.fullName || s.full_name || s.name || s.username || 'Student';
+            const track = s.track || 'TVL';
+            const sec = s.section || 'Section A';
+            const hrs = s.hours || 0;
+            return `
+              <tr>
+                <td>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <div style="width:30px; height:30px; border-radius:50%; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13.5px;">
+                      ${sanitizeHTML(sName.charAt(0).toUpperCase())}
+                    </div>
+                    <strong style="font-size:14.5px; color:#1e293b;">${sanitizeHTML(sName)}</strong>
+                  </div>
+                </td>
+                <td style="font-size:14px; color:#475569;">${sanitizeHTML(track)}</td>
+                <td style="font-size:14px; color:#475569;">${sanitizeHTML(sec)}</td>
+                <td style="font-size:14px; font-weight:700; color:#0f766e;">${hrs} / 80 hrs</td>
+                <td>
+                  <span class="teacher-badge success" style="font-size:13px;">Active Deployment</span>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
 
-  try {
-    const cachedUsers = JSON.parse(localStorage.getItem('capstone_users') || '[]').filter(u =>
-      String(u.role).toLowerCase() === 'student' && !isDummyStudent(u.username, u.fullName || u.full_name)
-    );
-    cachedUsers.forEach(u => {
-      const sName = String(u.fullName || u.full_name || u.name || u.username || '').trim();
-      if (!sName || byName.has(sName.toLowerCase())) return;
-      byName.set(sName.toLowerCase(), u);
-    });
-  } catch (e) {}
-
-  const assigned = Array.from(byName.values()).filter(s =>
-    String(s.companyAssignment || s.company_assignment || '').toLowerCase().trim() === targetNorm
-  );
+window.teacherViewMoaInterns = function(companyName) {
+  const assigned = getCompanyDeployedInterns(companyName);
 
   const modalHtml = `
     <div style="max-width:720px; padding:6px;">
@@ -11556,56 +11655,13 @@ window.teacherViewMoaInterns = function(companyName) {
           <h4 style="margin:0; font-size:16px; color:#0f172a; font-weight:700;">
             <i class="fa-solid fa-building" style="color:#0d9488; margin-right:6px;"></i> ${sanitizeHTML(companyName)}
           </h4>
-          <span style="font-size:14px; color:#64748b;">Assigned DepEd Senior High School Immersion Trainees (${assigned.length})</span>
+          <span id="teacherMoaInternsModalCount" style="font-size:14px; color:#64748b;">Assigned DepEd Senior High School Immersion Trainees (${assigned.length})</span>
         </div>
       </div>
 
-      ${assigned.length === 0 ? `
-        <div style="text-align:center; padding:32px 16px; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1;">
-          <i class="fa-solid fa-user-slash" style="font-size:28px; color:#94a3b8; margin-bottom:8px;"></i>
-          <p style="margin:0; font-size:15px; color:#64748b; font-weight:600;">No students are currently deployed at this partner establishment.</p>
-        </div>
-      ` : `
-        <div class="teacher-table-wrap" style="max-height:360px; overflow-y:auto;">
-          <table class="teacher-table" style="width:100%;">
-            <thead>
-              <tr>
-                <th>Student Intern</th>
-                <th>Track / Strand</th>
-                <th>Section</th>
-                <th>Hours Rendered</th>
-                <th>Deployment Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${assigned.map(s => {
-                const sName = s.fullName || s.full_name || s.name || s.username;
-                const track = s.track || 'TVL';
-                const sec = s.section || 'Section A';
-                const hrs = s.hours || 0;
-                return `
-                  <tr>
-                    <td>
-                      <div style="display:flex; align-items:center; gap:8px;">
-                        <div style="width:30px; height:30px; border-radius:50%; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13.5px;">
-                          ${sanitizeHTML(sName.charAt(0).toUpperCase())}
-                        </div>
-                        <strong style="font-size:14.5px; color:#1e293b;">${sanitizeHTML(sName)}</strong>
-                      </div>
-                    </td>
-                    <td style="font-size:14px; color:#475569;">${sanitizeHTML(track)}</td>
-                    <td style="font-size:14px; color:#475569;">${sanitizeHTML(sec)}</td>
-                    <td style="font-size:14px; font-weight:700; color:#0f766e;">${hrs} / 80 hrs</td>
-                    <td>
-                      <span class="teacher-badge success" style="font-size:13px;">Active Deployment</span>
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      `}
+      <div id="teacherMoaInternsModalBody">
+        ${renderMoaInternsBodyHtml(assigned)}
+      </div>
 
       <div style="display:flex; justify-content:flex-end; margin-top:16px;">
         <button type="button" class="btn btn-secondary" onclick="closeModal()" style="padding:7px 16px;">Close</button>
@@ -11614,6 +11670,24 @@ window.teacherViewMoaInterns = function(companyName) {
   `;
 
   openModal(`Deployed Interns: ${companyName}`, modalHtml);
+
+  if (companyName) {
+    fetch(getApiEndpoint(`api/students.php?company=${encodeURIComponent(companyName)}&_t=${Date.now()}`))
+      .then(r => r.json())
+      .then(res => {
+        if (!res?.success || !Array.isArray(res.data)) return;
+        const refreshed = getCompanyDeployedInterns(companyName, res.data);
+        const countEl = document.getElementById('teacherMoaInternsModalCount');
+        const bodyEl = document.getElementById('teacherMoaInternsModalBody');
+        if (countEl) {
+          countEl.textContent = `Assigned DepEd Senior High School Immersion Trainees (${refreshed.length})`;
+        }
+        if (bodyEl) {
+          bodyEl.innerHTML = renderMoaInternsBodyHtml(refreshed);
+        }
+      })
+      .catch(() => {});
+  }
 };
 
 window.teacherViewMoaModal = function(partnerId, compNameParam) {

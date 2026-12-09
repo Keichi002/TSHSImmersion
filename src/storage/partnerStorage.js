@@ -61,7 +61,7 @@ export async function getAllPartners(currentUser, force = false) {
 
   const runFetch = (async () => {
     try {
-      const json = await apiRequest(`api/partners.php?actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}`);
+      const json = await apiRequest(`api/partners.php?actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}&_t=${Date.now()}`);
       if (json && json.success && Array.isArray(json.data)) {
         persistPartners(json.data);
         cachedPartnersActor = actorKey;
@@ -87,7 +87,7 @@ export async function getAllPartners(currentUser, force = false) {
 export async function getPartnerById(id, currentUser) {
   const { actorUsername, actorRole } = getActorParams(currentUser);
   try {
-    const json = await apiRequest(`api/partners.php?id=${encodeURIComponent(id)}&actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}`);
+    const json = await apiRequest(`api/partners.php?id=${encodeURIComponent(id)}&actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}&_t=${Date.now()}`);
     if (json && json.success && json.data) return json.data;
   } catch (e) {}
   return findById(getPartners(), id);

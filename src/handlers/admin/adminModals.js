@@ -5,7 +5,7 @@ import {
   openInteractiveModal,
   openConfirmModal,
   openFormModal
-} from './modals/adminBaseModals.js?v=20261209_v38';
+} from './modals/adminBaseModals.js?v=20261210_v51';
 
 import {
   showManagePartner,
@@ -17,10 +17,10 @@ import {
   showAddTrack,
   openAcademicStudentsModal,
   printAcademicAdvisoryList
-} from './modals/adminEntityModals.js?v=20261209_v38';
+} from './modals/adminEntityModals.js?v=20261210_v51';
 
-import './modals/adminMoaModals.js?v=20261209_v38';
-import './modals/adminReportModals.js?v=20261209_v38';
+import './modals/adminMoaModals.js?v=20261210_v51';
+import './modals/adminReportModals.js?v=20261210_v51';
 
 export {
   showToast,
