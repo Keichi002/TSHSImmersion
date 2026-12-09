@@ -611,143 +611,102 @@ function renderDtrVerification(currentUser) {
 
 function renderJournalsAccomplishments(currentUser) {
   if (!currentUser || currentUser.role !== 'supervisor') return '';
-  const tab = supervisorState.journalTab || 'daily';
   const journalYearFilter = String(window.__supervisorJournalYear || supervisorState.journalYearFilter || 'all').trim();
+  const students = Array.isArray(supervisorState.students) ? supervisorState.students : [];
+  const allJournals = Array.isArray(supervisorState.journals) ? supervisorState.journals : [];
+
+  const findStudentRecord = (j) => {
+    const jIdNorm = String(j.studentId || '').replace(/^st-/, '').trim().toLowerCase();
+    const jNameNorm = String(j.studentName || '').trim().toLowerCase();
+    const jUserNorm = String(j.username || '').trim().toLowerCase();
+    return students.find(s =>
+      (j.studentId && String(s.id) === String(j.studentId)) ||
+      (jIdNorm && String(s.dbId || '') === jIdNorm) ||
+      (jUserNorm && String(s.username || '').trim().toLowerCase() === jUserNorm) ||
+      (jNameNorm && String(s.name || '').trim().toLowerCase() === jNameNorm)
+    ) || null;
+  };
+
   const journalYears = collectSchoolYearOptions(
-    [...(supervisorState.journals || []), ...(supervisorState.milestones || [])],
-    item => [item?.schoolYear, item?.entryDate, item?.reportingPeriod]
-  );
-  const filteredJournals = (supervisorState.journals || []).filter(j =>
-    matchesYearFilter(journalYearFilter, j.schoolYear, j.entryDate)
-  );
-  const filteredMilestones = (supervisorState.milestones || []).filter(m =>
-    matchesYearFilter(journalYearFilter, m.schoolYear, m.reportingPeriod)
+    allJournals,
+    item => {
+      const stu = findStudentRecord(item || {});
+      return [item?.schoolYear, item?.entryDate, stu?.schoolYear];
+    }
   );
 
-  const dailyTab = `
-    <section class="supervisor-card">
-      <div class="supervisor-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <h4>${faIcon('book-open', 'solid')} Daily Learning Journals</h4>
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <select id="supervisorJournalYear" class="form-input supervisor-select" onchange="window.supervisorSetJournalYear && window.supervisorSetJournalYear(this.value)" title="Filter by School Year" style="min-width:140px; font-weight:600;">
-            ${renderYearOptionsHtml(journalYears, journalYearFilter, { allLabel: 'All Years', prefix: 'SY ' })}
-          </select>
-          <span class="supervisor-badge supervisor-badge-primary">${filteredJournals.length} Entries</span>
-        </div>
-      </div>
-      <div class="supervisor-journal-grid">
-        ${filteredJournals.length ? filteredJournals.map((journal) => `
-          <article class="supervisor-journal-card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-            <div class="supervisor-journal-head" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9;">
-              <div>
-                <strong style="font-size: 15.5px; color: #0f172a;">${sanitizeHTML(journal.studentName)}</strong>
-                <p class="supervisor-muted" style="margin: 2px 0 0 0; font-size: 13.5px;">Shift Date: ${sanitizeHTML(formatDate(journal.entryDate))}</p>
-              </div>
-              ${renderStatusBadge(journal.status === 'approved' ? 'Approved' : (journal.status === 'reviewed' || journal.guidanceRemarks ? 'Reviewed' : 'Pending'))}
-            </div>
-            <div class="supervisor-journal-body" style="display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; color: #334155;">
-              <p style="margin: 0;"><strong style="color: #0f172a;">${faIcon('list-check', 'solid')} Tasks Completed:</strong> ${sanitizeHTML(journal.tasksCompleted || '—')}</p>
-              <p style="margin: 0;"><strong style="color: #0f172a;">${faIcon('wrench', 'solid')} Skills Applied:</strong> ${sanitizeHTML(journal.skillsApplied || '—')}</p>
-              <p style="margin: 0;"><strong style="color: #0f172a;">${faIcon('lightbulb', 'solid')} Reflective Learning:</strong> ${sanitizeHTML(journal.reflectiveLearning || '—')}</p>
-              ${journal.photoAttachment ? `
-                <div class="supervisor-photo-attachment" style="margin-top: 6px;">
-                  <button class="btn btn-secondary btn-small" type="button" onclick="window.supervisorViewPhoto('${sanitizeHTML(journal.photoAttachment)}', '${sanitizeHTML(journal.studentName)}')">
-                    ${faIcon('image', 'solid')} View Workplace Photo
-                  </button>
-                </div>
-              ` : ''}
-            </div>
-            <div class="supervisor-journal-remarks" style="margin-top: 14px; padding-top: 12px; border-top: 1px solid #f1f5f9;">
-              <label style="font-size: 13.5px; font-weight: 600; color: #475569; display: block; margin-bottom: 6px;">
-                ${faIcon('comment-dots', 'solid')} Supervisor Guidance & Remarks (Optional)
-              </label>
-              <textarea id="journalRemarks-${sanitizeHTML(journal.id)}" class="form-input" rows="2" placeholder="Provide constructive guidance and recommendations..." style="margin-bottom: 8px; font-size: 14px;">${sanitizeHTML(journal.guidanceRemarks || '')}</textarea>
-              <button class="btn btn-primary btn-small" type="button" onclick="window.supervisorSaveJournalRemarks('${sanitizeHTML(journal.id)}')">
-                ${faIcon('paper-plane', 'solid')} Save Remarks
-              </button>
-            </div>
-          </article>
-        `).join('') : `
-          <div style="padding: 40px 20px; text-align: center; background: #fafbfc; border-radius: 10px; border: 1px dashed #cbd5e1; grid-column: 1 / -1;">
-            <div style="width: 48px; height: 48px; border-radius: 50%; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto; font-size: 20px;">
-              ${faIcon('book-open', 'solid')}
-            </div>
-            <h4 style="margin: 0 0 6px 0; font-size: 16px; font-weight: 700; color: #1e293b;">No journal entries submitted by your interns yet.</h4>
-            <p style="margin: 0; font-size: 14.5px; color: #64748b; line-height: 1.5;">
-              When student interns submit daily accomplishment logs and reflective insights, their entries will appear here for review.
-            </p>
-          </div>
-        `}
-      </div>
-    </section>
-  `;
+  const reports = allJournals.map(j => {
+    const stu = findStudentRecord(j);
+    const dayLabel = j.dayNumber ? `Day ${j.dayNumber}` : '';
+    const dateLabel = j.entryDate ? formatDate(j.entryDate) : '';
+    const period = [dayLabel, dateLabel].filter(Boolean).join(' — ') || 'Daily Report';
+    return {
+      id: j.id,
+      dbId: j.dbId,
+      studentName: j.studentName || stu?.name || 'Student',
+      lrn: stu?.lrn || '—',
+      company: j.companyName || stu?.hostCompany || '—',
+      period,
+      tasks: j.tasksCompleted || j.reflectiveLearning || '—',
+      schoolYear: resolveRecordSchoolYear(j.schoolYear, j.entryDate, stu?.schoolYear),
+      entryDate: j.entryDate
+    };
+  });
 
-  const milestoneTab = `
+  const savedSearch = String(window.__supervisorAccompSearch || '');
+  const content = `
     <section class="supervisor-card">
       <div class="supervisor-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <h4>${faIcon('file-lines', 'solid')} Milestone Accomplishment Reports</h4>
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <select id="supervisorMilestoneYear" class="form-input supervisor-select" onchange="window.supervisorSetJournalYear && window.supervisorSetJournalYear(this.value)" title="Filter by School Year" style="min-width:140px; font-weight:600;">
+        <h4>Accomplishment Reports</h4>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <input id="supervisorAccompSearch" class="form-input" type="text" placeholder="Search student or report..." value="${sanitizeHTML(savedSearch)}" oninput="window.supervisorFilterAccomplishments && window.supervisorFilterAccomplishments()" style="height:36px; min-width:200px; font-size:14px;" />
+          <select id="supervisorJournalYear" class="form-input supervisor-select" onchange="window.supervisorSetJournalYear && window.supervisorSetJournalYear(this.value)" title="Filter by School Year" style="height:36px; min-width:140px; font-weight:600;">
             ${renderYearOptionsHtml(journalYears, journalYearFilter, { allLabel: 'All Years', prefix: 'SY ' })}
           </select>
-          <span class="supervisor-badge supervisor-badge-primary">${filteredMilestones.length} Reports</span>
         </div>
       </div>
-      <div class="supervisor-table-wrap">
-        <table class="supervisor-table">
+      <div class="supervisor-table-wrap" style="overflow-x:auto;">
+        <table class="supervisor-table" style="width:100%; border-collapse:collapse;">
           <thead>
             <tr>
-              <th>Student</th>
-              <th>Reporting Period</th>
-              <th>Deliverables Accomplished</th>
-              <th>Approval Status</th>
-              <th>Action</th>
+              <th style="white-space:nowrap;">Student</th>
+              <th style="white-space:nowrap;">Reporting Period</th>
+              <th style="min-width:220px;">Tasks Accomplished</th>
+              <th style="white-space:nowrap;">Actions</th>
             </tr>
           </thead>
-          <tbody>
-            ${filteredMilestones.length ? filteredMilestones.map((milestone) => `
-              <tr>
-                <td><strong>${sanitizeHTML(milestone.studentName)}</strong></td>
-                <td>${sanitizeHTML(milestone.reportingPeriod)}</td>
-                <td>${sanitizeHTML(milestone.deliverables || '—')}</td>
-                <td>${renderStatusBadge(milestone.status)}</td>
-                <td>
-                  ${milestone.status === 'Pending Review' ? `
-                    <button class="btn btn-primary btn-small" type="button" onclick="window.supervisorApproveMilestone('${sanitizeHTML(milestone.id)}')">${faIcon('circle-check', 'solid')} Approve</button>
-                  ` : `<span class="supervisor-muted">${faIcon('circle-check', 'solid')} Approved</span>`}
-                </td>
-              </tr>
-            `).join('') : `
-              <tr>
-                <td colspan="5" class="supervisor-empty-cell" style="padding: 36px 20px; text-align: center;">
-                  <div style="max-width: 460px; margin: 0 auto;">
-                    <div style="width: 48px; height: 48px; border-radius: 50%; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto; font-size: 20px;">
-                      ${faIcon('file-lines', 'solid')}
+          <tbody id="supervisorAccompTableBody">
+            ${reports.length > 0 ? reports.map(report => {
+              const rYear = String(report.schoolYear || '').toLowerCase();
+              const yearVisible = matchesYearFilter(journalYearFilter, report.schoolYear, report.entryDate);
+              const q = savedSearch.trim().toLowerCase();
+              const searchVisible = !q || `${report.studentName} ${report.lrn} ${report.period} ${report.tasks}`.toLowerCase().includes(q);
+              const visible = yearVisible && searchVisible;
+              const safeReportId = sanitizeHTML(String(report.id));
+              return `
+                <tr class="supervisor-accomp-row" data-year="${sanitizeHTML(rYear)}" ${visible ? '' : 'style="display:none;"'}>
+                  <td style="white-space:nowrap;">
+                    <strong>${sanitizeHTML(report.studentName)}</strong>
+                    <div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${sanitizeHTML(report.lrn || '—')}</span></div>
+                  </td>
+                  <td style="white-space:nowrap;">${sanitizeHTML(report.period)}</td>
+                  <td style="max-width:360px; white-space:normal; word-break:break-word; line-height:1.45;">${sanitizeHTML(report.tasks)}</td>
+                  <td style="white-space:nowrap;">
+                    <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:nowrap;">
+                      <button class="btn btn-secondary btn-small" type="button" onclick="window.supervisorViewAccomplishmentReport('${safeReportId}')">View</button>
                     </div>
-                    <h4 style="margin: 0 0 6px 0; font-size: 16px; font-weight: 700; color: #1e293b;">No milestone reports submitted by your interns yet.</h4>
-                    <p style="margin: 0; font-size: 14.5px; color: #64748b; line-height: 1.5;">
-                      Milestone deliverable summaries submitted across work immersion periods will appear here.
-                    </p>
-                  </div>
-                </td>
+                  </td>
+                </tr>
+              `;
+            }).join('') : `
+              <tr>
+                <td colspan="4" class="supervisor-empty-cell" style="text-align:center; padding:28px; color:#94a3b8;">No accomplishment reports submitted yet.</td>
               </tr>
             `}
           </tbody>
         </table>
       </div>
     </section>
-  `;
-
-  const content = `
-    <div class="supervisor-module-nav" role="tablist" aria-label="Accomplishment Report navigation" style="display: flex; gap: 8px; margin-bottom: 16px;">
-      <button class="supervisor-module-nav-pill ${tab === 'daily' ? 'active' : ''}" type="button" onclick="window.supervisorSetJournalTab('daily')">
-        ${faIcon('book-open', 'solid')} Daily Learning Journals
-      </button>
-      <button class="supervisor-module-nav-pill ${tab === 'milestones' ? 'active' : ''}" type="button" onclick="window.supervisorSetJournalTab('milestones')">
-        ${faIcon('file-lines', 'solid')} Milestone Accomplishments
-      </button>
-    </div>
-    ${tab === 'daily' ? dailyTab : milestoneTab}
   `;
   return renderSectionShell('Accomplishment Report', currentUser.config.sections?.['Accomplishment Report']?.intro || currentUser.config.sections?.['Journals & Accomplishments']?.intro || '', content);
 }

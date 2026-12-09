@@ -355,35 +355,52 @@ window.handleStudentJournalSubmit = async function(event) {
 
 window.viewStudentReport = function(reportId) {
   if (!currentUser || currentUser.role !== 'student') return;
-  const report = (studentReports || []).find((item) => item.id === reportId);
+  const liveReports = Array.isArray(studentState.reports) ? studentState.reports : (Array.isArray(studentReports) ? studentReports : []);
+  const report = liveReports.find((item) => item && String(item.id) === String(reportId));
   if (!report) {
     showToast('Journal entry not found.', 'error');
     return;
   }
-  studentJournalEditId = reportId;
+  studentJournalEditId = report.id;
   studentJournalView = 'view';
+  studentState.journalEditId = report.id;
+  studentState.journalView = 'view';
+  if (!studentState.moduleViews) studentState.moduleViews = {};
+  studentState.moduleViews['Accomplishment Report'] = 'view';
+  studentModuleViews['Accomplishment Report'] = 'view';
+  studentState.moduleViews['Reports'] = 'view';
+  studentModuleViews['Reports'] = 'view';
   renderWorkspace();
 };
 window.editStudentReport = function(reportId) {
   if (!currentUser || currentUser.role !== 'student') return;
-  const report = (studentReports || []).find((item) => item.id === reportId);
+  const liveReports = Array.isArray(studentState.reports) ? studentState.reports : (Array.isArray(studentReports) ? studentReports : []);
+  const report = liveReports.find((item) => item && String(item.id) === String(reportId));
   if (!report) {
     showToast('Journal entry not found.', 'error');
     return;
   }
-  if (String(report.status || '').toLowerCase() !== 'pending' && String(report.status || '').toLowerCase() !== 'submitted' && String(report.status || '').toLowerCase() !== 'returned') {
-    showToast('You can only edit entries that are still pending review.', 'warning');
-    return;
-  }
-  studentJournalEditId = reportId;
+  studentJournalEditId = report.id;
   studentJournalDraft = report;
   studentJournalView = 'add';
+  studentState.journalEditId = report.id;
+  studentState.journalDraft = report;
+  studentState.journalView = 'add';
+  if (!studentState.moduleViews) studentState.moduleViews = {};
+  studentState.moduleViews['Accomplishment Report'] = 'add';
+  studentModuleViews['Accomplishment Report'] = 'add';
+  studentState.moduleViews['Reports'] = 'add';
+  studentModuleViews['Reports'] = 'add';
   renderWorkspace();
 };
 
 window.printStudentJournal = function(reportId) {
-  const report = (studentReports || []).find((item) => item.id === reportId);
-  if (!report) return;
+  const liveReports = Array.isArray(studentState.reports) ? studentState.reports : (Array.isArray(studentReports) ? studentReports : []);
+  const report = liveReports.find((item) => item && String(item.id) === String(reportId));
+  if (!report) {
+    showToast('Journal entry not found.', 'error');
+    return;
+  }
   const printWindow = window.open('', '_blank');
   if (!printWindow) return;
   printWindow.document.write(`<html><body><h2>Journal Entry</h2><p>Date: ${report.date}</p><p>Hours: ${report.hoursRendered || 0}h</p><p>${(report.activitySummary || report.dailyActivity || '').replace(/\n/g, '<br>')}</p></body></html>`);
