@@ -37,49 +37,23 @@ import {
   getTeacherAdvisoryStudentNames
 } from '../teacherData.js?v=20261208_v18';
 import { BRIDGE_EVENTS, emitBridgeEvent } from '../../../storage/connectivityBridge.js';
+import { findJournalById, formatJournalPeriod, openAccomplishmentDetailModal } from '../../../utils/journalView.js?v=20261209_v1';
 
 export function initTeacherJournalActions() {
 
 window.viewTeacherJournalDetails = function(studentName, journalIndex, journalId) {
   const journals = getTeacherJournals();
-  const j = journals.find(x => String(x.id) === String(journalId)) || journals[journalIndex] || {};
-  const statusBadge = j.status === 'approved' ? 'success' : j.status === 'returned' ? 'warning' : 'info';
-
-  openModal(`Journal Details — ${sanitizeHTML(studentName)}`, `
-    <div class="space-y-4" style="padding:8px; max-width:600px;">
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; background:#f8fafc; padding:12px; border-radius:8px; font-size:13px;">
-        <div><span style="color:#64748b;">Student</span><br><strong>${sanitizeHTML(j.studentName || studentName)}</strong></div>
-        <div><span style="color:#64748b;">Journal Date</span><br><strong>${sanitizeHTML(j.date || '—')}</strong></div>
-        <div><span style="color:#64748b;">Company</span><br><strong>${sanitizeHTML(j.companyName || '—')}</strong></div>
-        <div><span style="color:#64748b;">Status</span><br><span class="teacher-badge ${statusBadge}" style="font-size:11px;">${sanitizeHTML(j.status || 'pending')}</span></div>
-      </div>
-
-      <div style="font-size:13px;">
-        <p style="font-weight:600; margin:0 0 4px 0;">Tasks Completed</p>
-        <p style="margin:0; color:#374151; background:#f1f5f9; padding:10px; border-radius:6px; line-height:1.5;">${sanitizeHTML(j.tasksCompleted || '—')}</p>
-      </div>
-      <div style="font-size:13px;">
-        <p style="font-weight:600; margin:0 0 4px 0;">Skills Applied</p>
-        <p style="margin:0; color:#374151; background:#f1f5f9; padding:10px; border-radius:6px; line-height:1.5;">${sanitizeHTML(j.skillsApplied || '—')}</p>
-      </div>
-      <div style="font-size:13px;">
-        <p style="font-weight:600; margin:0 0 4px 0;">Reflection</p>
-        <p style="margin:0; color:#374151; background:#f1f5f9; padding:10px; border-radius:6px; line-height:1.5;">${sanitizeHTML(j.reflection || '—')}</p>
-      </div>
-      <div style="font-size:13px;">
-        <p style="font-weight:600; margin:0 0 4px 0;">Supervisor Remarks</p>
-        <p style="margin:0; color:#374151; background:#f1f5f9; padding:10px; border-radius:6px; line-height:1.5;">${sanitizeHTML(j.supervisorRemarks || '—')}</p>
-      </div>
-      <div style="font-size:13px;">
-        <p style="font-weight:600; margin:0 0 4px 0;">Teacher Remarks</p>
-        <p style="margin:0; color:#374151; background:#f1f5f9; padding:10px; border-radius:6px; line-height:1.5;">${sanitizeHTML(j.teacherRemarks || 'Not yet reviewed')}</p>
-      </div>
-
-      <div style="display:flex; justify-content:flex-end; margin-top:8px;">
-        <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
-      </div>
-    </div>
-  `);
+  const j = findJournalById(journals, journalId) || journals[journalIndex] || {};
+  openAccomplishmentDetailModal({
+    studentName: j.studentName || studentName,
+    lrn: j.lrn || '—',
+    company: j.companyName || '—',
+    period: formatJournalPeriod(j),
+    tasks: j.tasksCompleted || '—',
+    skills: j.skillsApplied || '',
+    reflection: j.reflection || '',
+    remarks: j.teacherRemarks || j.supervisorRemarks || ''
+  });
 };
 
 window.approveTeacherJournal = function(studentName, journalIndex, journalId) {
@@ -225,23 +199,22 @@ window.reviseTeacherJournal = function(studentName, journalIndex, journalId) {
 window.viewAccomplishmentReport = function(reportId) {
   const displayed = Array.isArray(window.__teacherDisplayedAccomplishments) ? window.__teacherDisplayedAccomplishments : [];
   const reports = [...displayed, ...getTeacherAccomplishments()];
-  let report = reports.find(r => String(r.id) === String(reportId));
+  let report = findJournalById(reports, reportId);
   if (!report && String(reportId || '').startsWith('journal-')) {
     const jId = String(reportId).replace(/^journal-/, '');
-    const j = (typeof getTeacherJournals === 'function' ? getTeacherJournals() : []).find(x => String(x.id) === jId);
+    const j = findJournalById(typeof getTeacherJournals === 'function' ? getTeacherJournals() : [], jId);
     if (j) {
       report = {
         id: reportId,
         journalId: j.id,
-        fromJournal: true,
         studentName: j.studentName,
         lrn: '—',
-        period: [j.dayNumber ? `Day ${j.dayNumber}` : '', j.date || ''].filter(Boolean).join(' — ') || 'Daily Report',
+        company: j.companyName || '',
+        period: formatJournalPeriod(j),
         tasks: j.tasksCompleted || j.reflection || '—',
-        skillsApplied: j.skillsApplied || '',
+        skills: j.skillsApplied || '',
         reflection: j.reflection || '',
         version: 'v1',
-        status: j.status || 'pending',
         remarks: j.teacherRemarks || j.supervisorRemarks || ''
       };
     }
@@ -251,61 +224,10 @@ window.viewAccomplishmentReport = function(reportId) {
     showToast('Accomplishment report record could not be found.', 'warning');
     return;
   }
-
-  const statusRaw = String(report.status || 'pending').toLowerCase();
-  const statusLabel = statusRaw === 'approved' ? 'Approved' : (statusRaw === 'returned' ? 'Needs Revision' : 'Pending Review');
-  const badgeClass = statusRaw === 'approved' ? 'success' : (statusRaw === 'returned' ? 'danger' : 'warning');
-  const safeId = sanitizeHTML(String(report.id));
-
-  openModal(`Accomplishment Report — ${sanitizeHTML(report.studentName || 'Student')}`, `
-    <div class="teacher-accomplishment-detail-modal">
-      <div class="tad-hero">
-        <div>
-          <h4 class="tad-period-title">${sanitizeHTML(report.period || 'Milestone Accomplishment')}</h4>
-          <div class="tad-meta-chips">
-            <span class="tad-meta-chip"><i class="fa-solid fa-user-graduate" style="color:var(--c-info, #2563eb);"></i> <strong>${sanitizeHTML(report.studentName || '—')}</strong></span>
-            <span class="tad-meta-chip"><i class="fa-solid fa-id-card" style="color:var(--c-text-muted, #64748b);"></i> LRN: <strong>${sanitizeHTML(report.lrn || '—')}</strong></span>
-            ${report.version ? `<span class="tad-meta-chip"><i class="fa-solid fa-code-branch" style="color:var(--c-text-muted, #64748b);"></i> ${sanitizeHTML(report.version)}</span>` : ''}
-          </div>
-        </div>
-        <span class="teacher-badge ${badgeClass}" style="font-size:12.5px; padding:4px 12px;">${statusLabel}</span>
-      </div>
-
-      <div class="tad-section">
-        <p class="tad-section-label"><i class="fa-solid fa-list-check" style="color:var(--c-info, #2563eb);"></i> Summary of Tasks Accomplished</p>
-        <p class="tad-section-box">${sanitizeHTML(report.tasks || '—')}</p>
-      </div>
-
-      ${report.skillsApplied ? `
-        <div class="tad-section">
-          <p class="tad-section-label"><i class="fa-solid fa-screwdriver-wrench" style="color:#10b981;"></i> Skills Applied</p>
-          <p class="tad-section-box is-skills">${sanitizeHTML(report.skillsApplied)}</p>
-        </div>
-      ` : ''}
-
-      ${report.reflection && report.reflection !== report.tasks ? `
-        <div class="tad-section">
-          <p class="tad-section-label"><i class="fa-solid fa-lightbulb" style="color:#8b5cf6;"></i> Reflection &amp; Insights</p>
-          <p class="tad-section-box is-reflection">${sanitizeHTML(report.reflection)}</p>
-        </div>
-      ` : ''}
-
-      <div class="tad-section">
-        <p class="tad-section-label"><i class="fa-solid fa-comment-dots" style="color:#f59e0b;"></i> Coordinator Remarks</p>
-        <p class="tad-section-box is-remarks">${sanitizeHTML(report.remarks || 'No remarks yet.')}</p>
-      </div>
-
-      <div class="tad-footer">
-        <div class="tad-footer-actions" style="display:flex; gap:8px; flex-wrap:wrap;">
-          ${statusRaw !== 'approved' ? `
-            <button type="button" class="btn btn-primary btn-small" onclick="closeModal(); window.approveAccomplishmentReport('${safeId}')"><i class="fa-solid fa-check"></i> Approve</button>
-            <button type="button" class="btn btn-secondary btn-small" onclick="closeModal(); window.reviseAccomplishmentReport('${safeId}')"><i class="fa-solid fa-rotate-left"></i> Request Revision</button>
-          ` : ''}
-        </div>
-        <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
-      </div>
-    </div>
-  `);
+  openAccomplishmentDetailModal({
+    ...report,
+    period: report.period || formatJournalPeriod(report)
+  });
 };
 
 window.approveAccomplishmentReport = function(reportId) {

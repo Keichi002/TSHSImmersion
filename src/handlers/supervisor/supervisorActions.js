@@ -14,7 +14,7 @@ import {
   getRecentActivity,
   getSupervisorKpis
 } from '../../storage/supervisorStorage.js?v=20261208_v3';
-import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261208_v14';
+import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261209_v2';
 import {
   renderSectionShell,
   renderKpiCard,
@@ -25,9 +25,9 @@ import {
   getDtrForStudent,
   getJournalsForStudent,
   getMilestonesForStudent
-} from './supervisorSections.js?v=20261208_v14';
+} from './supervisorSections.js?v=20261209_v2';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
-import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261208_v14';
+import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261209_v2';
 import { matchesYearFilter } from '../../utils/yearFilter.js?v=20261207_v24';
 import { getMoaSubmissions, receiveMoaSubmission } from '../../storage/moaStorage.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
@@ -38,6 +38,7 @@ import {
   notifySupervisorEvalSealed,
   syncStudentHoursCache
 } from '../../storage/connectivityBridge.js';
+import { findJournalById, formatJournalPeriod, openAccomplishmentDetailModal } from '../../utils/journalView.js?v=20261209_v1';
 
 
 let isSyncingSupervisorData = false;
@@ -183,20 +184,10 @@ function openStudentDossier(studentId) {
         </div>
 
         <div class="supervisor-dossier-section">
-          <h5>${faIcon('book-open', 'solid')} Journal Progress</h5>
+          <h5>${faIcon('book-open', 'solid')} Accomplishment Reports</h5>
           <div class="supervisor-detail-list">
             <div><span>Total Journal Entries</span><strong>${journals.length}</strong></div>
-            <div><span>Reviewed</span><strong>${journals.filter((j) => j.status === 'reviewed').length}</strong></div>
-            <div><span>Pending Review</span><strong>${journals.filter((j) => j.status === 'pending').length}</strong></div>
-          </div>
-        </div>
-
-        <div class="supervisor-dossier-section">
-          <h5>${faIcon('file-lines', 'solid')} Milestone Reports</h5>
-          <div class="supervisor-detail-list">
-            <div><span>Total Reports</span><strong>${milestones.length}</strong></div>
-            <div><span>Approved</span><strong>${milestones.filter((m) => m.status === 'Approved').length}</strong></div>
-            <div><span>Pending Review</span><strong>${milestones.filter((m) => m.status === 'Pending Review').length}</strong></div>
+            <div><span>Total Milestone Reports</span><strong>${milestones.length}</strong></div>
           </div>
         </div>
 
@@ -903,6 +894,65 @@ window.supervisorSetJournalYear = function (yearVal) {
   window.__supervisorJournalYear = yearVal || 'all';
   supervisorState.journalYearFilter = yearVal || 'all';
   refreshSupervisorWorkspace(window.__supervisorActiveSection || 'Accomplishment Report');
+};
+
+window.supervisorFilterAccomplishments = function () {
+  const searchEl = document.getElementById('supervisorAccompSearch');
+  const yearEl = document.getElementById('supervisorJournalYear');
+  const query = String(searchEl?.value || '').trim().toLowerCase();
+  window.__supervisorAccompSearch = searchEl?.value || '';
+  const yearVal = String(yearEl?.value || window.__supervisorJournalYear || supervisorState.journalYearFilter || 'all').trim().toLowerCase();
+
+  document.querySelectorAll('#supervisorAccompTableBody tr.supervisor-accomp-row').forEach((tr) => {
+    const ry = String(tr.getAttribute('data-year') || '').toLowerCase();
+    const rt = String(tr.textContent || '').toLowerCase();
+    tr.style.display = ((!query || rt.includes(query)) && matchesYearFilter(yearVal, ry)) ? '' : 'none';
+  });
+};
+
+window.supervisorViewAccomplishmentReport = function (journalId) {
+  const j = findJournalById(supervisorState.journals, journalId);
+  if (!j) {
+    showToast('Accomplishment report record could not be found.', 'warning');
+    return;
+  }
+
+  const students = Array.isArray(supervisorState.students) ? supervisorState.students : [];
+  const jIdNorm = String(j.studentId || '').replace(/^st-/, '').trim().toLowerCase();
+  const jNameNorm = String(j.studentName || '').trim().toLowerCase();
+  const jUserNorm = String(j.username || '').trim().toLowerCase();
+  const stu = students.find((s) =>
+    (j.studentId && String(s.id) === String(j.studentId)) ||
+    (jIdNorm && String(s.dbId || '') === jIdNorm) ||
+    (jUserNorm && String(s.username || '').trim().toLowerCase() === jUserNorm) ||
+    (jNameNorm && String(s.name || '').trim().toLowerCase() === jNameNorm)
+  ) || null;
+
+  const studentName = j.studentName || stu?.name || 'Student';
+  const formatSupDate = (val) => {
+    if (!val) return '';
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? String(val) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+  const photoLabel = Array.isArray(j.photoAttachment)
+    ? j.photoAttachment.filter(Boolean).join(', ')
+    : String(j.photoAttachment || '').trim();
+  const escAttr = (val) => sanitizeHTML(String(val || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+  const photoOnClick = photoLabel
+    ? `window.supervisorViewPhoto('${escAttr(photoLabel)}', '${escAttr(studentName)}')`
+    : '';
+
+  openAccomplishmentDetailModal({
+    studentName,
+    lrn: stu?.lrn || '—',
+    company: j.companyName || stu?.hostCompany || '—',
+    hoursRendered: j.hoursRendered,
+    period: formatJournalPeriod(j, formatSupDate),
+    tasks: j.tasksCompleted || j.reflectiveLearning || '—',
+    skills: j.skillsApplied || '',
+    reflection: j.reflectiveLearning || '',
+    remarks: j.guidanceRemarks || j.teacherRemarks || ''
+  }, { photoOnClick, photoLabel });
 };
 
 window.supervisorSetEvalYear = function (yearVal) {

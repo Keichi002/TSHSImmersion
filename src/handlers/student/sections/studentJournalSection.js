@@ -30,6 +30,7 @@ import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
 import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261208_v14';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20260922_v1';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20260922_v1';
+import { findJournalById } from '../../../utils/journalView.js?v=20261209_v1';
 
 export function renderStudentReports(ctx = {}) {
   const currentUser = ctx.currentUser || window.currentUser || {};
@@ -64,9 +65,8 @@ export function renderStudentReports(ctx = {}) {
       const filteredEntries = journalEntries.filter((entry) => {
         const query = studentJournalSearch.trim().toLowerCase();
         const matchesQuery = !query || String(entry.activitySummary || entry.dailyActivity || entry.summary || '').toLowerCase().includes(query) || String(entry.date || '').includes(query);
-        const matchesStatus = studentJournalStatusFilter === 'all' || String(entry.status || 'pending').toLowerCase() === studentJournalStatusFilter;
         const matchesDate = !studentJournalDateFilter || String(entry.date || '') === studentJournalDateFilter;
-        return matchesQuery && matchesStatus && matchesDate;
+        return matchesQuery && matchesDate;
       }).sort((a, b) => {
         if (studentJournalSort === 'oldest') return new Date(a.date || 0) - new Date(b.date || 0);
         if (studentJournalSort === 'hours') return (Number(b.hoursRendered) || 0) - (Number(a.hoursRendered) || 0);
@@ -74,15 +74,15 @@ export function renderStudentReports(ctx = {}) {
       });
       const pageSize = 6;
       const totalPages = Math.max(1, Math.ceil(filteredEntries.length / pageSize));
-      if (studentJournalPage > totalPages) studentJournalPage = totalPages;
-      const startIndex = (studentJournalPage - 1) * pageSize;
+      const activePage = Math.min(studentJournalPage, totalPages);
+      const startIndex = (activePage - 1) * pageSize;
       const pageEntries = filteredEntries.slice(startIndex, startIndex + pageSize);
       const stats = getJournalStats(journalEntries);
+      const company = currentUser.config?.sections?.Profile?.company || currentUser.config?.sections?.Dashboard?.assignedIndustry || 'Not assigned';
 
       if (studentJournalView === 'add') {
-        const entry = studentJournalEditId ? journalEntries.find((item) => item.id === studentJournalEditId) : null;
+        const entry = studentJournalEditId ? findJournalById(journalEntries, studentJournalEditId) : null;
         const draft = studentJournalDraft || entry || {};
-        const company = currentUser.config?.sections?.Profile?.company || currentUser.config?.sections?.Dashboard?.assignedIndustry || 'Not assigned';
         const defaultDate = draft.date || getLocalDateYYYYMMDD();
         const shiftInfo = resolveAttendanceShiftInfo(studentAttendanceRecords, studentOpenAttendance, defaultDate);
         const isShiftFinished = shiftInfo.isShiftFinished;
@@ -192,7 +192,7 @@ export function renderStudentReports(ctx = {}) {
           </div>
         `;
       } else if (studentJournalView === 'view') {
-        const entry = journalEntries.find((item) => item.id === studentJournalEditId) || null;
+        const entry = findJournalById(journalEntries, studentJournalEditId);
         html += `
           <div class="journal-shell">
             <div class="journal-page-header">
@@ -208,7 +208,6 @@ export function renderStudentReports(ctx = {}) {
               <div class="journal-view-card">
                 <div class="section-heading-row">
                   <h4>${sanitizeHTML(formatDate(entry.date))}</h4>
-                  <span class="student-badge ${getJournalStatusBadge(entry.status)}">${sanitizeHTML(getJournalStatusLabel(entry.status))}</span>
                 </div>
                 <div class="details-list">
                   <div class="detail-item"><dt>Company / Partner</dt><dd>${sanitizeHTML(entry.company || company || 'Not assigned')}</dd></div>
@@ -220,7 +219,7 @@ export function renderStudentReports(ctx = {}) {
                   <div class="detail-item"><dt>Problems Encountered</dt><dd>${sanitizeHTML(entry.problemsEncountered || 'None listed')}</dd></div>
                   <div class="detail-item"><dt>Solutions Applied</dt><dd>${sanitizeHTML(entry.solutionsApplied || 'None listed')}</dd></div>
                   <div class="detail-item" style="background: #f0fdf4; border-radius: 6px; padding: 10px; margin: 6px 0;"><dt style="color: #15803d; font-weight: 700;">Learner's Reflection</dt><dd style="color: #166534; font-weight: 500;">${sanitizeHTML(entry.reflection || 'No reflection recorded.')}</dd></div>
-                  <div class="detail-item"><dt>Teacher / Supervisor Remarks</dt><dd>${sanitizeHTML(entry.remarks || entry.supervisorRemarks || 'No remarks yet')}</dd></div>
+                  <div class="detail-item"><dt>Teacher / Supervisor Remarks</dt><dd>${sanitizeHTML(entry.remarks || entry.teacherRemarks || entry.supervisorRemarks || 'No remarks yet')}</dd></div>
                   <div class="detail-item"><dt>Attachments</dt><dd>${sanitizeHTML((entry.attachments || []).join(', ') || 'No attachments')}</dd></div>
                 </div>
               </div>
@@ -237,7 +236,7 @@ export function renderStudentReports(ctx = {}) {
                   <span class="student-badge student-badge-info" style="font-weight:700;">Active Immersion: Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} of 10</span>
                 </div>
                 <h3 style="margin:4px 0 2px 0;">Daily Accomplishment Journal</h3>
-                <p class="muted">Track work immersion activities, approvals, and rendered hours for your active immersion shift.</p>
+                <p class="muted">Track your daily work immersion activities and rendered hours for your active immersion shift.</p>
               </div>
             </div>
             ${moduleSubnav}
@@ -274,7 +273,6 @@ export function renderStudentReports(ctx = {}) {
                   const isFuture = d > curDay;
                   const entry = journalEntries.find(j => Number(j.dayNumber || j.day_number) === d) || null;
                   const hasEntry = Boolean(entry && (entry.status === 'submitted' || entry.status === 'approved' || entry.activitySummary || entry.dailyActivity));
-                  const isVerified = Boolean(entry && (entry.status === 'approved' || entry.status === 'Approved'));
 
                   let border = '#e2e8f0';
                   let bg = '#f8fafc';
@@ -284,12 +282,10 @@ export function renderStudentReports(ctx = {}) {
 
                   if (isPast) {
                     if (hasEntry) {
-                      border = isVerified ? '#10b981' : '#3b82f6';
-                      bg = isVerified ? '#f0fdf4' : '#eff6ff';
-                      textColor = isVerified ? '#15803d' : '#1d4ed8';
-                      icon = isVerified 
-                        ? '<i class="fa-solid fa-check" style="font-size:13px; color:#10b981;"></i>' 
-                        : '<i class="fa-solid fa-file-lines" style="font-size:13px; color:#2563eb;"></i>';
+                      border = '#10b981';
+                      bg = '#f0fdf4';
+                      textColor = '#15803d';
+                      icon = '<i class="fa-solid fa-check" style="font-size:13px; color:#10b981;"></i>';
                       subtext = 'Submitted';
                     } else {
                       border = '#f59e0b';
@@ -324,18 +320,11 @@ export function renderStudentReports(ctx = {}) {
             <div class="journal-stats-grid">
               <div class="journal-stat-card"><strong>Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1}</strong><span>Current Immersion Day</span></div>
               <div class="journal-stat-card"><strong>${stats.total} / 10</strong><span>Journal Days Logged</span></div>
-              <div class="journal-stat-card"><strong>${stats.approved}</strong><span>Approved Entries</span></div>
+              <div class="journal-stat-card"><strong>${journalEntries.length}</strong><span>Submitted Entries</span></div>
               <div class="journal-stat-card"><strong>${stats.hours}h</strong><span>Total Hours Rendered</span></div>
             </div>
             <div class="journal-toolbar">
               <input id="studentJournalSearch" type="text" class="form-input" placeholder="Search by activity or date" value="${sanitizeHTML(studentJournalSearch)}" />
-              <select id="studentJournalStatus" class="form-input">
-                <option value="all" ${studentJournalStatusFilter === 'all' ? 'selected' : ''}>All statuses</option>
-                <option value="approved" ${studentJournalStatusFilter === 'approved' ? 'selected' : ''}>Approved</option>
-                <option value="pending" ${studentJournalStatusFilter === 'pending' ? 'selected' : ''}>Pending</option>
-                <option value="returned" ${studentJournalStatusFilter === 'returned' ? 'selected' : ''}>Returned</option>
-                <option value="rejected" ${studentJournalStatusFilter === 'rejected' ? 'selected' : ''}>Rejected</option>
-              </select>
               <input id="studentJournalDate" type="date" class="form-input" value="${sanitizeHTML(studentJournalDateFilter)}" />
               <select id="studentJournalSort" class="form-input">
                 <option value="newest" ${studentJournalSort === 'newest' ? 'selected' : ''}>Newest first</option>
@@ -353,7 +342,6 @@ export function renderStudentReports(ctx = {}) {
                     <th class="table-header">Time Out</th>
                     <th class="table-header">Hours</th>
                     <th class="table-header">Activity Summary</th>
-                    <th class="table-header">Status</th>
                     <th class="table-header">Remarks</th>
                     <th class="table-header">Actions</th>
                   </tr>
@@ -367,25 +355,23 @@ export function renderStudentReports(ctx = {}) {
                       <td class="table-cell">${sanitizeHTML(entry.timeOut || '—')}</td>
                       <td class="table-cell">${sanitizeHTML(String(entry.hoursRendered || 0))}h</td>
                       <td class="table-cell">${sanitizeHTML(entry.activitySummary || entry.dailyActivity || entry.summary || 'No summary')}</td>
-                      <td class="table-cell"><span class="student-badge ${getJournalStatusBadge(entry.status)}">${sanitizeHTML(getJournalStatusLabel(entry.status))}</span></td>
-                      <td class="table-cell">${sanitizeHTML(entry.remarks || 'No remarks yet')}</td>
+                      <td class="table-cell">${sanitizeHTML(entry.remarks || entry.teacherRemarks || entry.supervisorRemarks || 'No remarks yet')}</td>
                       <td class="table-cell">
                         <div class="document-action-group">
-                          <button class="btn btn-secondary btn-small" type="button" onclick="window.viewStudentReport('${entry.id}')">View</button>
-                          ${String(entry.status || 'pending').toLowerCase() === 'pending' ? `<button class="btn btn-primary btn-small" type="button" onclick="window.editStudentReport('${entry.id}')">Edit</button>` : ''}
-                          <button class="btn btn-secondary btn-small" type="button" onclick="window.printStudentJournal('${entry.id}')">Print</button>
+                          <button class="btn btn-secondary btn-small" type="button" onclick="window.viewStudentReport('${sanitizeHTML(String(entry.id))}')">View</button>
+                          <button class="btn btn-secondary btn-small" type="button" onclick="window.printStudentJournal('${sanitizeHTML(String(entry.id))}')">Print</button>
                         </div>
                       </td>
                     </tr>
-                  `).join('') : '<tr class="table-row"><td class="table-cell" colspan="9"><div class="student-empty-state"><strong>No journal entries found.</strong><p>Start by adding your first daily journal entry.</p></div></td></tr>'}
+                  `).join('') : '<tr class="table-row"><td class="table-cell" colspan="8"><div class="student-empty-state"><strong>No journal entries found.</strong><p>Start by adding your first daily journal entry.</p></div></td></tr>'}
                 </tbody>
               </table>
             </div>
             <div class="student-pagination">
-              <span>Page ${studentJournalPage} of ${totalPages}</span>
+              <span>Page ${activePage} of ${totalPages}</span>
               <div class="student-pagination-actions">
-                <button class="btn btn-secondary btn-small" type="button" ${studentJournalPage <= 1 ? 'disabled' : ''} onclick="window.changeStudentJournalPage(${studentJournalPage - 1})">Previous</button>
-                <button class="btn btn-primary btn-small" type="button" ${studentJournalPage >= totalPages ? 'disabled' : ''} onclick="window.changeStudentJournalPage(${studentJournalPage + 1})">Next</button>
+                <button class="btn btn-secondary btn-small" type="button" ${activePage <= 1 ? 'disabled' : ''} onclick="window.changeStudentJournalPage(${activePage - 1})">Previous</button>
+                <button class="btn btn-primary btn-small" type="button" ${activePage >= totalPages ? 'disabled' : ''} onclick="window.changeStudentJournalPage(${activePage + 1})">Next</button>
               </div>
             </div>
           </div>
