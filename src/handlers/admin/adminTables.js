@@ -14,7 +14,7 @@ import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../utils/icons.js';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261208_v6';
 import { purgeLocalStudentCaches } from '../../utils/studentBulkCleanup.js';
-import { BRIDGE_EVENTS, emitBridgeEvent } from '../../storage/connectivityBridge.js';
+import { BRIDGE_EVENTS, emitBridgeEvent } from '../../storage/connectivityBridge.js?v=20261209_v29';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,

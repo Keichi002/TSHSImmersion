@@ -45,7 +45,7 @@ import {
   getTeacherStudentRenderedHours,
   isMonitorRoleUser
 } from './teacherData.js?v=20261209_v23';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261209_v23';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261209_v29';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261208_v14';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v1';
@@ -53,7 +53,7 @@ import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
   notifyTeacherEvalSubmitted
-} from '../../storage/connectivityBridge.js';
+} from '../../storage/connectivityBridge.js?v=20261209_v29';
 import { findJournalById, formatJournalPeriod, renderAccomplishmentTable, openAccomplishmentDetailModal } from '../../utils/journalView.js?v=20261209_v2';
 import {
   collectCheckedStudents,

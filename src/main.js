@@ -3,7 +3,7 @@ import teacherConfig from './config/teacher.js?v=20261209_v1';
 import monitorConfig from './config/monitor.js?v=20261209_v1';
 import supervisorConfig from './config/supervisor.js?v=20261209_v1';
 import adminConfig from './config/admin.js?v=20261209_v23';
-import { BRIDGE_EVENTS, onBridgeEvent } from './storage/connectivityBridge.js?v=20261208_v4';
+import { BRIDGE_EVENTS, onBridgeEvent } from './storage/connectivityBridge.js?v=20261209_v29';
 
 
 import { sanitizeHTML, checkRateLimit, recordAttempt, setSession, getSession, clearSession, validateInput, openModal, closeModal, showToast } from './utils/security.js?v=20261208_v1';
@@ -17,21 +17,21 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261209_v24';
+} from './handlers/studentHandler.js?v=20261209_v29';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase,
   clearTeacherInMemoryCache
-} from './handlers/teacherHandler.js?v=20261209_v28';
+} from './handlers/teacherHandler.js?v=20261209_v29';
 
 import {
   handleSupervisorAction,
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261209_v25';
+} from './handlers/supervisorHandler.js?v=20261209_v29';
 
 import {
   handleAdminAction,
@@ -40,7 +40,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261209_v27';
+} from './handlers/adminHandler.js?v=20261209_v29';
 import './handlers/admin/adminExports.js?v=20261208_v6';
 
 import {
@@ -415,7 +415,7 @@ async function startAppFromAuth(userData, isFreshLogin = false) {
         if (typeof getCurrentImmersionDay === 'function') {
           window.__studentCurrentDay = getCurrentImmersionDay(studentState.attendanceRecords, studentState.reports);
         }
-        renderWorkspace();
+        if (!isProfileOrFormEditActive()) renderWorkspace();
         if (typeof renderProfileMenu === 'function') {
           renderProfileMenu();
         }
@@ -452,8 +452,34 @@ window.__capstoneStartApp = startAppFromAuth;
 window.addEventListener('capstone:login', (event) => {
   startAppFromAuth(event.detail, true);
 });
+function isProfileOrFormEditActive() {
+  if (currentSection === 'Profile' || currentSection === 'Settings') return true;
+  if (typeof window !== 'undefined' && window.__upfEditMode) return true;
+  if (typeof document !== 'undefined') {
+    const editCard = document.getElementById('upfEditProfileCard');
+    if (editCard && !editCard.classList.contains('hidden')) return true;
+    const modalEl = document.getElementById('modal');
+    if (modalEl && !modalEl.classList.contains('hidden')) return true;
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    if (modalBackdrop && !modalBackdrop.classList.contains('hidden')) return true;
+    const workspace = document.getElementById('workspaceContent');
+    const activeEl = document.activeElement;
+    if (
+      workspace &&
+      activeEl &&
+      workspace.contains(activeEl) &&
+      ['INPUT', 'TEXTAREA', 'SELECT'].includes(String(activeEl.tagName || '').toUpperCase())
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+window.isProfileFormActive = isProfileOrFormEditActive;
+
 window.addEventListener('teacher-data-updated', () => {
   if (currentUser && ['teacher', 'adviser', 'monitor'].includes(currentUser.role)) {
+    if (isProfileOrFormEditActive()) return;
     if (typeof window.renderWorkspace === 'function') {
       window.renderWorkspace();
     }
@@ -462,7 +488,7 @@ window.addEventListener('teacher-data-updated', () => {
 window.addEventListener('student-data-updated', () => {
   if (currentUser && currentUser.role === 'student') {
     if (currentSection === 'Digital Portfolio') return;
-    if (isStudentJournalFormActive()) return;
+    if (isStudentJournalFormActive() || isProfileOrFormEditActive()) return;
     if (typeof window.renderWorkspace === 'function') {
       window.renderWorkspace();
     }
@@ -560,11 +586,15 @@ async function showApp() {
     }
 
     if (currentUser?.role === 'admin') {
-      ensureDatabaseReady(false).then(() => renderDashboard()).catch(() => {});
+      ensureDatabaseReady(false).then(() => {
+        if (!isProfileOrFormEditActive()) renderDashboard();
+      }).catch(() => {});
     } else if (['teacher', 'adviser', 'monitor'].includes(currentUser?.role)) {
       syncTeacherDataFromDatabase(currentUser, true)
         .then(() => loadTeacherStudentData())
-        .then(() => renderDashboard())
+        .then(() => {
+          if (!isProfileOrFormEditActive()) renderDashboard();
+        })
         .catch(() => {});
       if (!window.__teacherLivePollInterval) {
         window.__teacherLivePollInterval = setInterval(() => {
@@ -575,7 +605,9 @@ async function showApp() {
       }
     } else if (currentUser?.role === 'supervisor') {
       syncSupervisorDataFromDatabase(currentUser, true)
-        .then(() => renderDashboard())
+        .then(() => {
+          if (!isProfileOrFormEditActive()) renderDashboard();
+        })
         .catch(() => {});
       if (!window.__supervisorLivePollInterval) {
         window.__supervisorLivePollInterval = setInterval(() => {
@@ -590,7 +622,7 @@ async function showApp() {
           if (typeof getCurrentImmersionDay === 'function') {
             window.__studentCurrentDay = getCurrentImmersionDay(studentState.attendanceRecords, studentState.reports);
           }
-          if (currentSection !== 'Digital Portfolio' && !isStudentJournalFormActive()) renderWorkspace();
+          if (currentSection !== 'Digital Portfolio' && !isStudentJournalFormActive() && !isProfileOrFormEditActive()) renderWorkspace();
         })
         .catch(() => {});
       if (!window.__studentLivePollInterval) {

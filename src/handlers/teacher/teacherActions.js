@@ -3,9 +3,9 @@ import { showToast } from '../../utils/security.js?v=20261208_v1';
 import { syncTeacherDataFromDatabase } from './teacherData.js?v=20261209_v23';
 
 import './actions/teacherAttendanceActions.js?v=20261209_v23';
-import './actions/teacherStudentActions.js?v=20261209_v28';
+import './actions/teacherStudentActions.js?v=20261209_v29';
 import './actions/teacherDocumentActions.js?v=20261207_v19';
-import './actions/teacherJournalActions.js?v=20261209_v23';
+import './actions/teacherJournalActions.js?v=20261209_v29';
 import './actions/teacherEvaluationActions.js?v=20261209_v23';
 import './actions/teacherTransferReportActions.js?v=20261209_v23';
 import './actions/teacherProfileAnnouncementActions.js?v=20261207_v25';

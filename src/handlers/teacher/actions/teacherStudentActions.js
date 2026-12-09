@@ -44,7 +44,7 @@ import {
   validateAction,
   notifyStudentDeployed,
   isAnnouncementDuplicate
-} from '../../../storage/connectivityBridge.js';
+} from '../../../storage/connectivityBridge.js?v=20261209_v29';
 import {
   collectCheckedStudents,
   openTeacherBulkDeleteStudentsModal,

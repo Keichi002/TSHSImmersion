@@ -307,7 +307,9 @@ export function refreshActiveWorkspace(reason = '') {
     // Student portal
     if (typeof window.renderWorkspace === 'function' &&
         (window.__studentCtx || window.__capstoneCurrentUser?.role === 'student') &&
-        !(typeof window.isStudentJournalFormActive === 'function' && window.isStudentJournalFormActive())) {
+        !(typeof window.isStudentJournalFormActive === 'function' && window.isStudentJournalFormActive()) &&
+        !(typeof window.isProfileFormActive === 'function' && window.isProfileFormActive()) &&
+        !window.__upfEditMode) {
       window.renderWorkspace();
     }
 
@@ -411,7 +413,9 @@ function _wireDefaultRefreshHandlers() {
 
   const triggerStudent = (envelope) => {
     if (!window.__studentCtx && window.__capstoneCurrentUser?.role !== 'student') return;
-    if (!(typeof window.isStudentJournalFormActive === 'function' && window.isStudentJournalFormActive())) {
+    if (!(typeof window.isStudentJournalFormActive === 'function' && window.isStudentJournalFormActive()) &&
+        !(typeof window.isProfileFormActive === 'function' && window.isProfileFormActive()) &&
+        !window.__upfEditMode) {
       if (typeof window.renderWorkspace === 'function') window.renderWorkspace();
     }
     if (typeof window.syncNotificationBell === 'function') window.syncNotificationBell();
