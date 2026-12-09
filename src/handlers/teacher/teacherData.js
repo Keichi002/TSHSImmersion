@@ -734,12 +734,19 @@ if (typeof window !== 'undefined') {
 
 let isSyncingTeacherData = false;
 let lastTeacherSyncTime = 0;
+let teacherSyncSeq = 0;
+
+export function bumpTeacherSyncSeq() {
+  teacherSyncSeq += 1;
+  return teacherSyncSeq;
+}
 
 export function syncTeacherDataFromDatabase(currentUser, force = false) {
   const now = Date.now();
   if (!force && (isSyncingTeacherData || (now - lastTeacherSyncTime < 15000))) {
     return Promise.resolve();
   }
+  const mySyncSeq = ++teacherSyncSeq;
   isSyncingTeacherData = true;
   lastTeacherSyncTime = now;
 
@@ -767,6 +774,7 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
 
   // 1. Sync Assigned Students from MySQL for this Teacher / Monitor
   const pStudents = fetch(getApiEndpoint(`api/students.php${teacherQuery}`), { cache: 'no-store', credentials: 'include' }).then(r => r.json()).then(res => {
+    if (mySyncSeq !== teacherSyncSeq) return;
     if (res.success && Array.isArray(res.data)) {
       let changed = false;
       const dbNames = new Set(res.data.map(s => (s.full_name || s.fullName || '').trim().toLowerCase()).filter(Boolean));

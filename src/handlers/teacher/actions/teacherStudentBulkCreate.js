@@ -4,8 +4,9 @@ import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import {
   isDummyStudent,
   getTeacherAdvisoryStudentNames,
-  syncTeacherDataFromDatabase
-} from '../teacherData.js?v=20261209_v46';
+  syncTeacherDataFromDatabase,
+  bumpTeacherSyncSeq
+} from '../teacherData.js?v=20261209_v47';
 
 /**
  * Normalize an entered student Gmail/email address so bare usernames or partial
@@ -46,6 +47,7 @@ function computeEmailStatusBadgeHtml(emailVal, isPlaceholder = false) {
 
 export function cacheImportedRosterStudents(rows = [], teacherUsername = '', teacherMeta = {}) {
   if (!Array.isArray(rows) || rows.length === 0) return;
+  try { bumpTeacherSyncSeq(); } catch (e) {}
   const activeWinUser = (typeof window !== 'undefined' && (window.__teacherActiveUser || window.__capstoneCurrentUser)) || {};
   const tUser = String(teacherMeta?.username || teacherUsername || activeWinUser?.username || 'teacher1').trim();
   const tUserLower = tUser.toLowerCase();
