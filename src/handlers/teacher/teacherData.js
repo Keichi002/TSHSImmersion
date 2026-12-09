@@ -863,6 +863,10 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           prof.teacherId = s.teacher_id || null;
           prof.teacherUsername = s.teacher_username || '';
           prof.teacherName = s.teacher_name || '';
+          if (!isStrictMonitor) {
+            prof._syncedForTeacher = teacherUserLower;
+            prof._syncedForTeacherId = Number(teacherId || 0);
+          }
           prof.supervisorId = s.supervisor_id || null;
           prof.supervisorUsername = s.supervisor_username || '';
           prof.supervisorName = s.supervisor_name || '';
@@ -1279,6 +1283,9 @@ export function getTeacherAdvisoryStudentNames(currentUser) {
     if (!p) return false;
     if (isStrictMonitor) {
       return doesStudentMatchMonitor(p, activeUser);
+    }
+    if ((teacherUser && p._syncedForTeacher === teacherUser) || (teacherId > 0 && Number(p._syncedForTeacherId) === teacherId)) {
+      return true;
     }
     const pUser = String(p.teacherUsername || p.teacher_username || '').toLowerCase();
     const pId = Number(p.teacherId || p.teacher_id || 0);

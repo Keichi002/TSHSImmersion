@@ -6,7 +6,7 @@ import {
   getTeacherAdvisoryStudentNames,
   syncTeacherDataFromDatabase,
   bumpTeacherSyncSeq
-} from '../teacherData.js?v=20261209_v47';
+} from '../teacherData.js?v=20261209_v48';
 
 /**
  * Normalize an entered student Gmail/email address so bare usernames or partial

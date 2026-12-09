@@ -36,8 +36,9 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames,
-  isMonitorRoleUser
-} from '../teacherData.js?v=20261209_v47';
+  isMonitorRoleUser,
+  bumpTeacherSyncSeq
+} from '../teacherData.js?v=20261209_v48';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -48,16 +49,16 @@ import {
 import {
   collectCheckedStudents,
   openTeacherBulkDeleteStudentsModal,
-} from './teacherStudentBulkDelete.js?v=20261209_v47';
+} from './teacherStudentBulkDelete.js?v=20261209_v48';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261209_v47';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261209_v48';
 import {
   showBulkDeployStudentsModal,
   normalizeCompanyMatchKey,
   parseCompanyAssignmentsList,
   syncMonitorSelectForCompany
-} from './teacherStudentBulkDeploy.js?v=20261209_v47';
+} from './teacherStudentBulkDeploy.js?v=20261209_v48';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {
@@ -391,6 +392,7 @@ window.showTeacherCreateStudent = function() {
       } else {
         const resp = await fetch(getApiEndpoint('api/students.php'), {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             syncId,
@@ -426,14 +428,17 @@ window.showTeacherCreateStudent = function() {
           throw new Error(errorMsg);
         }
 
-        await fetch('api/roster-search.php', {
+        await fetch(getApiEndpoint('api/roster-search.php'), {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ lrn, teacher_id: teacherId, actorUsername: teacherUser, actorRole: activeTeacher.role || 'teacher', actorId: teacherId })
         }).catch(() => {});
         showToast(`Student "${fullName}" added to advisory roster!`, 'success');
       }
 
+      try { bumpTeacherSyncSeq(); } catch (e) {}
+      const teacherUserLower = String(teacherUser || '').trim().toLowerCase();
       studentProfiles[fullName] = {
         profile: {
           id: json?.data?.id || null,
@@ -452,16 +457,18 @@ window.showTeacherCreateStudent = function() {
           email,
           teacherId,
           teacherUsername: teacherUser,
-          teacherName
+          teacherName,
+          _syncedForTeacher: teacherUserLower,
+          _syncedForTeacherId: teacherId
         },
         hours: 0,
         documents: [],
         portalAccount: null
       };
 
-      if (teacherUser) {
+      if (teacherUserLower) {
         try {
-          localStorage.setItem(`capstone_teacher_synced_students_${teacherUser}`, JSON.stringify(studentProfiles));
+          localStorage.setItem(`capstone_teacher_synced_students_${teacherUserLower}`, JSON.stringify(studentProfiles));
         } catch (e) {}
       }
 
