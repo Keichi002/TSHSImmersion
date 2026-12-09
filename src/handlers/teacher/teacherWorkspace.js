@@ -6904,6 +6904,9 @@ window.openTeacherStudentDossier = async function(studentName) {
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid #f1f5f9; padding-bottom:8px;">
             <h4 style="margin:0; font-size:15px; font-weight:700; color:#1e293b;"><i class="fa-solid fa-user" style="color:#2563eb; margin-right:6px;"></i> Learner Biographical Details</h4>
             <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" class="btn btn-secondary btn-small" onclick="window.openTeacherEditLearnerModal('${safeName}')" style="font-size:13.5px; padding:3px 8px; background:#f8fafc; color:#334155; border-color:#cbd5e1;">
+                <i class="fa-solid fa-user-pen"></i> Edit Details
+              </button>
               ${hasSis && studentIdForSis ? `
                 <button type="button" class="btn btn-secondary btn-small" onclick="window.viewStudentInfoSheet('${sanitizeHTML(String(studentIdForSis))}', '${safeName}', { lrn: '${sanitizeHTML(prof.lrn || '')}', username: '${sanitizeHTML(dbStudent?.portal_username || prof.username || '')}', email: '${sanitizeHTML(prof.email || '')}' })" style="font-size:13.5px; padding:3px 8px; background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;">
                   <i class="fa-solid fa-id-card"></i> View Full Info Sheet
@@ -6962,6 +6965,321 @@ window.openTeacherStudentDossier = async function(studentName) {
   }
 };
 window.__openTeacherStudentDossierOfficial = window.openTeacherStudentDossier;
+
+window.openTeacherEditLearnerModal = function(studentName) {
+  const norm = s => String(s || '').toLowerCase().replace(/&#x27;|&#39;|&apos;/g, "'").replace(/[^a-z0-9]/g, '');
+  const sNorm = norm(studentName);
+
+  let prof = (studentProfiles[studentName] && studentProfiles[studentName].profile) ? studentProfiles[studentName].profile : null;
+  if (!prof) {
+    const matchedKey = Object.keys(studentProfiles).find(k => norm(k) === sNorm);
+    if (matchedKey) {
+      prof = studentProfiles[matchedKey].profile || studentProfiles[matchedKey];
+    }
+  }
+  if (!prof) {
+    const dbMatch = (window.__teacherLiveStudents || []).find(s => norm(s.full_name || s.name || s.fullName) === sNorm);
+    if (dbMatch) {
+      prof = {
+        id: dbMatch.id,
+        fullName: dbMatch.full_name || dbMatch.name || studentName,
+        lrn: dbMatch.lrn || '',
+        email: dbMatch.email || '',
+        contact: dbMatch.contact_number || '',
+        track: dbMatch.strand || dbMatch.track || 'TVL-ICT',
+        section: dbMatch.section || 'A',
+        address: dbMatch.address || '',
+        guardian: dbMatch.guardian || '',
+        guardianContact: dbMatch.guardian_contact || ''
+      };
+    } else {
+      prof = { fullName: studentName };
+    }
+  }
+
+  const studentId = prof.id || prof.studentProfileId || prof.student_id || 0;
+  const rawContact = prof.contactNumber || prof.contact || '';
+  const cleanContact = (!rawContact.includes('@')) ? rawContact : '';
+  const cleanEmail = prof.email || (rawContact.includes('@') ? rawContact : '');
+  const displayName = prof.fullName || studentName;
+
+  let activeUser = window.__teacherActiveUser || window.__capstoneCurrentUser;
+  if (!activeUser) {
+    try { activeUser = JSON.parse(sessionStorage.getItem('user')); } catch (e) {}
+  }
+  const teacherUser = activeUser?.username || 'flores';
+  const teacherRole = activeUser?.role || 'teacher';
+  const teacherSection = activeUser?.sectionAssignment || activeUser?.section || activeUser?.advisorySection || 'Sakay';
+  const teacherStrand = activeUser?.track || activeUser?.strand || 'TVL-ICT';
+
+  const studentTrack = prof.track || prof.strand || teacherStrand || 'TVL-ICT';
+  const studentSection = prof.section || teacherSection || 'Sakay';
+
+  openModal(`Edit Learner Details \u2014 ${displayName}`, `
+    <form id="teacherEditLearnerForm" style="display:flex; flex-direction:column; gap:16px; width:100%; max-width:580px; margin:0 auto; box-sizing:border-box; text-align:left;">
+      
+      <!-- Informational banner -->
+      <div style="display:flex; align-items:flex-start; gap:10px; padding:12px 14px; background:rgba(37,99,235,0.06); border:1px solid rgba(37,99,235,0.2); border-radius:8px; font-size:14px; color:var(--c-text-muted, #475569); line-height:1.45;">
+        <i class="fa-solid fa-circle-info" style="color:#2563eb; font-size:16px; margin-top:2px; flex-shrink:0;"></i>
+        <div>
+          <strong style="color:var(--c-text, #0f172a);">Biographical Profile:</strong> Update learner's official DepEd records. Ensure LRN contains exactly 12 digits and phone number contains numbers only.
+        </div>
+      </div>
+
+      <!-- Identity Section -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:13.5px; margin-bottom:6px; color:var(--c-text, #334155);">
+            <i class="fa-solid fa-user" style="color:#2563eb; font-size:13px; width:14px;"></i> Full Name <span style="color:#ef4444;">*</span>
+          </label>
+          <input type="text" id="tEditLearnerName" class="form-input" value="${sanitizeHTML(displayName)}" required placeholder="e.g. Juan Dela Cruz" style="width:100%; box-sizing:border-box; height:38px; padding:8px 12px; font-size:14.5px; border:1px solid var(--c-border-strong, #cbd5e1); border-radius:7px; background:var(--c-surface, #ffffff); color:var(--c-text, #0f172a);" />
+        </div>
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:13.5px; margin-bottom:6px; color:var(--c-text, #334155);">
+            <i class="fa-solid fa-id-card" style="color:#2563eb; font-size:13px; width:14px;"></i> Learner Ref Number (LRN)
+          </label>
+          <input type="text" id="tEditLearnerLrn" class="form-input" maxlength="12" value="${sanitizeHTML(prof.lrn || '')}" placeholder="12-digit LRN" style="width:100%; box-sizing:border-box; height:38px; padding:8px 12px; font-size:14.5px; font-family:monospace; border:1px solid var(--c-border-strong, #cbd5e1); border-radius:7px; background:var(--c-surface, #ffffff); color:var(--c-text, #0f172a);" />
+        </div>
+      </div>
+
+      <!-- Academic Section (Locked to Teacher Advisory Assignment) -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:13.5px; margin-bottom:6px; color:var(--c-text, #334155);">
+            <i class="fa-solid fa-graduation-cap" style="color:#64748b; font-size:13px; width:14px;"></i> Track / Strand
+            <span style="margin-left:auto; display:inline-flex; align-items:center; gap:4px; font-size:13px; color:#64748b; font-weight:500; background:#f1f5f9; padding:2px 6px; border-radius:4px;"><i class="fa-solid fa-lock" style="font-size:12px;"></i> Locked</span>
+          </label>
+          <input type="text" id="tEditLearnerTrack" class="form-input" value="${sanitizeHTML(studentTrack)}" readonly tabindex="-1" style="width:100%; box-sizing:border-box; height:38px; padding:8px 12px; font-size:14.5px; font-weight:500; border:1px solid #cbd5e1; border-radius:7px; background:#f8fafc; color:#64748b; cursor:not-allowed;" title="Official advisory strand cannot be modified by the teacher." />
+          <div style="font-size:12.5px; color:#94a3b8; margin-top:3px;"><i class="fa-solid fa-shield-halved" style="font-size:11.5px;"></i> Official advisory assignment (locked)</div>
+        </div>
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:13.5px; margin-bottom:6px; color:var(--c-text, #334155);">
+            <i class="fa-solid fa-users" style="color:#64748b; font-size:13px; width:14px;"></i> Section
+            <span style="margin-left:auto; display:inline-flex; align-items:center; gap:4px; font-size:13px; color:#64748b; font-weight:500; background:#f1f5f9; padding:2px 6px; border-radius:4px;"><i class="fa-solid fa-lock" style="font-size:12px;"></i> Locked</span>
+          </label>
+          <input type="text" id="tEditLearnerSection" class="form-input" value="${sanitizeHTML(studentSection)}" readonly tabindex="-1" style="width:100%; box-sizing:border-box; height:38px; padding:8px 12px; font-size:14.5px; font-weight:500; border:1px solid #cbd5e1; border-radius:7px; background:#f8fafc; color:#64748b; cursor:not-allowed;" title="Official advisory section cannot be modified by the teacher." />
+          <div style="font-size:12.5px; color:#94a3b8; margin-top:3px;"><i class="fa-solid fa-shield-halved" style="font-size:11.5px;"></i> Official advisory assignment (locked)</div>
+        </div>
+      </div>
+
+      <!-- Contact Section -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:13.5px; margin-bottom:6px; color:var(--c-text, #334155);">
+            <i class="fa-solid fa-envelope" style="color:#2563eb; font-size:13px; width:14px;"></i> Email Address
+          </label>
+          <input type="email" id="tEditLearnerEmail" class="form-input" value="${sanitizeHTML(cleanEmail)}" placeholder="student@example.com" style="width:100%; box-sizing:border-box; height:38px; padding:8px 12px; font-size:14.5px; border:1px solid var(--c-border-strong, #cbd5e1); border-radius:7px; background:var(--c-surface, #ffffff); color:var(--c-text, #0f172a);" />
+        </div>
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:13.5px; margin-bottom:6px; color:var(--c-text, #334155);">
+            <i class="fa-solid fa-phone" style="color:#2563eb; font-size:13px; width:14px;"></i> Contact Number (Phone)
+          </label>
+          <input type="tel" id="tEditLearnerPhone" class="form-input" maxlength="15" value="${sanitizeHTML(cleanContact)}" placeholder="09123456789" style="width:100%; box-sizing:border-box; height:38px; padding:8px 12px; font-size:14.5px; border:1px solid var(--c-border-strong, #cbd5e1); border-radius:7px; background:var(--c-surface, #ffffff); color:var(--c-text, #0f172a);" />
+        </div>
+      </div>
+
+      <!-- Address -->
+      <div class="form-group">
+        <label style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:13.5px; margin-bottom:6px; color:var(--c-text, #334155);">
+          <i class="fa-solid fa-location-dot" style="color:#2563eb; font-size:13px; width:14px;"></i> Permanent Home Address
+        </label>
+        <input type="text" id="tEditLearnerAddress" class="form-input" value="${sanitizeHTML(prof.address || '')}" placeholder="Barangay, Municipality / City, Province" style="width:100%; box-sizing:border-box; height:38px; padding:8px 12px; font-size:14.5px; border:1px solid var(--c-border-strong, #cbd5e1); border-radius:7px; background:var(--c-surface, #ffffff); color:var(--c-text, #0f172a);" />
+      </div>
+
+      <!-- Guardian Section -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:13.5px; margin-bottom:6px; color:var(--c-text, #334155);">
+            <i class="fa-solid fa-user-shield" style="color:#2563eb; font-size:13px; width:14px;"></i> Parent / Guardian Name
+          </label>
+          <input type="text" id="tEditLearnerGuardian" class="form-input" value="${sanitizeHTML(prof.guardian || '')}" placeholder="Parent or Guardian's full name" style="width:100%; box-sizing:border-box; height:38px; padding:8px 12px; font-size:14.5px; border:1px solid var(--c-border-strong, #cbd5e1); border-radius:7px; background:var(--c-surface, #ffffff); color:var(--c-text, #0f172a);" />
+        </div>
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:13.5px; margin-bottom:6px; color:var(--c-text, #334155);">
+            <i class="fa-solid fa-phone-volume" style="color:#2563eb; font-size:13px; width:14px;"></i> Guardian Contact Number
+          </label>
+          <input type="tel" id="tEditLearnerGuardianContact" class="form-input" maxlength="15" value="${sanitizeHTML(prof.guardianContact || '')}" placeholder="09123456789" style="width:100%; box-sizing:border-box; height:38px; padding:8px 12px; font-size:14.5px; border:1px solid var(--c-border-strong, #cbd5e1); border-radius:7px; background:var(--c-surface, #ffffff); color:var(--c-text, #0f172a);" />
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div style="display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-top:8px; padding-top:14px; border-top:1px solid var(--c-border, #e2e8f0);">
+        <button type="button" class="btn btn-secondary" onclick="closeModal(); if (window.__lastOpenDossierStudent) window.openTeacherStudentDossier(window.__lastOpenDossierStudent);" style="padding:8px 16px; font-size:14.5px; font-weight:600; border-radius:7px; cursor:pointer;">
+          Cancel
+        </button>
+        <button type="submit" class="btn btn-primary" id="tEditLearnerSaveBtn" style="padding:8px 20px; font-size:14.5px; font-weight:600; border-radius:7px; background:#2563eb; color:#ffffff; border:none; display:inline-flex; align-items:center; gap:6px; cursor:pointer; box-shadow:0 1px 3px rgba(37,99,235,0.3);">
+          <i class="fa-solid fa-floppy-disk"></i> Save Details
+        </button>
+      </div>
+    </form>
+  `);
+
+  setTimeout(() => {
+    const form = document.getElementById('teacherEditLearnerForm');
+    const nameInput = document.getElementById('tEditLearnerName');
+    const lrnInput = document.getElementById('tEditLearnerLrn');
+    const emailInput = document.getElementById('tEditLearnerEmail');
+    const phoneInput = document.getElementById('tEditLearnerPhone');
+    const guardianInput = document.getElementById('tEditLearnerGuardian');
+    const guardianContactInput = document.getElementById('tEditLearnerGuardianContact');
+
+    if (nameInput) {
+      nameInput.addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/[0-9]/g, '');
+      });
+    }
+    if (guardianInput) {
+      guardianInput.addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/[0-9]/g, '');
+      });
+    }
+    if (lrnInput) {
+      lrnInput.addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 12);
+      });
+    }
+    if (phoneInput) {
+      phoneInput.addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/[^0-9+]/g, '').slice(0, 15);
+      });
+    }
+    if (guardianContactInput) {
+      guardianContactInput.addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/[^0-9+]/g, '').slice(0, 15);
+      });
+    }
+
+    if (form) {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const updatedName = (nameInput?.value || '').trim();
+        const updatedLrn = (lrnInput?.value || '').trim();
+        const updatedEmail = (emailInput?.value || '').trim();
+        const updatedPhone = (phoneInput?.value || '').trim();
+        const updatedTrack = (studentTrack || document.getElementById('tEditLearnerTrack')?.value || '').trim();
+        const updatedSection = (studentSection || document.getElementById('tEditLearnerSection')?.value || '').trim();
+        const updatedAddress = (document.getElementById('tEditLearnerAddress')?.value || '').trim();
+        const updatedGuardian = (guardianInput?.value || '').trim();
+        const updatedGuardianContact = (guardianContactInput?.value || '').trim();
+
+        if (!updatedName) {
+          showToast('Learner Full Name is required.', 'error');
+          return;
+        }
+
+        if (updatedPhone && updatedPhone.includes('@')) {
+          showToast('Contact number cannot be an email address.', 'error');
+          return;
+        }
+
+        const saveBtn = document.getElementById('tEditLearnerSaveBtn');
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+        }
+
+        try {
+          let activeUser = window.__teacherActiveUser || window.__capstoneCurrentUser;
+          if (!activeUser) {
+            try { activeUser = JSON.parse(sessionStorage.getItem('user')); } catch (e) {}
+          }
+          const teacherUser = activeUser?.username || 'flores';
+          const teacherRole = activeUser?.role || 'teacher';
+          const teacherId = activeUser?.id || 9;
+
+          const payload = {
+            _method: 'PATCH',
+            id: studentId,
+            fullName: updatedName,
+            lrn: updatedLrn,
+            email: updatedEmail,
+            contactNumber: updatedPhone,
+            contact_number: updatedPhone,
+            track: updatedTrack,
+            strand: updatedTrack,
+            section: updatedSection,
+            address: updatedAddress,
+            guardian: updatedGuardian,
+            guardianContact: updatedGuardianContact,
+            actorRole: teacherRole,
+            actorUsername: teacherUser,
+            actorId: teacherId
+          };
+
+          const patchUrl = studentId > 0 ? `api/students.php?id=${encodeURIComponent(studentId)}` : 'api/students.php';
+          const resp = await fetch(patchUrl, {
+            method: 'POST',
+            headers: { 
+              'Content-Type': 'application/json',
+              'X-HTTP-Method-Override': 'PATCH'
+            },
+            body: JSON.stringify(payload)
+          });
+          const res = await resp.json();
+
+          if (!res || !res.success) {
+            throw new Error(res?.error || 'Failed to update student profile.');
+          }
+
+          // Update in-memory profile
+          if (studentProfiles[studentName]) {
+            const p = studentProfiles[studentName].profile || {};
+            p.fullName = updatedName;
+            p.lrn = updatedLrn;
+            p.email = updatedEmail;
+            p.contact = updatedPhone;
+            p.contactNumber = updatedPhone;
+            p.track = updatedTrack;
+            p.strand = updatedTrack;
+            p.section = updatedSection;
+            p.address = updatedAddress;
+            p.guardian = updatedGuardian;
+            p.guardianContact = updatedGuardianContact;
+            studentProfiles[studentName].profile = p;
+
+            if (updatedName !== studentName) {
+              studentProfiles[updatedName] = studentProfiles[studentName];
+              delete studentProfiles[studentName];
+            }
+          }
+
+          if (Array.isArray(window.__teacherLiveStudents)) {
+            const found = window.__teacherLiveStudents.find(s => (s.id && s.id === studentId) || norm(s.full_name || s.name || s.fullName) === sNorm);
+            if (found) {
+              found.full_name = updatedName;
+              found.name = updatedName;
+              found.fullName = updatedName;
+              found.lrn = updatedLrn;
+              found.email = updatedEmail;
+              found.contact_number = updatedPhone;
+              found.track = updatedTrack;
+              found.strand = updatedTrack;
+              found.section = updatedSection;
+              found.address = updatedAddress;
+              found.guardian = updatedGuardian;
+              found.guardian_contact = updatedGuardianContact;
+            }
+          }
+
+          showToast('Learner details updated successfully!', 'success');
+          window.__lastOpenDossierStudent = updatedName;
+          window.openTeacherStudentDossier(updatedName);
+
+          if (typeof window.renderTeacherRosterTable === 'function') {
+            window.renderTeacherRosterTable();
+          }
+        } catch (err) {
+          console.error('Error updating learner:', err);
+          showToast(err.message || 'Error updating learner details.', 'error');
+          if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save Details';
+          }
+        }
+      });
+    }
+  }, 100);
+};
 
 window.openTeacherStudentDocs = function(studentName) {
   const reqDocs = [

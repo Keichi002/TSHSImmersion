@@ -2806,7 +2806,7 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
                     <span class="badge ${isDocsComplete ? 'badge-success' : 'badge-warning'}">${approvedRequirements}/${totalRequirements} Approved</span>
                   </div>
                   <p style="font-size:14px; color:#475569; margin:0 0 10px 0;">All ${totalRequirements} mandatory pre-immersion documents approved by teacher coordinator.</p>
-                  ${!isDocsComplete ? `<button class="btn btn-secondary btn-small" type="button" onclick="window.changeStudentModuleView('Requirements &amp; Documents', 'uploads')" style="font-size:13.5px; padding:4px 10px;">Upload Pending Docs</button>` : `<span style="font-size:13.5px; color:#059669; font-weight:600;"><i class="fa-solid fa-check mr-1"></i> All ${totalRequirements} Verified</span>`}
+                  ${!isDocsComplete ? `<button class="btn btn-secondary btn-small" type="button" onclick="window.changeStudentModuleView('Requirements &amp; Documents', 'uploads')" style="font-size:13.5px; padding:4px 10px;">Upload Pending Docs</button>` : '<span style="font-size:13.5px; color:#059669; font-weight:600;"><i class="fa-solid fa-check mr-1"></i> All ${totalRequirements} Verified</span>'}
                 </div>
 
                 <!-- Pillar II -->
@@ -2845,6 +2845,7 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
                     <span class="badge ${isEvalComplete ? 'badge-success' : 'badge-warning'}">${isEvalComplete ? `${Number(liveEval.finalGrade).toFixed(2)}%` : 'Pending'}</span>
                   </div>
                   <p style="font-size:14px; color:#475569; margin:0 0 10px 0;">Supervisor 60% Evaluation and Teacher 40% Evaluation recorded.</p>
+                  <button class="btn btn-secondary btn-small" type="button" onclick="window.changeStudentModuleView('Evaluations', 'overall')" style="font-size:13.5px; padding:4px 10px;">View Grades</button>
                 </div>
 
                 <!-- Pillar V -->
