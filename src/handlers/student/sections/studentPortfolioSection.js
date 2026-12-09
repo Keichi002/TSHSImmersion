@@ -13,11 +13,11 @@
  */
 
 import { studentState, saveStudentState } from '../studentState.js?v=20261209_v1';
-import { formatDate, formatTime, round } from '../studentHelpers.js?v=20261210_v52';
+import { formatDate, formatTime, round } from '../studentHelpers.js?v=20261210_v54';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261209_v32';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { generatePortfolioPdf, generateDtrPdf, generateOfficialPortfolioHtml } from '../../../storage/portfolioStorage.js?v=20261208_v3';
-import '../actions/studentPortfolioActions.js?v=20261210_v52';
+import '../actions/studentPortfolioActions.js?v=20261210_v54';
 
 const DEPED_ACTIVITIES_MAP = {
   1: 'The Worker',
@@ -1846,7 +1846,7 @@ window.downloadOfficialPortfolioPdf = async function(triggerBtn = null) {
     return window.__downloadOfficialPortfolioPdfAction(triggerBtn);
   }
   try {
-    await import('../actions/studentPortfolioActions.js?v=20261210_v52');
+    await import('../actions/studentPortfolioActions.js?v=20261210_v54');
     if (typeof window.downloadOfficialPortfolioPdf === 'function') {
       return window.downloadOfficialPortfolioPdf(triggerBtn);
     }

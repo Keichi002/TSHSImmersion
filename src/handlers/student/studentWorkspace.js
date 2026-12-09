@@ -1,21 +1,21 @@
 import { studentState, saveStudentState, loadStudentState, getStudentStorageKey, normalizeStudentJournalEntry } from './studentState.js?v=20261209_v1';
-import { getHoursFromRange, areAllRequirementsApproved, areAllRequirementsSubmitted, getCurrentImmersionDay, getDocumentSummary, resolveAttendanceShiftInfo, formatTime, getLocalDateYYYYMMDD } from './studentHelpers.js?v=20261210_v52';
+import { getHoursFromRange, areAllRequirementsApproved, areAllRequirementsSubmitted, getCurrentImmersionDay, getDocumentSummary, resolveAttendanceShiftInfo, formatTime, getLocalDateYYYYMMDD } from './studentHelpers.js?v=20261210_v54';
 import { sanitizeHTML, showToast } from '../../utils/security.js?v=20261209_v32';
 import { avatarDataUri } from '../../utils/icons.js?v=20260922_v1';
 import { getFilesByUser } from '../../storage/fileStorage.js?v=20260922_v1';
-import { checkStudentLateStatus } from './studentActions.js?v=20261210_v52';
+import { checkStudentLateStatus } from './studentActions.js?v=20261210_v54';
 import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20261207_v2';
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20261205_v5';
 
-import { renderStudentDashboard, renderStudentExecutiveOverview } from './sections/studentDashboardSection.js?v=20261210_v52';
-import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261210_v52';
-import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261210_v52';
-import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261210_v52';
-import { renderStudentReports } from './sections/studentJournalSection.js?v=20261210_v52';
-import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261210_v52';
-import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261210_v52';
-import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261210_v52';
-import { renderStudentSettings } from './sections/studentSettingsSection.js?v=20261210_v52';
+import { renderStudentDashboard, renderStudentExecutiveOverview } from './sections/studentDashboardSection.js?v=20261210_v54';
+import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261210_v54';
+import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261210_v54';
+import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261210_v54';
+import { renderStudentReports } from './sections/studentJournalSection.js?v=20261210_v54';
+import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261210_v54';
+import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261210_v54';
+import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261210_v54';
+import { renderStudentSettings } from './sections/studentSettingsSection.js?v=20261210_v54';
 import { renderStudentHelp } from './sections/studentHelpSection.js?v=20261210_v52';
 
 let currentUser = window.currentUser || null;
@@ -740,113 +740,73 @@ function bindStudentWorkspaceEvents(section, currentUser) {
       const hoursInput = document.getElementById('journalHoursRendered');
       const form = document.getElementById('studentJournalForm');
 
-      const updateJournalHours = (manualEdit = false) => {
-        if (!hoursInput) return;
-        if (manualEdit) {
-          delete hoursInput.dataset.autofilled;
-        }
-        hoursInput.value = String(getHoursFromRange(timeInInput?.value || '', timeOutInput?.value || ''));
-      };
-
       const updateFromAttendance = (selectedDate) => {
         if (!selectedDate) return;
         const shiftInfo = resolveAttendanceShiftInfo(studentState.attendanceRecords, studentState.openAttendance, selectedDate);
         const helperNote = document.getElementById('journalAttendanceShiftHelper');
+        const submitBtn = document.getElementById('studentJournalSubmitBtn');
+        const canSubmit = Boolean(shiftInfo.isShiftFinished && shiftInfo.timeIn && shiftInfo.timeOut);
 
-        if (shiftInfo.isShiftFinished) {
-          if (timeInInput && (!timeInInput.value || timeInInput.dataset.autofilled === '1')) {
-            timeInInput.value = shiftInfo.timeIn;
-            timeInInput.dataset.autofilled = '1';
-          }
-          if (timeOutInput && (!timeOutInput.value || timeOutInput.dataset.autofilled === '1')) {
-            timeOutInput.value = shiftInfo.timeOut;
-            timeOutInput.dataset.autofilled = '1';
-          }
-          if (hoursInput) {
-            if (timeInInput?.dataset.autofilled === '1' && timeOutInput?.dataset.autofilled === '1' && shiftInfo.hoursRendered > 0) {
-              hoursInput.value = String(shiftInfo.hoursRendered);
-              hoursInput.dataset.autofilled = '1';
-            } else {
-              updateJournalHours(false);
-            }
-          }
-          if (helperNote) {
+        if (timeInInput) {
+          timeInInput.value = shiftInfo.timeIn || '';
+          timeInInput.readOnly = true;
+          timeInInput.disabled = true;
+          timeInInput.dataset.autofilled = '1';
+        }
+        if (timeOutInput) {
+          timeOutInput.value = shiftInfo.isShiftFinished ? (shiftInfo.timeOut || '') : '';
+          timeOutInput.readOnly = true;
+          timeOutInput.disabled = true;
+          timeOutInput.dataset.autofilled = '1';
+        }
+        if (hoursInput) {
+          hoursInput.value = String(shiftInfo.isShiftFinished ? (Number(shiftInfo.hoursRendered) || 0) : 0);
+          hoursInput.dataset.autofilled = '1';
+        }
+
+        if (submitBtn) {
+          submitBtn.disabled = !canSubmit;
+          submitBtn.style.opacity = canSubmit ? '' : '0.55';
+          submitBtn.style.cursor = canSubmit ? '' : 'not-allowed';
+          submitBtn.title = canSubmit ? 'Submit daily learning journal' : 'Complete both Time In and Time Out before submitting';
+          submitBtn.innerHTML = canSubmit ? 'Submit Journal' : '<i class="fa-solid fa-lock" style="margin-right:6px;"></i>Submit Journal (Time In &amp; Out Required)';
+        }
+
+        if (helperNote) {
+          if (shiftInfo.isShiftFinished) {
             helperNote.style.color = '#16a34a';
             helperNote.style.background = '#f0fdf4';
             helperNote.style.border = '1px solid #bbf7d0';
-            helperNote.innerHTML = '<i class="fa-solid fa-circle-check" style="color:#16a34a;"></i><span>Shift completed for this date: Time In, Time Out, and Hours Rendered have been auto-populated from your attendance record.</span>';
-          }
-        } else if (shiftInfo.isClockedIn) {
-          if (timeInInput && (!timeInInput.value || timeInInput.dataset.autofilled === '1')) {
-            timeInInput.value = shiftInfo.timeIn;
-            timeInInput.dataset.autofilled = '1';
-          }
-          if (timeOutInput && timeOutInput.dataset.autofilled === '1') {
-            timeOutInput.value = '';
-            delete timeOutInput.dataset.autofilled;
-          }
-          if (hoursInput && (!timeOutInput?.value || hoursInput.dataset.autofilled === '1')) {
-            hoursInput.value = timeOutInput?.value ? String(getHoursFromRange(timeInInput?.value || '', timeOutInput.value)) : '0';
-            if (!timeOutInput?.value) hoursInput.dataset.autofilled = '1';
-          }
-          if (helperNote) {
-            helperNote.style.color = '#1d4ed8';
-            helperNote.style.background = '#eff6ff';
-            helperNote.style.border = '1px solid #bfdbfe';
-            helperNote.innerHTML = `<i class="fa-solid fa-clock" style="color:#1d4ed8;"></i><span>Timed in at ${formatTime(shiftInfo.timeIn)} for this date. Time Out and Hours Rendered will auto-populate once you Time Out.</span>`;
-          }
-        } else {
-          if (timeInInput && timeInInput.dataset.autofilled === '1') {
-            timeInInput.value = '';
-            delete timeInInput.dataset.autofilled;
-          }
-          if (timeOutInput && timeOutInput.dataset.autofilled === '1') {
-            timeOutInput.value = '';
-            delete timeOutInput.dataset.autofilled;
-          }
-          if (hoursInput && (!timeInInput?.value || !timeOutInput?.value || hoursInput.dataset.autofilled === '1')) {
-            hoursInput.value = (timeInInput?.value && timeOutInput?.value)
-              ? String(getHoursFromRange(timeInInput.value, timeOutInput.value))
-              : '0';
-            delete hoursInput.dataset.autofilled;
-          }
-          if (helperNote) {
-            helperNote.style.color = '#64748b';
-            helperNote.style.background = '#f8fafc';
-            helperNote.style.border = '1px solid #e2e8f0';
-            helperNote.innerHTML = '<i class="fa-solid fa-clock" style="color:#64748b;"></i><span>Time In, Time Out, and Hours Rendered will automatically populate from your attendance record.</span>';
+            helperNote.innerHTML = '<i class="fa-solid fa-circle-check" style="color:#16a34a;"></i><span>Shift completed for this date: Time In, Time Out, and Hours Rendered are locked to your attendance record.</span>';
+          } else if (shiftInfo.isClockedIn) {
+            helperNote.style.color = '#b45309';
+            helperNote.style.background = '#fffbeb';
+            helperNote.style.border = '1px solid #fde68a';
+            helperNote.innerHTML = `<i class="fa-solid fa-clock" style="color:#b45309;"></i><span>Timed in at ${formatTime(shiftInfo.timeIn)} for this date. You must complete Time Out before you can submit this journal entry.</span>`;
+          } else {
+            helperNote.style.color = '#b91c1c';
+            helperNote.style.background = '#fef2f2';
+            helperNote.style.border = '1px solid #fecaca';
+            helperNote.innerHTML = '<i class="fa-solid fa-lock" style="color:#b91c1c;"></i><span>No completed attendance shift for this date. You must Time In and Time Out before you can submit a journal entry.</span>';
           }
         }
       };
-
-      if (dateInput) {
-        dateInput.addEventListener('change', (e) => updateFromAttendance(e.target.value));
-        updateFromAttendance(dateInput.value);
-      }
-
-      if (typeof window !== 'undefined') {
-        window.__refreshStudentJournalAttendance = () => {
-          if (dateInput) updateFromAttendance(dateInput.value);
-        };
-      }
 
       const syncLiveDraft = () => {
         const base = (studentState.journalDraft && typeof studentState.journalDraft === 'object')
           ? studentState.journalDraft
           : {};
         const nextDate = dateInput?.value || getLocalDateYYYYMMDD();
-        const nextIn = timeInInput?.value || '';
-        const nextOut = timeOutInput?.value || '';
-        const nextHours = Number(hoursInput?.value || 0) || getHoursFromRange(nextIn, nextOut);
+        const shiftInfo = resolveAttendanceShiftInfo(studentState.attendanceRecords, studentState.openAttendance, nextDate);
         studentState.journalDraft = {
           ...base,
           id: studentState.journalEditId || base.id || null,
           date: nextDate,
-          timeIn: nextIn,
-          timeOut: nextOut,
-          timeInAutofilled: timeInInput?.dataset.autofilled === '1',
-          timeOutAutofilled: timeOutInput?.dataset.autofilled === '1',
-          hoursRendered: nextHours,
+          timeIn: shiftInfo.timeIn || '',
+          timeOut: shiftInfo.isShiftFinished ? (shiftInfo.timeOut || '') : '',
+          timeInAutofilled: true,
+          timeOutAutofilled: true,
+          hoursRendered: shiftInfo.isShiftFinished ? (Number(shiftInfo.hoursRendered) || 0) : 0,
           activitySummary: document.getElementById('journalActivity')?.value || '',
           dailyActivity: document.getElementById('journalActivity')?.value || '',
           skillsLearned: document.getElementById('journalSkills')?.value || '',
@@ -856,10 +816,22 @@ function bindStudentWorkspaceEvents(section, currentUser) {
         };
       };
 
+      if (dateInput) {
+        dateInput.addEventListener('change', (e) => {
+          updateFromAttendance(e.target.value);
+          syncLiveDraft();
+        });
+        updateFromAttendance(dateInput.value);
+      }
+
+      if (typeof window !== 'undefined') {
+        window.__refreshStudentJournalAttendance = () => {
+          if (dateInput) updateFromAttendance(dateInput.value);
+        };
+      }
+
       [
         dateInput,
-        timeInInput,
-        timeOutInput,
         document.getElementById('journalActivity'),
         document.getElementById('journalSkills'),
         document.getElementById('journalProblems'),
@@ -869,21 +841,6 @@ function bindStudentWorkspaceEvents(section, currentUser) {
         if (!fieldEl) return;
         fieldEl.addEventListener('input', syncLiveDraft);
         fieldEl.addEventListener('change', syncLiveDraft);
-      });
-
-      [timeInInput, timeOutInput].forEach((input) => {
-        if (input) {
-          input.addEventListener('change', () => {
-            delete input.dataset.autofilled;
-            updateJournalHours(true);
-            syncLiveDraft();
-          });
-          input.addEventListener('input', () => {
-            delete input.dataset.autofilled;
-            updateJournalHours(true);
-            syncLiveDraft();
-          });
-        }
       });
 
       if (form) {

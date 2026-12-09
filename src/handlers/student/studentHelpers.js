@@ -293,9 +293,18 @@ export function resolveAttendanceShiftInfo(records, openAttendance, targetDate) 
   const normalizeRecDate = (rec) => {
     const raw = String(rec?.date || rec?.shiftDate || rec?.shift_date || '').trim();
     if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
-    const tIn = String(rec?.timeIn || '');
+    const tIn = String(rec?.timeIn || rec?.time_in || '');
     if (/^\d{4}-\d{2}-\d{2}/.test(tIn)) return tIn.slice(0, 10);
     return raw;
+  };
+
+  const cleanShiftTime = (val) => {
+    const raw = String(val ?? '').trim();
+    if (!raw || raw === '--' || raw === '—' || raw.toLowerCase() === 'null' || raw === '00:00' || raw === '00:00:00') {
+      return '';
+    }
+    const hhmm = normalizeTimeToHHMM(raw);
+    return hhmm && hhmm !== '00:00' ? hhmm : '';
   };
 
   const allCandidates = [...(Array.isArray(records) ? records : [])];
@@ -303,13 +312,14 @@ export function resolveAttendanceShiftInfo(records, openAttendance, targetDate) 
 
   const validRecords = allCandidates.filter(r => {
     if (!r) return false;
-    if (String(r.status || '').trim().toLowerCase() === 'absent') return false;
+    const st = String(r.status || '').trim().toLowerCase();
+    if (['absent', 'unexcused', 'make-up duty'].includes(st)) return false;
     return normalizeRecDate(r) === safeDate;
   });
 
   const pickTimes = (r) => {
-    const tIn = normalizeTimeToHHMM(r.timeIn || r.amTimeIn || r.pmTimeIn || r.timeInFormatted);
-    const tOut = normalizeTimeToHHMM(r.timeOut || r.pmTimeOut || r.amTimeOut || r.timeOutFormatted);
+    const tIn = cleanShiftTime(r.timeIn || r.time_in || r.amTimeIn || r.am_time_in || r.pmTimeIn || r.pm_time_in || r.timeInFormatted);
+    const tOut = cleanShiftTime(r.timeOut || r.time_out || r.pmTimeOut || r.pm_time_out || r.amTimeOut || r.am_time_out || r.timeOutFormatted);
     return { tIn, tOut };
   };
 
@@ -325,10 +335,9 @@ export function resolveAttendanceShiftInfo(records, openAttendance, targetDate) 
   const { tIn, tOut } = pickTimes(chosen);
   const isClockedIn = Boolean(tIn);
   const isShiftFinished = Boolean(tIn && tOut);
+  const recHours = Number(chosen.hoursRendered ?? chosen.hours_rendered ?? 0);
   const hrs = isShiftFinished
-    ? ((chosen.hoursRendered !== undefined && Number(chosen.hoursRendered) > 0)
-        ? Math.round(Number(chosen.hoursRendered) * 100) / 100
-        : getHoursFromRange(tIn, tOut))
+    ? (recHours > 0 ? Math.round(recHours * 100) / 100 : getHoursFromRange(tIn, tOut))
     : 0;
 
   return { record: chosen, timeIn: tIn, timeOut: tOut, hoursRendered: hrs, isClockedIn, isShiftFinished };

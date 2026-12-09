@@ -19,15 +19,15 @@ import {
   getHoursFromRange,
   getStudentRenderedHours,
   resolveJournalDayNumber
-} from '../studentHelpers.js?v=20261210_v52';
+} from '../studentHelpers.js?v=20261210_v54';
 import { sanitizeHTML, showToast, openModal, closeModal, openAppConfirm } from '../../../utils/security.js?v=20261209_v32';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
 import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAttendanceStorage.js?v=20260922_v1';
-import '../actions/studentPortfolioActions.js?v=20261210_v52';
+import '../actions/studentPortfolioActions.js?v=20261210_v54';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
-import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261210_v52';
+import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261210_v54';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
 

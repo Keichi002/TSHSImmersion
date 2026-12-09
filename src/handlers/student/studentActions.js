@@ -11,6 +11,7 @@ import {
   formatTime,
   getHoursFromRecord,
   getHoursFromRange,
+  resolveAttendanceShiftInfo,
   resolveJournalDayNumber,
   getStudentProgressMetrics,
   getStudentKpis,
@@ -22,7 +23,7 @@ import {
   checkStudentCompliance,
   getDisplayDocumentRemarks,
   buildStudentDocumentPreviewModalHtml
-} from './studentHelpers.js?v=20261210_v52';
+} from './studentHelpers.js?v=20261210_v54';
 import { sanitizeHTML, showToast, openModal, closeModal, setSession, validateComplexPassword } from '../../utils/security.js?v=20261209_v32';
 import { openFaceAttendanceModal, openFaceRegistrationModal } from '../../components/faceModal.js?v=20261207_v2';
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20261205_v5';
@@ -1352,54 +1353,53 @@ window.handleStudentJournalDraft = function() {
   if (!currentUser || currentUser.role !== 'student') return;
   const form = document.getElementById('studentJournalForm');
   if (!form) return;
-  const liveReports = Array.isArray(studentState.reports) ? studentState.reports : (Array.isArray(studentReports) ? studentReports : []);
   const editId = studentState.journalEditId ?? studentJournalEditId;
-  const tInVal = document.getElementById('journalTimeIn')?.value || '';
-  const tOutVal = document.getElementById('journalTimeOut')?.value || '';
-  const hoursEl = document.getElementById('journalHoursRendered');
-  const computedHours = (hoursEl?.dataset.autofilled === '1' && Number(hoursEl.value) > 0)
-    ? Number(hoursEl.value)
-    : getHoursFromRange(tInVal, tOutVal);
+  const date = document.getElementById('journalDate')?.value || '';
+  const activitySummary = document.getElementById('journalActivity')?.value.trim() || '';
+  if (!date || !activitySummary) {
+    showToast('Please enter the date and daily activity before saving a draft.', 'warning');
+    return;
+  }
+
+  const liveAttendance = (Array.isArray(studentState.attendanceRecords) && studentState.attendanceRecords.length)
+    ? studentState.attendanceRecords
+    : (Array.isArray(studentAttendanceRecords) ? studentAttendanceRecords : []);
+  const openAtt = studentState.openAttendance !== undefined ? studentState.openAttendance : studentOpenAttendance;
+  const shiftInfo = resolveAttendanceShiftInfo(liveAttendance, openAtt, date);
+  const tInVal = shiftInfo.timeIn || '';
+  const tOutVal = shiftInfo.isShiftFinished ? (shiftInfo.timeOut || '') : '';
+  const computedHours = shiftInfo.isShiftFinished ? (Number(shiftInfo.hoursRendered) || 0) : 0;
+
   const draft = {
-    id: editId || `journal-${Date.now()}`,
-    date: document.getElementById('journalDate')?.value || '',
+    id: editId || null,
+    date,
     timeIn: tInVal,
     timeOut: tOutVal,
+    timeInAutofilled: true,
+    timeOutAutofilled: true,
     hoursRendered: computedHours,
-    company: document.getElementById('journalCompany')?.value || currentUser.config.sections?.Profile?.company || '',
-    activitySummary: document.getElementById('journalActivity')?.value.trim() || '',
+    company: document.getElementById('journalCompany')?.value || currentUser.config?.sections?.Profile?.company || '',
+    activitySummary,
+    dailyActivity: activitySummary,
     skillsLearned: document.getElementById('journalSkills')?.value.trim() || '',
     problemsEncountered: document.getElementById('journalProblems')?.value.trim() || '',
     solutionsApplied: document.getElementById('journalSolutions')?.value.trim() || '',
     reflection: document.getElementById('journalReflection')?.value.trim() || '',
     supervisorRemarks: document.getElementById('journalSupervisorRemarks')?.value.trim() || '',
     attachments: Array.from(document.getElementById('journalAttachments')?.files || []).map((file) => file.name),
-    status: 'submitted',
+    status: 'draft',
     remarks: 'Draft saved locally. Submit when ready.'
   };
 
-  if (!draft.date || !draft.timeIn || !draft.timeOut || !draft.activitySummary) {
-    showToast('Please complete the required fields before saving a draft.', 'warning');
-    return;
-  }
-
-  if (draft.timeOut <= draft.timeIn) {
-    showToast('Time Out must be later than Time In.', 'warning');
-    return;
-  }
-
   studentJournalDraft = draft;
-  if (editId) {
-    studentReports = liveReports.map((entry) => String(entry.id) === String(editId) ? { ...entry, ...draft } : entry);
-  } else {
-    studentReports = [draft, ...liveReports];
-  }
-  studentState.reports = studentReports;
-  if (typeof window !== 'undefined') window.studentReports = studentReports;
   studentState.journalDraft = draft;
   saveStudentState();
-  renderWorkspace();
-  showToast('Draft saved successfully.', 'success');
+  showToast(
+    shiftInfo.isShiftFinished
+      ? 'Draft saved locally. Click Submit Journal when ready.'
+      : 'Draft notes saved locally. Complete Time In and Time Out to submit your journal.',
+    shiftInfo.isShiftFinished ? 'success' : 'info'
+  );
 };
 
 window.handleStudentJournalSubmit = async function(event) {
@@ -1408,25 +1408,39 @@ window.handleStudentJournalSubmit = async function(event) {
   if (!currentUser || currentUser.role !== 'student') return;
 
   const date = document.getElementById('journalDate')?.value;
-  const timeIn = document.getElementById('journalTimeIn')?.value;
-  const timeOut = document.getElementById('journalTimeOut')?.value;
+  if (!date) {
+    showToast('Please select a journal date.', 'warning');
+    return;
+  }
+
+  const liveAttendance = (Array.isArray(studentState.attendanceRecords) && studentState.attendanceRecords.length)
+    ? studentState.attendanceRecords
+    : (Array.isArray(studentAttendanceRecords) ? studentAttendanceRecords : []);
+  const openAtt = studentState.openAttendance !== undefined ? studentState.openAttendance : studentOpenAttendance;
+  const shiftInfo = resolveAttendanceShiftInfo(liveAttendance, openAtt, date);
+
+  if (!shiftInfo.isShiftFinished || !shiftInfo.timeIn || !shiftInfo.timeOut) {
+    showToast(
+      shiftInfo.isClockedIn
+        ? 'You must complete Time Out for this date before submitting a journal entry.'
+        : 'You must Time In and Time Out for this date before submitting a journal entry.',
+      'warning'
+    );
+    return;
+  }
+
+  const timeIn = shiftInfo.timeIn;
+  const timeOut = shiftInfo.timeOut;
+  const hoursRendered = Number(shiftInfo.hoursRendered) || 0;
   const activitySummary = document.getElementById('journalActivity')?.value.trim();
   const reflection = document.getElementById('journalReflection')?.value.trim() || '';
-  const hoursEl = document.getElementById('journalHoursRendered');
-  const hoursRendered = (hoursEl?.dataset.autofilled === '1' && Number(hoursEl.value) > 0)
-    ? Number(hoursEl.value)
-    : getHoursFromRange(timeIn, timeOut);
 
-  if (!date || !timeIn || !timeOut || !activitySummary) {
-    showToast('Please fill in the required journal fields before submission.', 'warning');
+  if (!activitySummary) {
+    showToast('Please fill in your Daily Activity before submission.', 'warning');
     return;
   }
   if (!reflection) {
     showToast('Please enter your daily learning reflection.', 'warning');
-    return;
-  }
-  if (timeOut <= timeIn) {
-    showToast('Time Out must be later than Time In.', 'warning');
     return;
   }
   const liveReports = Array.isArray(studentState.reports) ? studentState.reports : (Array.isArray(studentReports) ? studentReports : []);
@@ -1440,7 +1454,7 @@ window.handleStudentJournalSubmit = async function(event) {
   const editingTarget = editId ? findJournalById(liveReports, editId) : null;
   const resolvedDayNumber = resolveJournalDayNumber(
     { date, dayNumber: editingTarget?.dayNumber || editingTarget?.day_number },
-    studentAttendanceRecords,
+    liveAttendance,
     liveReports,
     typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1
   );
@@ -1466,52 +1480,6 @@ window.handleStudentJournalSubmit = async function(event) {
     type: 'journal'
   };
 
-  studentReports = liveReports.filter((item) => item && String(item.id) !== String(entry.id));
-  studentReports.unshift(entry);
-  studentJournalEditId = null;
-  studentJournalDraft = null;
-  studentJournalView = 'management';
-  studentState.reports = studentReports;
-  if (typeof window !== 'undefined') window.studentReports = studentReports;
-  studentState.journalEditId = null;
-  studentState.journalDraft = null;
-  studentState.activeJournalEntry = null;
-  studentState.journalView = 'management';
-  if (!studentState.moduleViews) studentState.moduleViews = {};
-  studentState.moduleViews['Daily Learning Journal'] = 'management';
-  studentModuleViews['Daily Learning Journal'] = 'management';
-  studentState.moduleViews['Accomplishment Report'] = 'management';
-  studentModuleViews['Accomplishment Report'] = 'management';
-  studentState.moduleViews['Reports'] = 'management';
-  studentModuleViews['Reports'] = 'management';
-  if (window.__studentPortfolioData?.accomplishments) {
-    const existingAcc = Array.isArray(window.__studentPortfolioData.accomplishments.reports)
-      ? window.__studentPortfolioData.accomplishments.reports
-      : [];
-    window.__studentPortfolioData.accomplishments.reports = [
-      {
-        id: entry.id,
-        date: entry.date,
-        dayNumber: resolvedDayNumber,
-        timeIn: entry.timeIn,
-        timeOut: entry.timeOut,
-        hoursRendered: entry.hoursRendered,
-        tasksCompleted: entry.activitySummary,
-        skillsLearned: entry.skillsLearned,
-        problemsEncountered: entry.problemsEncountered,
-        solutionsApplied: entry.solutionsApplied,
-        reflection: entry.reflection,
-        photoAttachments: entry.attachments,
-        supervisorRemarks: entry.supervisorRemarks,
-        teacherRemarks: '',
-        status: 'submitted'
-      },
-      ...existingAcc.filter(item => item && String(item.date || '').slice(0, 10) !== String(entry.date || '').slice(0, 10))
-    ];
-  }
-  saveStudentState();
-  logAction('Submit Journal Entry', currentUser, 'journal', null, `Submitted accomplishment journal for ${date}`).catch(() => {});
-
   const payload = {
     actorUsername: currentUser.username,
     actorRole: 'student',
@@ -1532,7 +1500,54 @@ window.handleStudentJournalSubmit = async function(event) {
     photoAttachments: entry.attachments
   };
 
-  // Check offline status
+  const commitSubmittedEntry = () => {
+    studentReports = liveReports.filter((item) => item && String(item.id) !== String(entry.id));
+    studentReports.unshift(entry);
+    studentJournalEditId = null;
+    studentJournalDraft = null;
+    studentJournalView = 'management';
+    studentState.reports = studentReports;
+    if (typeof window !== 'undefined') window.studentReports = studentReports;
+    studentState.journalEditId = null;
+    studentState.journalDraft = null;
+    studentState.activeJournalEntry = null;
+    studentState.journalView = 'management';
+    if (!studentState.moduleViews) studentState.moduleViews = {};
+    studentState.moduleViews['Daily Learning Journal'] = 'management';
+    studentModuleViews['Daily Learning Journal'] = 'management';
+    studentState.moduleViews['Accomplishment Report'] = 'management';
+    studentModuleViews['Accomplishment Report'] = 'management';
+    studentState.moduleViews['Reports'] = 'management';
+    studentModuleViews['Reports'] = 'management';
+    if (window.__studentPortfolioData?.accomplishments) {
+      const existingAcc = Array.isArray(window.__studentPortfolioData.accomplishments.reports)
+        ? window.__studentPortfolioData.accomplishments.reports
+        : [];
+      window.__studentPortfolioData.accomplishments.reports = [
+        {
+          id: entry.id,
+          date: entry.date,
+          dayNumber: resolvedDayNumber,
+          timeIn: entry.timeIn,
+          timeOut: entry.timeOut,
+          hoursRendered: entry.hoursRendered,
+          tasksCompleted: entry.activitySummary,
+          skillsLearned: entry.skillsLearned,
+          problemsEncountered: entry.problemsEncountered,
+          solutionsApplied: entry.solutionsApplied,
+          reflection: entry.reflection,
+          photoAttachments: entry.attachments,
+          supervisorRemarks: entry.supervisorRemarks,
+          teacherRemarks: '',
+          status: 'submitted'
+        },
+        ...existingAcc.filter(item => item && String(item.date || '').slice(0, 10) !== String(entry.date || '').slice(0, 10))
+      ];
+    }
+    saveStudentState();
+    logAction('Submit Journal Entry', currentUser, 'journal', null, `Submitted accomplishment journal for ${date}`).catch(() => {});
+  };
+
   if (!isOnline()) {
     try {
       const localId = 'jnl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
@@ -1540,9 +1555,11 @@ window.handleStudentJournalSubmit = async function(event) {
         localId,
         ...payload
       });
+      commitSubmittedEntry();
       showToast('You are offline. Journal & reflection saved locally and queued for automatic sync.', 'info');
     } catch (e) {
       console.warn('[Journal] Failed to queue offline journal:', e);
+      return;
     }
   } else {
     try {
@@ -1562,17 +1579,8 @@ window.handleStudentJournalSubmit = async function(event) {
       if (resJson?.data?.id) {
         entry.id = resJson.data.id;
         entry.dbId = resJson.data.id;
-        if (window.__studentPortfolioData?.accomplishments?.reports && Array.isArray(window.__studentPortfolioData.accomplishments.reports)) {
-          const entryDate = String(entry.date || '').slice(0, 10);
-          window.__studentPortfolioData.accomplishments.reports = window.__studentPortfolioData.accomplishments.reports.map((item) => {
-            if (item && String(item.date || item.journal_date || '').slice(0, 10) === entryDate) {
-              return { ...item, id: resJson.data.id, dbId: resJson.data.id };
-            }
-            return item;
-          });
-        }
-        saveStudentState();
       }
+      commitSubmittedEntry();
       if (typeof window.loadStudentPortfolioData === 'function') {
         window.loadStudentPortfolioData(true).catch(() => {});
       }
@@ -1582,8 +1590,11 @@ window.handleStudentJournalSubmit = async function(event) {
       try {
         const localId = 'jnl_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
         await saveToQueue(STORES.JOURNAL_QUEUE, { localId, ...payload });
+        commitSubmittedEntry();
         showToast('Network error: Journal saved locally. Will sync automatically once online.', 'info');
-      } catch (e) {}
+      } catch (e) {
+        return;
+      }
     }
   }
 

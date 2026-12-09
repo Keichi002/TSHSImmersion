@@ -19,7 +19,7 @@ import {
   getLocalDateYYYYMMDD,
   normalizeTimeToHHMM,
   resolveAttendanceShiftInfo
-} from '../studentHelpers.js?v=20261210_v52';
+} from '../studentHelpers.js?v=20261210_v54';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261209_v32';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
@@ -27,7 +27,7 @@ import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=2026
 import { getAnnouncementsForRole, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20261209_v38';
 import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
-import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261210_v52';
+import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261210_v54';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20260922_v1';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20260922_v1';
 import { findJournalById } from '../../../utils/journalView.js?v=20261209_v2';
@@ -90,25 +90,20 @@ export function renderStudentReports(ctx = {}) {
         const isShiftFinished = shiftInfo.isShiftFinished;
         const isClockedInOnly = shiftInfo.isClockedIn && !shiftInfo.isShiftFinished;
 
-        const timeIn = draft.timeIn ? normalizeTimeToHHMM(draft.timeIn) : (shiftInfo.timeIn || '');
-        const timeOut = draft.timeOut ? normalizeTimeToHHMM(draft.timeOut) : (shiftInfo.isShiftFinished ? shiftInfo.timeOut : '');
-        const isTimeInAuto = Boolean(draft.timeInAutofilled || ((isShiftFinished || isClockedInOnly) && !draft.timeIn));
-        const isTimeOutAuto = Boolean(draft.timeOutAutofilled || (isShiftFinished && !draft.timeOut));
-        const computedHours = (draft.hoursRendered !== undefined && Number(draft.hoursRendered) > 0)
-          ? Number(draft.hoursRendered)
-          : (timeIn && timeOut
-              ? (shiftInfo.isShiftFinished && !draft.timeIn && !draft.timeOut ? shiftInfo.hoursRendered : getHoursFromRange(timeIn, timeOut))
-              : 0);
+        const timeIn = shiftInfo.timeIn || '';
+        const timeOut = shiftInfo.isShiftFinished ? (shiftInfo.timeOut || '') : '';
+        const computedHours = shiftInfo.isShiftFinished ? (Number(shiftInfo.hoursRendered) || 0) : 0;
+        const canSubmitJournal = Boolean(shiftInfo.isShiftFinished && timeIn && timeOut);
 
-        const helperBg = isShiftFinished ? '#f0fdf4' : (isClockedInOnly ? '#eff6ff' : '#f8fafc');
-        const helperBorder = isShiftFinished ? '#bbf7d0' : (isClockedInOnly ? '#bfdbfe' : '#e2e8f0');
-        const helperColor = isShiftFinished ? '#16a34a' : (isClockedInOnly ? '#1d4ed8' : '#64748b');
-        const helperIcon = isShiftFinished ? 'fa-circle-check' : 'fa-clock';
+        const helperBg = isShiftFinished ? '#f0fdf4' : (isClockedInOnly ? '#fffbeb' : '#fef2f2');
+        const helperBorder = isShiftFinished ? '#bbf7d0' : (isClockedInOnly ? '#fde68a' : '#fecaca');
+        const helperColor = isShiftFinished ? '#16a34a' : (isClockedInOnly ? '#b45309' : '#b91c1c');
+        const helperIcon = isShiftFinished ? 'fa-circle-check' : (isClockedInOnly ? 'fa-clock' : 'fa-lock');
         const helperMsg = isShiftFinished
-          ? 'Shift completed for this date: Time In, Time Out, and Hours Rendered have been auto-populated from your attendance record.'
+          ? 'Shift completed for this date: Time In, Time Out, and Hours Rendered are locked to your attendance record.'
           : (isClockedInOnly
-              ? `Timed in at ${formatTime(timeIn)} for this date. Time Out and Hours Rendered will auto-populate once you Time Out.`
-              : 'Time In, Time Out, and Hours Rendered will automatically populate from your attendance record.');
+              ? `Timed in at ${formatTime(timeIn)} for this date. You must complete Time Out before you can submit this journal entry.`
+              : 'No completed attendance shift for this date. You must Time In and Time Out before you can submit a journal entry.');
         html += `
           <div class="journal-shell">
             <div class="journal-page-header">
@@ -142,16 +137,16 @@ export function renderStudentReports(ctx = {}) {
                     <span>${helperMsg}</span>
                   </div>
                   <div class="form-group">
-                    <label>Time In</label>
-                    <input type="time" id="journalTimeIn" class="form-input" value="${sanitizeHTML(timeIn)}" required ${isTimeInAuto ? 'data-autofilled="1"' : ''} />
+                    <label>Time In <i class="fa-solid fa-lock" style="font-size:11px; color:#64748b; margin-left:4px;" title="Locked to attendance record"></i></label>
+                    <input type="time" id="journalTimeIn" class="form-input" value="${sanitizeHTML(timeIn)}" data-autofilled="1" readonly disabled style="cursor:not-allowed; opacity:0.85;" title="Locked to your attendance Time In record" />
                   </div>
                   <div class="form-group">
-                    <label>Time Out</label>
-                    <input type="time" id="journalTimeOut" class="form-input" value="${sanitizeHTML(timeOut)}" required ${isTimeOutAuto ? 'data-autofilled="1"' : ''} />
+                    <label>Time Out <i class="fa-solid fa-lock" style="font-size:11px; color:#64748b; margin-left:4px;" title="Locked to attendance record"></i></label>
+                    <input type="time" id="journalTimeOut" class="form-input" value="${sanitizeHTML(timeOut)}" data-autofilled="1" readonly disabled style="cursor:not-allowed; opacity:0.85;" title="Locked to your attendance Time Out record" />
                   </div>
                   <div class="form-group">
                     <label>Hours Rendered</label>
-                    <input type="text" id="journalHoursRendered" class="form-input" value="${sanitizeHTML(String(computedHours))}" ${isShiftFinished ? 'data-autofilled="1"' : ''} readonly />
+                    <input type="text" id="journalHoursRendered" class="form-input" value="${sanitizeHTML(String(computedHours))}" data-autofilled="1" readonly />
                   </div>
                   <div class="form-group full-width">
                     <label>Daily Activity</label>
@@ -186,7 +181,7 @@ export function renderStudentReports(ctx = {}) {
                 </div>
                 <div class="journal-form-actions">
                   <button class="btn btn-secondary" type="button" onclick="window.handleStudentJournalDraft()">Save Draft</button>
-                  <button class="btn btn-primary" type="submit">Submit Journal</button>
+                  <button class="btn btn-primary" id="studentJournalSubmitBtn" type="submit" ${canSubmitJournal ? '' : 'disabled'} style="${canSubmitJournal ? '' : 'opacity:0.55; cursor:not-allowed;'}" title="${canSubmitJournal ? 'Submit daily learning journal' : 'Complete both Time In and Time Out before submitting'}">${canSubmitJournal ? 'Submit Journal' : '<i class="fa-solid fa-lock" style="margin-right:6px;"></i>Submit Journal (Time In &amp; Out Required)'}</button>
                   <button class="btn btn-secondary" type="button" onclick="window.openStudentJournalManagement()">Cancel</button>
                 </div>
               </form>
