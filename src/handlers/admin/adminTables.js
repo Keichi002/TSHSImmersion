@@ -81,13 +81,26 @@ function getAdminIcon(name) {
 
 function getStatusBadge(status) {
   const normalized = String(status || '').toLowerCase();
-  if (normalized.includes('active') || normalized.includes('published') || normalized.includes('ready') || normalized.includes('assigned') || normalized.includes('approved') || normalized.includes('operational') || normalized.includes('evaluated') || normalized.includes('sealed')) {
+  if (
+    normalized.includes('active') || normalized.includes('published') || normalized.includes('ready') ||
+    normalized.includes('assigned') || normalized.includes('approved') || normalized.includes('operational') ||
+    normalized.includes('evaluated') || normalized.includes('sealed') || normalized.includes('present') ||
+    normalized.includes('make-up completed') || normalized === 'completed'
+  ) {
     return '<span class="admin-badge admin-badge-success">' + escapeHtml(status) + '</span>';
   }
-  if (normalized.includes('pending') || normalized.includes('draft') || normalized.includes('renewal') || normalized.includes('revision') || normalized.includes('needs')) {
+  if (
+    normalized.includes('pending') || normalized.includes('draft') || normalized.includes('renewal') ||
+    normalized.includes('revision') || normalized.includes('needs') || normalized.includes('late') ||
+    normalized.includes('excused') || normalized.includes('evaluating') || normalized.includes('make-up duty')
+  ) {
     return '<span class="admin-badge admin-badge-warning">' + escapeHtml(status) + '</span>';
   }
-  if (normalized.includes('rejected') || normalized.includes('expired') || normalized.includes('suspended') || normalized.includes('inactive') || normalized.includes('disabled')) {
+  if (
+    normalized.includes('rejected') || normalized.includes('expired') || normalized.includes('suspended') ||
+    normalized.includes('inactive') || normalized.includes('disabled') || normalized.includes('absent') ||
+    normalized.includes('failed')
+  ) {
     return '<span class="admin-badge admin-badge-danger">' + escapeHtml(status) + '</span>';
   }
   return '<span class="admin-badge admin-badge-neutral">' + escapeHtml(status) + '</span>';
@@ -219,7 +232,9 @@ const ADMIN_KNOWN_STATUSES = [
   'active', 'pending', 'inactive', 'suspended', 'disabled', 'expired',
   'published', 'draft', 'assigned', 'ready', 'approved', 'rejected',
   'returned', 'flagged', 'revision', 'operational', 'evaluated',
-  'evaluated-sealed', 'sealed', 'completed', 'success', 'failed'
+  'evaluated-sealed', 'sealed', 'completed', 'success', 'failed',
+  'present', 'late', 'absent', 'excused', 'make-up duty', 'make-up completed',
+  'evaluating'
 ];
 
 export function resolveAdminUserRoleKey(row) {
@@ -239,6 +254,7 @@ export function resolveAdminUserRoleKey(row) {
 
 export function rowStatusValue(row) {
   if (!row) return '';
+  if (row._statusValue) return String(row._statusValue).toLowerCase().trim();
   if (row._partner) {
     const expRaw = row._partner.expirationDate || row._partner.expiration_date || row._partner.moaExpirationDate || '';
     if (expRaw && isPartnerMoaExpired(expRaw)) return 'expired';
@@ -550,8 +566,8 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
         <div class="admin-pill">Interactive</div>
       </div>
       <div class="admin-toolbar">
-        <input type="text" id="${tableId}-search" placeholder="${entityType === 'academic' ? 'Search strand or section...' : 'Search entries...'}" oninput="${entityType === 'academic' ? `window.adminAcademicTableSearch ? window.adminAcademicTableSearch('${tableId}', this.value) : window.adminTableRefresh('${tableId}', 1)` : `window.adminTableRefresh('${tableId}', 1)`}" />
         ${entityType !== 'report' ? `
+          <input type="text" id="${tableId}-search" placeholder="${entityType === 'academic' ? 'Search strand or section...' : 'Search entries...'}" oninput="${entityType === 'academic' ? `window.adminAcademicTableSearch ? window.adminAcademicTableSearch('${tableId}', this.value) : window.adminTableRefresh('${tableId}', 1)` : `window.adminTableRefresh('${tableId}', 1)`}" />
           <select id="${tableId}-school-year-filter" class="admin-role-select admin-year-select" data-sy-scope="${escapeHtml(syScopeKey)}" onchange="window.adminTableFilterSchoolYear('${tableId}', this.value)" title="Filter by School Year" style="min-width: 145px; font-weight: 600;">
             ${syOptionsHtml}
           </select>
@@ -582,7 +598,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
           <select id="${tableId}-status-filter" class="admin-status-select" data-status-scope="${escapeHtml(syScopeKey)}" onchange="window.adminTableFilterStatus('${tableId}', this.value)">
             ${getAdminStatusFilterOptions(entityType).map(opt => `<option value="${escapeHtml(opt.value)}" ${activeStatusFilter === opt.value ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`).join('')}
           </select>
-          <select onchange="window.adminTableRefresh('${tableId}', 1)"><option value="newest">Newest</option><option value="oldest">Oldest</option></select>
+          <select id="${tableId}-sort-filter" onchange="window.adminTableRefresh('${tableId}', 1)"><option value="newest">Newest</option><option value="oldest">Oldest</option></select>
         ` : ''}
         <div class="admin-actions-inline">
           <button type="button" class="admin-btn admin-btn-secondary" onclick="window.adminExportTablePDF ? window.adminExportTablePDF(this) : null" data-admin-action="export-pdf" data-table-id="${tableId}" data-modal-title="Export PDF"><i class="fa-solid fa-file-pdf"></i> Export PDF</button>
@@ -1613,9 +1629,10 @@ export function getAdminCurrentTableData(buttonOrElement, explicitRoleFilter = n
   const hasStrandFilter = Boolean(strandSelect);
   const strandFilter = (strandSelect?.value || 'all').toLowerCase();
 
-  const statusSelect = toolbarSelects.find(s => !s.classList.contains('admin-role-select') && Array.from(s.options).some(o => o.value.toLowerCase().includes('status')));
+  const statusSelect = (tbodyId ? card?.querySelector(`#${tbodyId}-status-filter`) : null)
+    || toolbarSelects.find(s => !s.classList.contains('admin-role-select') && !s.classList.contains('admin-year-select') && Array.from(s.options).some(o => ['all', 'all status', 'all statuses', 'active', 'pending'].includes(o.value.toLowerCase())));
   const hasStatusFilter = Boolean(statusSelect);
-  const statusFilter = (statusSelect?.value || 'all status').toLowerCase();
+  const statusFilter = (statusSelect?.value || 'all').toLowerCase();
 
   const sortSelect = toolbarSelects.find(s => Array.from(s.options).some(o => o.value === 'newest' || o.value === 'oldest'));
   const sortVal = sortSelect?.value || 'newest';
@@ -1671,7 +1688,7 @@ export function getAdminCurrentTableData(buttonOrElement, explicitRoleFilter = n
     const rowRole = (tr.dataset.adminRole || '').toLowerCase();
 
     const matchesQuery = !query || text.includes(query);
-    const matchesStatus = !hasStatusFilter || statusFilter === 'all status' || statusFilter === 'all' || rowStatus === statusFilter || text.includes(statusFilter);
+    const matchesStatus = !hasStatusFilter || matchesAdminStatusFilter(rowStatus, statusFilter) || (statusFilter !== 'all' && statusFilter !== 'all status' && text.includes(statusFilter));
     const matchesRole = !hasRoleFilter || roleFilter === 'all' || (rowRole ? rowRole.includes(roleFilter) : text.includes(roleFilter));
     const matchesStrand = !hasStrandFilter || strandFilter === 'all' || text.includes(strandFilter);
 
@@ -1696,7 +1713,8 @@ export function getAdminCurrentTableData(buttonOrElement, explicitRoleFilter = n
   });
 
   // 5. Fallback if DOM table has 0 rows (e.g. before initial paint or pagination glitch)
-  if (rows.length === 0 && (!query || query === '')) {
+  const isLiveReportsTable = Boolean(card?.closest?.('#adminReportLiveContainer') || table?.closest?.('#adminReportLiveContainer'));
+  if (rows.length === 0 && !isLiveReportsTable && (!query || query === '')) {
     const fallback = extractFallbackConfigData(sectionTitle, columns);
     if (fallback && fallback.rows.length > 0) {
       return fallback;
@@ -1714,406 +1732,588 @@ export function getAdminCurrentTableData(buttonOrElement, explicitRoleFilter = n
 
 
 let reportsDebounceTimer = null;
+let reportsLiveDatasetCache = null;
+let reportsLiveDatasetFetchedAt = 0;
+let reportsInFlightPromise = null;
+let reportsRequestSeq = 0;
+const REPORTS_CACHE_TTL_MS = 15000;
 
-async function setupReportsAnalyticsListeners() {
-  const typeSelect = document.getElementById('adminReportType');
-  const searchInput = document.getElementById('adminReportSearch');
-  const strandSelect = document.getElementById('adminReportStrand');
-  const sySelect = document.getElementById('adminReportSy');
-  const companySelect = document.getElementById('adminReportCompany');
-  const placementSelect = document.getElementById('adminReportPlacement');
+const STRAND_DESCRIPTION_MAP = {
+  tvlict: 'Information & Communications Technology',
+  ict: 'Information & Communications Technology',
+  stem: 'Science, Technology, Engineering & Mathematics',
+  abm: 'Accountancy, Business & Management',
+  humss: 'Humanities & Social Sciences',
+  gas: 'General Academic Strand',
+  tvlhe: 'Home Economics',
+  he: 'Home Economics',
+  tvlia: 'Industrial Arts',
+  ia: 'Industrial Arts',
+  tvlafa: 'Agri-Fishery Arts'
+};
 
-  if (!typeSelect || typeSelect.dataset.reportsSetupDone === 'true') return;
-  typeSelect.dataset.reportsSetupDone = 'true';
+const GENERIC_PARENT_TRACKS = new Set(['tvl', 'academic', 'acad', 'arts', 'sports']);
 
-  if (sySelect && typeof window !== 'undefined' && window.__adminReportSyFilter) {
-    sySelect.value = window.__adminReportSyFilter;
-  }
-
-  // 1. Populate real partner companies from database into #adminReportCompany
-  try {
-    const partners = await getAllPartners();
-    if (companySelect && partners.length > 0) {
-      const currentVal = companySelect.value;
-      const optionsHtml = '<option value="all">All Companies</option>' + 
-        partners.map(p => {
-          const cName = p.companyName || p.company_name || '';
-          return `<option value="${escapeHtml(cName)}">${escapeHtml(cName)}</option>`;
-        }).join('');
-      companySelect.innerHTML = optionsHtml;
-      if (currentVal) companySelect.value = currentVal;
-    }
-  } catch (err) {
-    console.warn('Could not populate partner companies in reports filter:', err);
-  }
-
-  // 2. Attach event listeners
-  const onFilterChange = () => {
-    if (sySelect && typeof window !== 'undefined') {
-      window.__adminReportSyFilter = sySelect.value || 'all';
-    }
-    refreshReportsTable();
-  };
-
-  typeSelect.onchange = onFilterChange;
-  if (strandSelect) strandSelect.onchange = onFilterChange;
-  if (sySelect) sySelect.onchange = onFilterChange;
-  if (companySelect) companySelect.onchange = onFilterChange;
-  if (placementSelect) placementSelect.onchange = onFilterChange;
-  if (typeof window !== 'undefined') {
-    window.adminGenerateSelectedReport = onFilterChange;
-    window.adminOnReportTypeChange = onFilterChange;
-    window.adminFilterReportRows = () => {
-      clearTimeout(reportsDebounceTimer);
-      reportsDebounceTimer = setTimeout(() => {
-        refreshReportsTable();
-      }, 200);
-    };
-  }
-
-  if (searchInput) {
-    searchInput.oninput = () => {
-      clearTimeout(reportsDebounceTimer);
-      reportsDebounceTimer = setTimeout(() => {
-        refreshReportsTable();
-      }, 250);
-    };
-  }
-
-  // 3. Initial load
-  await refreshReportsTable();
+export function normalizeReportStrandKey(value) {
+  return String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-async function refreshReportsTable() {
-  const typeSelect = document.getElementById('adminReportType');
-  const searchInput = document.getElementById('adminReportSearch');
-  const strandSelect = document.getElementById('adminReportStrand');
-  const sySelect = document.getElementById('adminReportSy');
-  const companySelect = document.getElementById('adminReportCompany');
-  const placementSelect = document.getElementById('adminReportPlacement');
+export function resolveStudentStrandLabel(student) {
+  if (!student || typeof student !== 'object') return '';
+  const strand = String(student.strand || '').trim();
+  const track = String(student.track || '').trim();
+  if (strand && track) {
+    const ns = normalizeReportStrandKey(strand);
+    const nt = normalizeReportStrandKey(track);
+    if (!ns) return track;
+    if (ns === nt || ns.includes(nt)) return strand;
+    if (nt.includes(ns)) return track;
+    if (nt === 'academic' || nt === 'acad') return strand;
+    return `${track}-${strand}`;
+  }
+  return strand || track || '';
+}
 
-  if (!typeSelect) return;
+export function matchesReportStrand(selectedStrand, ...candidates) {
+  const normFilter = normalizeReportStrandKey(selectedStrand);
+  if (!normFilter || normFilter === 'all') return true;
+  const flat = candidates
+    .flat()
+    .map(c => normalizeReportStrandKey(c))
+    .filter(Boolean);
+  if (!flat.length) return false;
+  return flat.some(normCand => {
+    if (normCand === normFilter) return true;
+    if (normCand.length >= 2 && normCand.includes(normFilter)) return true;
+    if (!GENERIC_PARENT_TRACKS.has(normCand) && normCand.length >= 2 && normFilter.includes(normCand)) return true;
+    return false;
+  });
+}
 
-  const reportType = typeSelect.value || 'roster';
-  const searchQuery = (searchInput?.value || '').trim().toLowerCase();
-  const strandFilter = (strandSelect?.value || 'all').toLowerCase();
-  const syFilter = (sySelect?.value || 'all').toLowerCase();
-  const companyFilter = (companySelect?.value || 'all').toLowerCase();
-  const placementFilter = (placementSelect?.value || 'all').toLowerCase();
+export function matchesReportSearch(query, ...fields) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return true;
+  const haystack = fields
+    .flat()
+    .filter(v => v !== null && v !== undefined && String(v).trim() !== '')
+    .map(v => String(v).toLowerCase())
+    .join(' ');
+  return haystack.includes(q);
+}
 
-  const tableCard = document.querySelector('.admin-table-card');
-  if (!tableCard) return;
+export function invalidateReportsDatasetCache() {
+  reportsLiveDatasetCache = null;
+  reportsLiveDatasetFetchedAt = 0;
+}
 
-  const table = tableCard.querySelector('table');
-  const tbody = tableCard.querySelector('tbody');
-  const tableTitle = tableCard.querySelector('.admin-panel-head strong');
-  if (!table || !tbody) return;
+function getAdminActorContext() {
+  let user = null;
+  if (typeof window !== 'undefined' && window.currentUser) {
+    user = window.currentUser;
+  } else if (typeof sessionStorage !== 'undefined') {
+    try { user = JSON.parse(sessionStorage.getItem('user') || 'null'); } catch (e) {}
+  }
+  const qs = new URLSearchParams();
+  qs.set('actorUsername', user?.username || 'admin');
+  qs.set('actorRole', user?.role || 'admin');
+  if (user?.id || user?.userId) {
+    qs.set('actorId', String(user.id || user.userId));
+  }
+  return { user, queryString: qs.toString() };
+}
 
-  tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 24px; color: #64748b;"><i class="fa-solid fa-spinner fa-spin" style="margin-right:8px;"></i> Loading live reports data from database...</td></tr>`;
+function isStudentPlacedRecord(s) {
+  const comp = String(s?.company_assignment || s?.companyName || '').trim().toLowerCase();
+  return Boolean(comp && comp !== 'unassigned' && comp !== 'none' && comp !== 'not assigned' && comp !== 'null' && comp !== '—');
+}
 
-  try {
-    const [studentsRes, partnersRes, evalsRes, filesRes, dtrRes] = await Promise.all([
-      apiRequest('api/students.php').catch(() => ({ data: [] })),
-      getAllPartners().catch(() => []),
-      getAllEvaluations().catch(() => []),
-      apiRequest('api/files.php').catch(() => ({ data: [] })),
-      getAllDtrRecords().catch(() => [])
-    ]);
+function buildStudentIdentityIndex(students) {
+  const byProfileId = new Map();
+  const byUserId = new Map();
+  const byUsername = new Map();
+  const byEmail = new Map();
+  const byLrn = new Map();
+  const byName = new Map();
 
-    const rawStudents = Array.isArray(studentsRes?.data) ? studentsRes.data : (Array.isArray(studentsRes) ? studentsRes : []);
-    const rawPartners = Array.isArray(partnersRes) ? partnersRes : [];
-    const rawEvals = Array.isArray(evalsRes) ? evalsRes : [];
-    const rawFiles = Array.isArray(filesRes?.data) ? filesRes.data : (Array.isArray(filesRes) ? filesRes : []);
-    const rawDtrs = Array.isArray(dtrRes) ? dtrRes : [];
+  (Array.isArray(students) ? students : []).forEach(s => {
+    if (!s) return;
+    if (s.id) byProfileId.set(String(s.id), s);
+    if (s.user_id) byUserId.set(String(s.user_id), s);
+    const uname = String(s.portal_username || s.username || '').trim().toLowerCase();
+    if (uname) byUsername.set(uname, s);
+    const email = String(s.email || '').trim().toLowerCase();
+    if (email) byEmail.set(email, s);
+    const lrn = String(s.lrn || '').trim().toLowerCase();
+    if (lrn) byLrn.set(lrn, s);
+    const name = String(s.full_name || '').trim().toLowerCase();
+    if (name) byName.set(name, s);
+  });
 
-    if (sySelect) {
-      const discoveredYears = collectSchoolYearOptions(
-        [...rawStudents, ...rawPartners, ...rawEvals, ...rawFiles, ...rawDtrs],
-        (item) => [item?.school_year, item?.schoolYear, item?.shiftDate, item?.date, item?.dateSigned, item?.uploaded_at, item?.uploadedAt, item?.sealedAt, item?.updatedAt, item?.created_at, item?.createdAt]
-      );
-      sySelect.innerHTML = renderYearOptionsHtml(discoveredYears, syFilter, { allLabel: 'All Years', prefix: 'SY ' });
+  const findForRecord = (rec) => {
+    if (!rec) return null;
+    const sid = rec.student_id ?? rec.studentId;
+    if (sid !== null && sid !== undefined && String(sid).trim() !== '') {
+      const hit = byProfileId.get(String(sid).trim()) || byUserId.get(String(sid).trim());
+      if (hit) return hit;
     }
+    const uname = String(rec.username || rec.userId || rec.user_id || rec.studentUsername || '').trim().toLowerCase();
+    if (uname) {
+      const hit = byUsername.get(uname) || byEmail.get(uname) || byLrn.get(uname) || byName.get(uname);
+      if (hit) return hit;
+    }
+    const lrn = String(rec.lrn || '').trim().toLowerCase();
+    if (lrn && byLrn.has(lrn)) return byLrn.get(lrn);
+    const sName = String(rec.studentName || rec.student_name || '').trim().toLowerCase();
+    if (sName && byName.has(sName)) return byName.get(sName);
+    return null;
+  };
 
-    const students = syFilter === 'all'
-      ? rawStudents
-      : rawStudents.filter(s => matchesYearFilter(syFilter, s.school_year, s.schoolYear, s.created_at, '2026-2027'));
-    const partners = syFilter === 'all'
-      ? rawPartners
-      : rawPartners.filter(p => matchesYearFilter(syFilter, p.schoolYear, p.school_year, p.dateSigned, p.createdAt));
-    const evals = syFilter === 'all'
-      ? rawEvals
-      : rawEvals.filter(e => matchesYearFilter(syFilter, e.schoolYear, e.school_year, e.sealedAt, e.updatedAt));
-    const files = syFilter === 'all'
-      ? rawFiles
-      : rawFiles.filter(f => matchesYearFilter(syFilter, f.schoolYear, f.school_year, f.uploaded_at, f.uploadedAt, f.createdAt));
-    const dtrs = syFilter === 'all'
-      ? rawDtrs
-      : rawDtrs.filter(d => matchesYearFilter(syFilter, d.schoolYear, d.school_year, d.shiftDate, d.date, d.createdAt));
+  return { findForRecord };
+}
 
-    // Update Report Coverage counts dynamically
-    const covRoster = document.getElementById('cov-roster') || document.querySelector('.admin-summary-list div:nth-child(1) strong');
-    const covDeployment = document.getElementById('cov-deployment') || document.querySelector('.admin-summary-list div:nth-child(2) strong');
-    const covCompliance = document.getElementById('cov-compliance') || document.querySelector('.admin-summary-list div:nth-child(3) strong');
-    const covGrades = document.getElementById('cov-grades') || document.querySelector('.admin-summary-list div:nth-child(4) strong');
+function studentMatchesRecord(student, rec) {
+  if (!student || !rec) return false;
+  const sid = student.id ? String(student.id) : '';
+  const suid = student.user_id ? String(student.user_id) : '';
+  const rSid = (rec.student_id ?? rec.studentId) !== undefined && (rec.student_id ?? rec.studentId) !== null
+    ? String(rec.student_id ?? rec.studentId).trim()
+    : '';
+  if (rSid && ((sid && rSid === sid) || (suid && rSid === suid))) return true;
 
-    const placedCount = students.filter(s => s.company_assignment && s.company_assignment !== 'Unassigned' && s.company_assignment !== 'None').length;
-    if (covRoster) covRoster.innerHTML = `<span style="color:#10b981;"><i class="fa-solid fa-circle-check"></i> Ready (${students.length} students)</span>`;
-    if (covDeployment) covDeployment.innerHTML = `<span style="color:#10b981;"><i class="fa-solid fa-circle-check"></i> Ready (${placedCount} placed)</span>`;
-    if (covCompliance) covCompliance.innerHTML = `<span style="color:#10b981;"><i class="fa-solid fa-circle-check"></i> Ready (${files.length} uploads)</span>`;
-    if (covGrades) covGrades.innerHTML = `<span style="color:#10b981;"><i class="fa-solid fa-circle-check"></i> Ready (${evals.length} evaluated)</span>`;
+  const sUser = String(student.portal_username || student.username || '').trim().toLowerCase();
+  const sEmail = String(student.email || '').trim().toLowerCase();
+  const sLrn = String(student.lrn || '').trim().toLowerCase();
+  const sName = String(student.full_name || '').trim().toLowerCase();
 
-    let columns = [];
-    let rowsData = [];
-    let sectionHeading = 'Master Student Roster & Academic Status';
+  const rUser = String(rec.username || rec.userId || rec.user_id || '').trim().toLowerCase();
+  const rSidStr = typeof rec.studentId === 'string' ? rec.studentId.trim().toLowerCase() : '';
+  const rLrn = String(rec.lrn || '').trim().toLowerCase();
+  const rName = String(rec.studentName || rec.student_name || '').trim().toLowerCase();
 
-    const normType = (reportType || 'student_assignment').toLowerCase();
+  if (sUser && (rUser === sUser || rSidStr === sUser)) return true;
+  if (sEmail && (rUser === sEmail || rSidStr === sEmail)) return true;
+  if (sLrn && (rLrn === sLrn || rUser === sLrn || rSidStr === sLrn)) return true;
+  if (sName && rName === sName) return true;
+  return false;
+}
 
-    if (normType === 'student_assignment' || normType === 'roster') {
-      sectionHeading = '1. Student Placement & Assignment Roster';
-      columns = ['Student Name', 'Strand', 'Assigned Host Partner', 'Teacher Coordinator', 'Academic Status', 'Actions'];
+function computeStudentRenderedHours(student, dtrs) {
+  const matched = (Array.isArray(dtrs) ? dtrs : []).filter(d => {
+    const st = String(d?.status || '').trim().toLowerCase();
+    if (st === 'absent' || st === 'unexcused') return false;
+    return studentMatchesRecord(student, d);
+  });
+  let total = matched.reduce((sum, d) => sum + (Number(d.hoursRendered ?? d.hours ?? 0) || 0), 0);
+  if (total <= 0) {
+    total = Number(student?.hoursRendered ?? student?.hours_rendered ?? student?.evaluationChecklist?.hoursRendered ?? 0) || 0;
+  }
+  return Math.round(total * 100) / 100;
+}
 
-      let filteredStudents = students.filter(s => {
-        const name = String(s.full_name || '').toLowerCase();
-        const lrn = String(s.lrn || '').toLowerCase();
-        const email = String(s.email || '').toLowerCase();
-        const track = String(s.track || '').toLowerCase();
-        const comp = String(s.company_assignment || 'unassigned').toLowerCase();
-        const isPlaced = comp && comp !== 'unassigned' && comp !== 'none';
+function buildReportActionCell(moaPartnerId = null, moaCompName = '') {
+  const safeComp = escapeHtml(String(moaCompName || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+  const firstBtn = moaPartnerId
+    ? `<button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminViewMoaModal(${Number(moaPartnerId)}, '${safeComp}')"><i class="fa-solid fa-file-contract"></i> MOA</button>`
+    : `<button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminViewRecordDetails(this)" title="View Record Details"><i class="fa-solid fa-eye"></i> Details</button>`;
+  return {
+    html: `<div class="admin-row-actions">
+      ${firstBtn}
+      <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowPDF(this)" title="Export Details to PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+      <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowExcel(this)" title="Export Details to Excel"><i class="fa-solid fa-file-excel"></i> Excel</button>
+      <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminPrintRowDetails(this)" title="Print Record Details"><i class="fa-solid fa-print"></i> Print</button>
+    </div>`
+  };
+}
 
-        const matchSearch = !searchQuery || name.includes(searchQuery) || lrn.includes(searchQuery) || email.includes(searchQuery);
-        const matchStrand = strandFilter === 'all' || track.includes(strandFilter);
-        const matchComp = companyFilter === 'all' || comp.includes(companyFilter);
-        const matchPlacement = placementFilter === 'all' || (placementFilter === 'assigned' ? isPlaced : !isPlaced);
+function buildStudentIdentityCell(s) {
+  const fullName = s.full_name || 'Student';
+  const initials = String(fullName).split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || 'S';
+  const sPhoto = s.photo || s.face_photo || '';
+  const sAvatarHtml = (sPhoto && (!sPhoto.startsWith('data:image') || sPhoto.length >= 100))
+    ? `<div class="table-user-avatar" style="padding:0; overflow:hidden;"><img src="${escapeHtml(sPhoto)}" alt="Avatar" style="width:100%; height:100%; object-fit:cover; border-radius:50%;" /></div>`
+    : `<div class="table-user-avatar">${initials}</div>`;
+  return {
+    html: `<div class="table-user-name-cell">${sAvatarHtml}<div><strong class="user-display-name">${escapeHtml(fullName)}</strong><div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap; display:inline-block;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${escapeHtml(s.lrn || '—')}</span></div></div></div>`
+  };
+}
 
-        return matchSearch && matchStrand && matchComp && matchPlacement;
+function formatDtrReportStatus(rawStatus) {
+  const raw = String(rawStatus || '').trim();
+  if (!raw) return 'Present';
+  const low = raw.toLowerCase();
+  if (low === 'make-up duty') return 'Make-Up Duty';
+  if (low === 'make-up completed') return 'Make-Up Completed';
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
+}
+
+export function buildReportRowsForCategory(reportType, dataset = {}, filters = {}) {
+  const rawStudents = Array.isArray(dataset.students) ? dataset.students : [];
+  const rawPartners = Array.isArray(dataset.partners) ? dataset.partners : [];
+  const rawEvals = Array.isArray(dataset.evals) ? dataset.evals : [];
+  const rawFiles = Array.isArray(dataset.files) ? dataset.files : [];
+  const rawDtrs = Array.isArray(dataset.dtrs) ? dataset.dtrs : [];
+  const rawAcademic = Array.isArray(dataset.academic) ? dataset.academic : [];
+  const reqDocCount = Math.max(1, Number(dataset.requiredDocCount) || 8);
+
+  const strandFilter = String(filters.strandFilter || 'all').trim();
+  const syFilter = String(filters.syFilter || 'all').trim().toLowerCase();
+  const companyFilter = String(filters.companyFilter || 'all').trim().toLowerCase();
+  const placementFilter = String(filters.placementFilter || 'all').trim().toLowerCase();
+  const searchQuery = String(filters.searchQuery || '').trim().toLowerCase();
+
+  const studentIndex = buildStudentIdentityIndex(rawStudents);
+
+  // Filter datasets cleanly by School Year
+  const students = syFilter === 'all'
+    ? rawStudents
+    : rawStudents.filter(s => matchesYearFilter(syFilter, s.school_year, s.schoolYear, s.created_at));
+
+  const dtrs = syFilter === 'all'
+    ? rawDtrs
+    : rawDtrs.filter(d => {
+        const linked = studentIndex.findForRecord(d);
+        return matchesYearFilter(
+          syFilter,
+          d.schoolYear,
+          d.school_year,
+          d.date,
+          d.shiftDate,
+          d.shift_date,
+          linked?.school_year,
+          linked?.schoolYear,
+          d.createdAt
+        );
       });
 
-      rowsData = filteredStudents.map(s => {
-        const initials = String(s.full_name || 'S').split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() || 'S';
-        const sPhoto = s.photo || '';
-        const sAvatarHtml = (sPhoto && (!sPhoto.startsWith('data:image') || sPhoto.length >= 100))
-          ? `<div class="table-user-avatar" style="padding:0; overflow:hidden;"><img src="${escapeHtml(sPhoto)}" alt="Avatar" style="width:100%; height:100%; object-fit:cover; border-radius:50%;" /></div>`
-          : `<div class="table-user-avatar">${initials}</div>`;
-        const gpaVal = s.gpa || s.final_grade || s.finalGrade || '—';
-        const isPlaced = s.company_assignment && s.company_assignment !== 'Unassigned' && s.company_assignment !== 'None';
-        const recordTitle = s.full_name || 'Student Intern';
-        const recordDetails = [
-          { label: 'Student Intern Name', value: s.full_name || 'Student Intern' },
-          { label: 'LRN', value: s.lrn || '—' },
-          { label: 'Track / Strand', value: s.track || s.strand || 'TVL-ICT' },
-          { label: 'Section', value: s.section || 'A' },
-          { label: 'School Year', value: s.school_year || '2026-2027' },
-          { label: 'Assigned Host Partner', value: s.company_assignment || 'Unassigned' },
-          { label: 'Teacher Coordinator', value: s.teacher_name || 'Mrs. Maria dela Cruz' },
-          { label: 'Deployment Placement', value: isPlaced ? 'Placed & Active' : 'Roster Enrolled (Undeployed)' },
-          { label: 'Academic Status', value: s.status || 'Active' },
-          { label: 'Email Address', value: s.email || 'N/A' },
-          { label: 'Contact Number', value: s.contact_number || 'N/A' },
-          { label: 'Home Address', value: s.address || 'Tagoloan, Misamis Oriental' },
-          { label: 'Parent / Guardian', value: s.guardian || 'N/A' },
-          { label: 'Daily Shift Schedule', value: `${s.shift_start_time || '08:00:00'} (8h standard)` }
-        ];
-
-        const rowArr = [
-          { html: `<div class="table-user-name-cell">${sAvatarHtml}<div><strong class="user-display-name">${escapeHtml(s.full_name || 'Student')}</strong><div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap; display:inline-block;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${escapeHtml(s.lrn || '—')}</span></div></div></div>` },
-          { html: `<span class="acad-strand-badge">${escapeHtml(s.track || 'TVL-ICT')}</span>` },
-          escapeHtml(s.company_assignment || 'Unassigned'),
-          escapeHtml(s.teacher_name || 'Mrs. Maria dela Cruz'),
-          s.status || 'Active',
-          { html: `<div class="admin-row-actions">
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminViewRecordDetails(this)" title="View Record Details"><i class="fa-solid fa-eye"></i> Details</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowPDF(this)" title="Export Details to PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowExcel(this)" title="Export Details to Excel"><i class="fa-solid fa-file-excel"></i> Excel</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminPrintRowDetails(this)" title="Print Record Details"><i class="fa-solid fa-print"></i> Print</button>
-          </div>` }
-        ];
-        rowArr._rowMeta = { title: recordTitle, details: recordDetails };
-        return rowArr;
-      });
-    } else if (normType === 'industry') {
-      sectionHeading = '2. Partner Industries & MOA Directory';
-      columns = ['Company Name', 'Industry Sector', 'Focal Contact Person', 'Contact Number', 'Email', 'Slot Capacity', 'MOA Status', 'Actions'];
-
-      let filteredPartners = partners.filter(p => {
-        const name = String(p.companyName || p.name || '').toLowerCase();
-        const sector = String(p.industrySector || p.industryType || '').toLowerCase();
-        const contact = String(p.contactPerson || '').toLowerCase();
-        return !searchQuery || name.includes(searchQuery) || sector.includes(searchQuery) || contact.includes(searchQuery);
+  const files = syFilter === 'all'
+    ? rawFiles
+    : rawFiles.filter(f => {
+        const linked = studentIndex.findForRecord(f);
+        return matchesYearFilter(
+          syFilter,
+          f.schoolYear,
+          f.school_year,
+          linked?.school_year,
+          linked?.schoolYear,
+          f.uploaded_at,
+          f.uploadedAt,
+          f.createdAt
+        );
       });
 
-      rowsData = filteredPartners.map(p => {
-        const isExp = isPartnerMoaExpired(p.expirationDate);
-        const moaLabel = isExp ? 'Expired' : 'Active';
-        const compName = p.companyName || p.name || 'Unnamed Company';
-        const recordTitle = compName;
-        const recordDetails = [
-          { label: 'Company Name', value: compName },
-          { label: 'Industry Sector', value: p.industrySector || p.industryType || 'Enterprise' },
-          { label: 'Focal Contact Person', value: p.contactPerson || 'N/A' },
-          { label: 'Contact Phone / Mobile', value: p.contactNumber || 'N/A' },
-          { label: 'Email Address', value: p.email || 'N/A' },
-          { label: 'Office Address', value: p.address || 'Tagoloan, Misamis Oriental' },
-          { label: 'Slot Capacity', value: `${p.slotsAvailable || 10} Slots` },
-          { label: 'Currently Deployed', value: `${p.slotsTaken || 0} Interns` },
-          { label: 'Remaining Open Slots', value: `${Math.max(0, (p.slotsAvailable || 10) - (p.slotsTaken || 0))} Open Slots` },
-          { label: 'MOA Status', value: moaLabel },
-          { label: 'MOA Date Signed', value: p.dateSigned || 'Not recorded' },
-          { label: 'MOA Expiration Date', value: p.expirationDate || 'Not recorded' },
-          { label: 'Partnership Scope', value: p.description || p.notes || 'Active Immersion Partner Industry with Tagoloan Senior High School' }
-        ];
-
-        const rowArr = [
-          escapeHtml(compName),
-          escapeHtml(p.industrySector || p.industryType || 'Enterprise'),
-          escapeHtml(p.contactPerson || 'N/A'),
-          escapeHtml(p.contactNumber || 'N/A'),
-          escapeHtml(p.email || 'N/A'),
-          `${p.slotsAvailable || 10} Slots`,
-          moaLabel,
-          { html: `<div class="admin-row-actions">
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminViewMoaModal(${p.id}, '${escapeHtml(compName)}')"><i class="fa-solid fa-file-contract"></i> MOA</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowPDF(this)" title="Export Details to PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowExcel(this)" title="Export Details to Excel"><i class="fa-solid fa-file-excel"></i> Excel</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminPrintRowDetails(this)" title="Print Record Details"><i class="fa-solid fa-print"></i> Print</button>
-          </div>` }
-        ];
-        rowArr._rowMeta = { title: recordTitle, details: recordDetails };
-        return rowArr;
-      });
-    } else if (normType === 'teacher_monitoring') {
-      sectionHeading = '3. Teacher Coordinator Advisory Monitoring';
-      columns = ['Student Intern', 'Track / Strand', 'Section', 'Teacher Adviser', 'Host Partner Company', 'Rendered Hours', 'Status', 'Actions'];
-
-      let filteredStudents = students.filter(s => {
-        const name = String(s.full_name || '').toLowerCase();
-        const track = String(s.track || '').toLowerCase();
-        const teacher = String(s.teacher_name || '').toLowerCase();
-        return (!searchQuery || name.includes(searchQuery) || teacher.includes(searchQuery)) && (strandFilter === 'all' || track.includes(strandFilter));
+  const evals = syFilter === 'all'
+    ? rawEvals
+    : rawEvals.filter(e => {
+        const linked = studentIndex.findForRecord(e);
+        return matchesYearFilter(
+          syFilter,
+          e.schoolYear,
+          e.school_year,
+          linked?.school_year,
+          linked?.schoolYear,
+          e.sealedAt,
+          e.updatedAt,
+          e.createdAt
+        );
       });
 
-      rowsData = filteredStudents.map(s => {
-        const initials = String(s.full_name || 'S').split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() || 'S';
-        const sPhoto = s.photo || s.face_photo || '';
-        const sAvatarHtml = (sPhoto && (!sPhoto.startsWith('data:image') || sPhoto.length >= 100))
-          ? `<div class="table-user-avatar" style="padding:0; overflow:hidden;"><img src="${escapeHtml(sPhoto)}" alt="Avatar" style="width:100%; height:100%; object-fit:cover; border-radius:50%;" /></div>`
-          : `<div class="table-user-avatar">${initials}</div>`;
-        const sNameLow = String(s.full_name || '').trim().toLowerCase();
-        const sUserLow = String(s.portal_username || s.username || '').trim().toLowerCase();
-        const sLrn = String(s.lrn || '').trim();
-        const studentDtrs = dtrs.filter(d => {
-          if (String(d.status || '').trim().toLowerCase() === 'absent') return false;
-          const dName = String(d.studentName || d.student_name || '').trim().toLowerCase();
-          const dUser = String(d.studentId || d.username || '').trim().toLowerCase();
-          const dLrn = String(d.lrn || '').trim();
-          return (sNameLow && dName === sNameLow) || (sUserLow && dUser === sUserLow) || (sLrn && (dLrn === sLrn || dUser === sLrn));
-        });
-        let totalHours = studentDtrs.reduce((sum, d) => sum + (Number(d.hoursRendered ?? d.hours ?? 0) || 0), 0);
-        if (totalHours <= 0) {
-          totalHours = Number(s.hoursRendered ?? s.hours_rendered ?? s.evaluationChecklist?.hoursRendered ?? 0) || 0;
-        }
-        totalHours = Math.round(totalHours * 100) / 100;
-        const recordTitle = `${s.full_name || 'Student Intern'} — Advisory Monitoring`;
-        const recordDetails = [
-          { label: 'Student Intern', value: s.full_name || 'Student Intern' },
-          { label: 'LRN', value: s.lrn || '—' },
-          { label: 'Track / Strand', value: s.track || 'TVL-ICT' },
-          { label: 'Section', value: s.section || 'ICT-1' },
-          { label: 'Teacher Adviser', value: s.teacher_name || 'Mrs. Maria dela Cruz' },
-          { label: 'Host Partner Company', value: s.company_assignment || 'Unassigned' },
-          { label: 'Rendered Hours', value: `${totalHours} / 80 hrs (${Math.round((totalHours/80)*100)}% rendered)` },
-          { label: 'Remaining Hours', value: `${Math.max(0, 80 - totalHours)} hrs` },
-          { label: 'Advisory Status', value: s.status || 'Active' }
-        ];
+  const syDeployedCompanies = new Set(
+    students
+      .filter(isStudentPlacedRecord)
+      .map(s => String(s.company_assignment || '').trim().toLowerCase())
+  );
 
-        const rowArr = [
-          { html: `<div class="table-user-name-cell">${sAvatarHtml}<div><strong class="user-display-name">${escapeHtml(s.full_name || 'Student')}</strong><div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap; display:inline-block;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${escapeHtml(s.lrn || '—')}</span></div></div></div>` },
-          { html: `<span class="acad-strand-badge">${escapeHtml(s.track || 'TVL-ICT')}</span>` },
-          escapeHtml(s.section || 'ICT-1'),
-          escapeHtml(s.teacher_name || 'Mrs. Maria dela Cruz'),
-          escapeHtml(s.company_assignment || 'Unassigned'),
-          `${totalHours} / 80 hrs`,
-          s.status || 'Active',
-          { html: `<div class="admin-row-actions">
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminViewRecordDetails(this)" title="View Record Details"><i class="fa-solid fa-eye"></i> Details</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowPDF(this)" title="Export Details to PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowExcel(this)" title="Export Details to Excel"><i class="fa-solid fa-file-excel"></i> Excel</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminPrintRowDetails(this)" title="Print Record Details"><i class="fa-solid fa-print"></i> Print</button>
-          </div>` }
-        ];
-        rowArr._rowMeta = { title: recordTitle, details: recordDetails };
-        return rowArr;
+  const partners = syFilter === 'all'
+    ? rawPartners
+    : rawPartners.filter(p => {
+        const compKey = String(p.companyName || p.company_name || p.name || '').trim().toLowerCase();
+        return syDeployedCompanies.has(compKey)
+          || matchesYearFilter(syFilter, p.schoolYear, p.school_year, p.dateSigned, p.date_signed, p.createdAt, p.created_at);
       });
-    } else if (normType === 'strand') {
-      sectionHeading = '4. Strand Distribution & Statistics';
-      columns = ['Strand Code', 'Description', 'Total Enrolled', 'Deployed Placements', 'Completed (80h)', 'Placement Rate', 'Actions'];
 
-      const strandDefs = [
-        { code: 'TVL-ICT', name: 'Information & Communications Technology' },
-        { code: 'STEM', name: 'Science, Technology, Engineering & Mathematics' },
-        { code: 'ABM', name: 'Accountancy, Business & Management' },
-        { code: 'HUMSS', name: 'Humanities & Social Sciences' }
+  // Helper: students filtered by School Year + Strand + Company + Placement
+  const matchesStudentBaseFilters = (s) => {
+    const strandLabel = resolveStudentStrandLabel(s);
+    const comp = String(s.company_assignment || 'unassigned').toLowerCase();
+    const isPlaced = isStudentPlacedRecord(s);
+    const matchStrand = matchesReportStrand(strandFilter, strandLabel, s.strand, s.track);
+    const matchComp = companyFilter === 'all' || comp.includes(companyFilter);
+    const matchPlacement = placementFilter === 'all' || (placementFilter === 'assigned' ? isPlaced : !isPlaced);
+    return matchStrand && matchComp && matchPlacement;
+  };
+
+  const strandFilteredStudents = students.filter(s => matchesReportStrand(strandFilter, resolveStudentStrandLabel(s), s.strand, s.track));
+
+  let columns = [];
+  let rowsData = [];
+  let sectionHeading = '1. Student Placement & Assignment Roster';
+  const normType = String(reportType || 'student_assignment').toLowerCase();
+
+  if (normType === 'student_assignment' || normType === 'roster') {
+    sectionHeading = '1. Student Placement & Assignment Roster';
+    columns = ['Student Name', 'Strand', 'Assigned Host Partner', 'Teacher Coordinator', 'Academic Status', 'Actions'];
+
+    const filteredStudents = students.filter(s => {
+      if (!matchesStudentBaseFilters(s)) return false;
+      const strandLabel = resolveStudentStrandLabel(s);
+      return matchesReportSearch(
+        searchQuery,
+        s.full_name, s.lrn, s.email, strandLabel, s.track, s.strand,
+        s.section, s.company_assignment, s.teacher_name, s.monitor_name, s.status
+      );
+    });
+
+    rowsData = filteredStudents.map(s => {
+      const strandLabel = resolveStudentStrandLabel(s) || 'Unassigned';
+      const adviser = s.teacher_name || s.monitor_name || 'Unassigned';
+      const company = isStudentPlacedRecord(s) ? s.company_assignment : 'Unassigned';
+      const statusText = s.status || 'Active';
+      const isPlaced = isStudentPlacedRecord(s);
+      const recordTitle = s.full_name || 'Student Intern';
+      const recordDetails = [
+        { label: 'Student Intern Name', value: s.full_name || 'Student Intern' },
+        { label: 'LRN', value: s.lrn || '—' },
+        { label: 'Track / Strand', value: strandLabel },
+        { label: 'Section', value: s.section || '—' },
+        { label: 'School Year', value: s.school_year || s.schoolYear || '2026-2027' },
+        { label: 'Assigned Host Partner', value: company },
+        { label: 'Teacher Coordinator', value: adviser },
+        { label: 'Deployment Placement', value: isPlaced ? 'Placed & Active' : 'Roster Enrolled (Undeployed)' },
+        { label: 'Academic Status', value: statusText },
+        { label: 'Email Address', value: s.email || 'N/A' },
+        { label: 'Contact Number', value: s.contact_number || 'N/A' },
+        { label: 'Home Address', value: s.address || 'N/A' },
+        { label: 'Parent / Guardian', value: s.guardian || 'N/A' },
+        { label: 'Daily Shift Schedule', value: `${s.shift_start_time || '08:00:00'} (8h standard)` }
       ];
 
-      rowsData = strandDefs.map(def => {
-        const enrolled = students.filter(s => String(s.track || '').toUpperCase().includes(def.code)).length;
-        const placed = students.filter(s => String(s.track || '').toUpperCase().includes(def.code) && s.company_assignment && s.company_assignment !== 'Unassigned' && s.company_assignment !== 'None').length;
-        const rate = enrolled > 0 ? Math.round((placed / enrolled) * 100) : 0;
-        const recordTitle = `Strand ${def.code} Statistics`;
-        const recordDetails = [
-          { label: 'Strand Code', value: def.code },
-          { label: 'Strand Description', value: def.name },
-          { label: 'Total Enrolled Interns', value: `${enrolled} Interns` },
-          { label: 'Deployed Placements', value: `${placed} Interns placed` },
-          { label: 'Completed 80h Requirement', value: '0 Completed' },
-          { label: 'Immersion Placement Rate', value: `${rate}%` }
-        ];
+      const rowArr = [
+        buildStudentIdentityCell(s),
+        { html: `<span class="acad-strand-badge">${escapeHtml(strandLabel)}</span>` },
+        company,
+        adviser,
+        statusText,
+        buildReportActionCell()
+      ];
+      rowArr._statusValue = String(statusText).toLowerCase().trim();
+      rowArr._rowMeta = { title: recordTitle, details: recordDetails };
+      return rowArr;
+    });
+  } else if (normType === 'industry') {
+    sectionHeading = '2. Partner Industries & MOA Directory';
+    columns = ['Company Name', 'Industry Sector', 'Focal Contact Person', 'Contact Number', 'Email', 'Slot Capacity', 'MOA Status', 'Actions'];
 
-        const rowArr = [
-          { html: `<span class="acad-strand-badge" style="font-size:14px;">${def.code}</span>` },
-          def.name,
-          `${enrolled} Interns`,
-          `${placed} Placed`,
-          `0 Completed`,
-          `${rate}%`,
-          { html: `<div class="admin-row-actions">
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminViewRecordDetails(this)" title="View Record Details"><i class="fa-solid fa-eye"></i> Details</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowPDF(this)" title="Export Details to PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowExcel(this)" title="Export Details to Excel"><i class="fa-solid fa-file-excel"></i> Excel</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminPrintRowDetails(this)" title="Print Record Details"><i class="fa-solid fa-print"></i> Print</button>
-          </div>` }
-        ];
-        rowArr._rowMeta = { title: recordTitle, details: recordDetails };
-        return rowArr;
-      });
-    } else if (normType === 'section') {
-      sectionHeading = '5. Section Immersion Performance & Attendance';
-      columns = ['Section Name', 'Advisory Adviser', 'Enrolled Interns', 'Avg Rendered Hours', 'Compliance Rate', 'Actions'];
+    const filteredPartners = partners.filter(p => {
+      const compName = p.companyName || p.company_name || p.name || '';
+      const compKey = String(compName).trim().toLowerCase();
+      const deployedCount = strandFilteredStudents.filter(s => String(s.company_assignment || '').trim().toLowerCase() === compKey).length;
 
-      const sectionKeysMap = new Map();
-      students.forEach(s => {
-        const secVal = String(s.section || '').trim();
-        const trkVal = String(s.track || s.strand || '').trim();
-        if (!secVal) return;
-        const label = trkVal ? `${trkVal} - ${secVal}` : secVal;
-        const k = label.toLowerCase();
-        if (!sectionKeysMap.has(k)) sectionKeysMap.set(k, { label, secVal, trkVal });
-      });
-      const sectionEntries = sectionKeysMap.size ? Array.from(sectionKeysMap.values()) : [];
+      if (normalizeReportStrandKey(strandFilter) && normalizeReportStrandKey(strandFilter) !== 'all') {
+        const matchesPartnerStrand = matchesReportStrand(strandFilter, p.preferredStrand, p.strand, p.industrySector, p.industryType, p.notes);
+        if (deployedCount === 0 && !matchesPartnerStrand) return false;
+      }
 
-      rowsData = sectionEntries.map(entry => {
+      const isExp = isPartnerMoaExpired(p.expirationDate || p.expiration_date);
+      const rawMoa = normalizeMoaStatusCode(p.moaStatus || p.moa_status, 'active');
+      const moaLabel = isExp ? 'Expired' : (rawMoa === 'pending' ? 'Pending' : 'Active');
+
+      return matchesReportSearch(
+        searchQuery,
+        compName,
+        p.industrySector || p.industry_sector || p.industryType,
+        p.contactPerson || p.contact_person,
+        p.contactNumber || p.contact_number || p.phone,
+        p.email,
+        p.address || p.worksiteAddress,
+        moaLabel
+      );
+    });
+
+    rowsData = filteredPartners.map(p => {
+      const compName = p.companyName || p.company_name || p.name || 'Unnamed Company';
+      const compKey = String(compName).trim().toLowerCase();
+      const sector = p.industrySector || p.industry_sector || p.industryType || 'Enterprise';
+      const contactPerson = p.contactPerson || p.contact_person || 'N/A';
+      const contactNumber = p.contactNumber || p.contact_number || p.phone || 'N/A';
+      const email = p.email || 'N/A';
+      const cap = Number(p.slotsAvailable ?? p.slots_available ?? 0) || 10;
+      const deployed = strandFilteredStudents.filter(s => String(s.company_assignment || '').trim().toLowerCase() === compKey).length;
+      const isExp = isPartnerMoaExpired(p.expirationDate || p.expiration_date);
+      const rawMoa = normalizeMoaStatusCode(p.moaStatus || p.moa_status, 'active');
+      const moaLabel = isExp ? 'Expired' : (rawMoa === 'pending' ? 'Pending' : 'Active');
+
+      const recordTitle = compName;
+      const recordDetails = [
+        { label: 'Company Name', value: compName },
+        { label: 'Industry Sector', value: sector },
+        { label: 'Focal Contact Person', value: contactPerson },
+        { label: 'Contact Phone / Mobile', value: contactNumber },
+        { label: 'Email Address', value: email },
+        { label: 'Office Address', value: p.address || p.worksiteAddress || 'N/A' },
+        { label: 'Slot Capacity', value: `${cap} Slots` },
+        { label: 'Currently Deployed', value: `${deployed} Interns` },
+        { label: 'Remaining Open Slots', value: `${Math.max(0, cap - deployed)} Open Slots` },
+        { label: 'MOA Status', value: moaLabel },
+        { label: 'MOA Date Signed', value: p.dateSigned || p.date_signed || 'Not recorded' },
+        { label: 'MOA Expiration Date', value: p.expirationDate || p.expiration_date || 'Not recorded' },
+        { label: 'Partnership Scope', value: p.description || p.notes || 'Active Immersion Partner Industry' }
+      ];
+
+      const rowArr = [
+        compName,
+        sector,
+        contactPerson,
+        contactNumber,
+        email,
+        `${cap} Slots`,
+        moaLabel,
+        buildReportActionCell(p.id, compName)
+      ];
+      rowArr._statusValue = moaLabel.toLowerCase();
+      rowArr._rowMeta = { title: recordTitle, details: recordDetails };
+      return rowArr;
+    });
+  } else if (normType === 'teacher_monitoring') {
+    sectionHeading = '3. Teacher Coordinator Advisory Monitoring';
+    columns = ['Student Intern', 'Track / Strand', 'Section', 'Teacher Adviser', 'Host Partner Company', 'Rendered Hours', 'Status', 'Actions'];
+
+    const filteredStudents = students.filter(s => {
+      if (!matchesStudentBaseFilters(s)) return false;
+      const strandLabel = resolveStudentStrandLabel(s);
+      return matchesReportSearch(
+        searchQuery,
+        s.full_name, s.lrn, strandLabel, s.track, s.strand,
+        s.section, s.teacher_name, s.monitor_name, s.company_assignment, s.status
+      );
+    });
+
+    rowsData = filteredStudents.map(s => {
+      const strandLabel = resolveStudentStrandLabel(s) || 'Unassigned';
+      const adviser = s.teacher_name || s.monitor_name || 'Unassigned';
+      const company = isStudentPlacedRecord(s) ? s.company_assignment : 'Unassigned';
+      const totalHours = computeStudentRenderedHours(s, dtrs);
+      const statusText = s.status || 'Active';
+      const recordTitle = `${s.full_name || 'Student Intern'} — Advisory Monitoring`;
+      const recordDetails = [
+        { label: 'Student Intern', value: s.full_name || 'Student Intern' },
+        { label: 'LRN', value: s.lrn || '—' },
+        { label: 'Track / Strand', value: strandLabel },
+        { label: 'Section', value: s.section || '—' },
+        { label: 'Teacher Adviser', value: adviser },
+        { label: 'Host Partner Company', value: company },
+        { label: 'Rendered Hours', value: `${totalHours} / 80 hrs (${Math.round((totalHours / 80) * 100)}% rendered)` },
+        { label: 'Remaining Hours', value: `${Math.max(0, 80 - totalHours)} hrs` },
+        { label: 'Advisory Status', value: statusText }
+      ];
+
+      const rowArr = [
+        buildStudentIdentityCell(s),
+        { html: `<span class="acad-strand-badge">${escapeHtml(strandLabel)}</span>` },
+        s.section || '—',
+        adviser,
+        company,
+        `${totalHours} / 80 hrs`,
+        statusText,
+        buildReportActionCell()
+      ];
+      rowArr._statusValue = String(statusText).toLowerCase().trim();
+      rowArr._rowMeta = { title: recordTitle, details: recordDetails };
+      return rowArr;
+    });
+  } else if (normType === 'strand') {
+    sectionHeading = '4. Strand Distribution & Statistics';
+    columns = ['Strand Code', 'Description', 'Total Enrolled', 'Deployed Placements', 'Completed (80h)', 'Placement Rate', 'Actions'];
+
+    const strandMap = new Map();
+    const registerStrand = (rawCode, rawName = '') => {
+      const cleanCode = String(rawCode || '').trim();
+      const key = normalizeReportStrandKey(cleanCode);
+      if (!key) return;
+      const defaultDesc = STRAND_DESCRIPTION_MAP[key] || cleanCode;
+      if (!strandMap.has(key)) {
+        strandMap.set(key, { key, code: cleanCode, name: String(rawName || '').trim() || defaultDesc });
+      } else if (rawName && strandMap.get(key).name === strandMap.get(key).code) {
+        strandMap.get(key).name = String(rawName).trim();
+      }
+    };
+
+    ['TVL-ICT', 'STEM', 'ABM', 'HUMSS'].forEach(code => registerStrand(code));
+    rawAcademic.forEach(a => registerStrand(a.strandCode || a.strand_code, a.strandName || a.strand_name));
+    rawStudents.forEach(s => registerStrand(resolveStudentStrandLabel(s)));
+
+    const filteredDefs = Array.from(strandMap.values()).filter(def => {
+      if (!matchesReportStrand(strandFilter, def.code, def.name)) return false;
+      return matchesReportSearch(searchQuery, def.code, def.name);
+    });
+
+    rowsData = filteredDefs.map(def => {
+      const strandStudents = students.filter(s => matchesReportStrand(def.code, resolveStudentStrandLabel(s), s.strand, s.track));
+      const enrolled = strandStudents.length;
+      const placed = strandStudents.filter(isStudentPlacedRecord).length;
+      const completed = strandStudents.filter(s => computeStudentRenderedHours(s, dtrs) >= 80).length;
+      const rate = enrolled > 0 ? Math.round((placed / enrolled) * 100) : 0;
+      const recordTitle = `Strand ${def.code} Statistics`;
+      const recordDetails = [
+        { label: 'Strand Code', value: def.code },
+        { label: 'Strand Description', value: def.name },
+        { label: 'Total Enrolled Interns', value: `${enrolled} Interns` },
+        { label: 'Deployed Placements', value: `${placed} Interns placed` },
+        { label: 'Completed 80h Requirement', value: `${completed} Completed` },
+        { label: 'Immersion Placement Rate', value: `${rate}%` }
+      ];
+
+      const rowArr = [
+        { html: `<span class="acad-strand-badge" style="font-size:14px;">${escapeHtml(def.code)}</span>` },
+        def.name,
+        `${enrolled} Interns`,
+        `${placed} Placed`,
+        `${completed} Completed`,
+        `${rate}%`,
+        buildReportActionCell()
+      ];
+      rowArr._statusValue = enrolled > 0 ? (placed > 0 ? 'active' : 'pending') : 'inactive';
+      rowArr._rowMeta = { title: recordTitle, details: recordDetails };
+      return rowArr;
+    });
+  } else if (normType === 'section') {
+    sectionHeading = '5. Section Immersion Performance & Attendance';
+    columns = ['Section Name', 'Advisory Adviser', 'Enrolled Interns', 'Avg Rendered Hours', 'Compliance Rate', 'Actions'];
+
+    const sectionMap = new Map();
+    const registerSection = (secValRaw, trkValRaw, teacherFallback = '') => {
+      const secVal = String(secValRaw || '').trim();
+      const trkVal = String(trkValRaw || '').trim();
+      if (!secVal) return;
+      if (!matchesReportStrand(strandFilter, trkVal)) return;
+      const label = trkVal ? `${trkVal} - ${secVal}` : secVal;
+      const normKey = `${normalizeReportStrandKey(trkVal)}::${secVal.toLowerCase()}`;
+      if (!sectionMap.has(normKey)) {
+        sectionMap.set(normKey, { label, secVal, trkVal, teacherFallback: String(teacherFallback || '').trim() });
+      } else if (!sectionMap.get(normKey).teacherFallback && teacherFallback) {
+        sectionMap.get(normKey).teacherFallback = String(teacherFallback).trim();
+      }
+    };
+
+    rawAcademic.forEach(a => {
+      if (syFilter !== 'all' && !matchesYearFilter(syFilter, a.schoolYear, a.school_year, a.createdAt)) return;
+      registerSection(a.sectionName || a.section_name, a.strandCode || a.strand_code, a.teacherName || a.teacher_name || a.teacher);
+    });
+    strandFilteredStudents.forEach(s => {
+      registerSection(s.section, resolveStudentStrandLabel(s), s.teacher_name || s.monitor_name);
+    });
+
+    rowsData = Array.from(sectionMap.values())
+      .map(entry => {
         const secStudents = students.filter(s =>
           String(s.section || '').trim().toLowerCase() === entry.secVal.toLowerCase() &&
-          (!entry.trkVal || String(s.track || s.strand || '').trim().toLowerCase() === entry.trkVal.toLowerCase())
+          (!entry.trkVal || normalizeReportStrandKey(resolveStudentStrandLabel(s)) === normalizeReportStrandKey(entry.trkVal))
         );
-        const adviser = secStudents.find(s => s.teacher_name)?.teacher_name || 'Unassigned';
-        const sumSectionHours = secStudents.reduce((acc, st) => {
-          const stName = String(st.full_name || '').trim().toLowerCase();
-          const stUser = String(st.portal_username || st.username || '').trim().toLowerCase();
-          const stDtrHrs = dtrs
-            .filter(d => String(d.status || '').trim().toLowerCase() !== 'absent' && ((stName && String(d.studentName || d.student_name || '').trim().toLowerCase() === stName) || (stUser && String(d.studentId || d.username || '').trim().toLowerCase() === stUser)))
-            .reduce((s, d) => s + (Number(d.hoursRendered ?? d.hours ?? 0) || 0), 0);
-          return acc + (stDtrHrs > 0 ? stDtrHrs : (Number(st.hoursRendered ?? st.hours_rendered ?? st.evaluationChecklist?.hoursRendered ?? 0) || 0));
-        }, 0);
+        const adviser = secStudents.find(s => s.teacher_name)?.teacher_name || entry.teacherFallback || 'Unassigned';
+        return { entry, secStudents, adviser };
+      })
+      .filter(({ entry, adviser }) => matchesReportSearch(searchQuery, entry.label, entry.secVal, entry.trkVal, adviser))
+      .map(({ entry, secStudents, adviser }) => {
+        const sumSectionHours = secStudents.reduce((acc, st) => acc + computeStudentRenderedHours(st, dtrs), 0);
         const avgHours = secStudents.length ? (sumSectionHours / secStudents.length) : 0;
         const compRate = Math.min(100, Math.round((avgHours / 80) * 100));
         const recordTitle = `Section ${entry.label} Performance`;
@@ -2126,249 +2326,568 @@ async function refreshReportsTable() {
         ];
 
         const rowArr = [
-          escapeHtml(entry.label),
-          escapeHtml(adviser),
+          entry.label,
+          adviser,
           `${secStudents.length} Interns`,
           `${avgHours.toFixed(1)} hrs`,
           `${compRate}%`,
-          { html: `<div class="admin-row-actions">
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminViewRecordDetails(this)" title="View Record Details"><i class="fa-solid fa-eye"></i> Details</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowPDF(this)" title="Export Details to PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowExcel(this)" title="Export Details to Excel"><i class="fa-solid fa-file-excel"></i> Excel</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminPrintRowDetails(this)" title="Print Record Details"><i class="fa-solid fa-print"></i> Print</button>
-          </div>` }
+          buildReportActionCell()
         ];
+        rowArr._statusValue = secStudents.length > 0 ? (compRate >= 100 ? 'completed' : 'active') : 'inactive';
         rowArr._rowMeta = { title: recordTitle, details: recordDetails };
         return rowArr;
       });
-    } else if (normType === 'attendance') {
-      sectionHeading = '6. Daily Attendance & Shift Compliance';
-      columns = ['Student Intern', 'Date', 'Time In', 'Time Out', 'Hours Logged', 'Verification Status', 'Actions'];
+  } else if (normType === 'attendance') {
+    sectionHeading = '6. Daily Attendance & Shift Compliance';
+    columns = ['Student Intern', 'Date', 'Time In', 'Time Out', 'Hours Logged', 'Verification Status', 'Actions'];
 
-      let filteredDtrs = dtrs.filter(d => {
-        const sName = String(d.studentName || d.student_name || '').toLowerCase();
-        return !searchQuery || sName.includes(searchQuery);
-      });
+    const filteredDtrs = dtrs.filter(d => {
+      const linked = studentIndex.findForRecord(d);
+      const studentStrand = linked ? resolveStudentStrandLabel(linked) : '';
+      if (normalizeReportStrandKey(strandFilter) && normalizeReportStrandKey(strandFilter) !== 'all') {
+        if (!matchesReportStrand(strandFilter, studentStrand, linked?.strand, linked?.track, d.strand, d.track, d.section)) {
+          return false;
+        }
+      }
+      if (companyFilter !== 'all') {
+        const comp = String(d.companyName || d.company_name || d.hostCompany || linked?.company_assignment || '').toLowerCase();
+        if (!comp.includes(companyFilter)) return false;
+      }
+      const sName = d.studentName || d.student_name || linked?.full_name || '';
+      const shiftDate = d.date || d.shiftDate || d.shift_date || '';
+      return matchesReportSearch(
+        searchQuery,
+        sName,
+        d.lrn || linked?.lrn,
+        d.username,
+        d.companyName || d.company_name || d.hostCompany || linked?.company_assignment,
+        shiftDate,
+        d.status,
+        d.section || linked?.section,
+        studentStrand
+      );
+    });
 
-      if (!filteredDtrs.length && students.length) {
-        filteredDtrs = students.slice(0, 5).map(s => ({
-          studentName: s.full_name,
-          date: '2026-10-24',
-          timeIn: '08:00 AM',
-          timeOut: '05:00 PM',
-          hours: '8',
-          status: 'approved'
-        }));
+    rowsData = filteredDtrs.map(d => {
+      const linked = studentIndex.findForRecord(d);
+      const sName = d.studentName || d.student_name || linked?.full_name || 'Student Intern';
+      const shiftDate = d.date || d.shiftDate || d.shift_date || '—';
+      const statusText = formatDtrReportStatus(d.status);
+      const isAbsent = statusText.toLowerCase() === 'absent' || statusText.toLowerCase() === 'unexcused';
+      const rawIn = d.timeInFormatted || d.timeIn || d.time_in || '';
+      const rawOut = d.timeOutFormatted || d.timeOut || d.time_out || '';
+      const timeInStr = (!isAbsent && rawIn && rawIn !== '00:00:00' && rawIn !== '00:00') ? rawIn : '—';
+      const timeOutStr = (!isAbsent && rawOut && rawOut !== '00:00:00' && rawOut !== '00:00') ? rawOut : '—';
+      const dHours = Math.round((Number(d.hoursRendered ?? d.hours ?? 0) || 0) * 100) / 100;
+      const recordTitle = `${sName} — Shift ${shiftDate}`;
+      const recordDetails = [
+        { label: 'Student Intern', value: sName },
+        { label: 'Strand / Section', value: [linked ? resolveStudentStrandLabel(linked) : '', d.section || linked?.section || ''].filter(Boolean).join(' - ') || '—' },
+        { label: 'Host Company', value: d.companyName || d.company_name || d.hostCompany || linked?.company_assignment || '—' },
+        { label: 'Shift Date', value: shiftDate },
+        { label: 'Morning Time In', value: timeInStr },
+        { label: 'Afternoon Time Out', value: timeOutStr },
+        { label: 'Hours Rendered', value: `${dHours} hrs` },
+        { label: 'Verification Status', value: statusText },
+        { label: 'Verification Method', value: d.verificationMethod || 'Biometric Face Recognition / Verified DTR' }
+      ];
+
+      const rowArr = [
+        sName,
+        shiftDate,
+        timeInStr,
+        timeOutStr,
+        `${dHours} hrs`,
+        statusText,
+        buildReportActionCell()
+      ];
+      rowArr._statusValue = statusText.toLowerCase();
+      rowArr._rowMeta = { title: recordTitle, details: recordDetails };
+      return rowArr;
+    });
+  } else if (normType === 'document_compliance' || normType === 'compliance') {
+    sectionHeading = '7. Mandatory DepEd Document Compliance';
+    columns = ['Student Intern', 'Strand', 'Host Partner Company', 'Submitted Documents', 'Verified Files', 'Compliance Status', 'Actions'];
+
+    const filteredStudents = students.filter(s => {
+      if (!matchesStudentBaseFilters(s)) return false;
+      const strandLabel = resolveStudentStrandLabel(s);
+      return matchesReportSearch(searchQuery, s.full_name, s.lrn, strandLabel, s.track, s.strand, s.company_assignment);
+    });
+
+    rowsData = filteredStudents.map(s => {
+      const strandLabel = resolveStudentStrandLabel(s) || 'Unassigned';
+      const company = isStudentPlacedRecord(s) ? s.company_assignment : 'Unassigned';
+      const studentFiles = files.filter(f => studentMatchesRecord(s, f));
+      const approvedCount = studentFiles.filter(f => String(f.status || '').trim().toLowerCase() === 'approved').length;
+      const totalUploaded = studentFiles.length;
+      const status = approvedCount >= reqDocCount ? 'Approved' : (totalUploaded > 0 ? 'Pending' : 'Draft');
+      const recordTitle = `${s.full_name || 'Student Intern'} — Document Compliance`;
+      const recordDetails = [
+        { label: 'Student Intern', value: s.full_name || 'Student Intern' },
+        { label: 'LRN', value: s.lrn || '—' },
+        { label: 'Track / Strand', value: strandLabel },
+        { label: 'Host Partner Company', value: company },
+        { label: 'Submitted Documents', value: `${totalUploaded} of ${reqDocCount} DepEd mandatory forms` },
+        { label: 'Verified Files', value: `${approvedCount} verified files` },
+        { label: 'Compliance Status', value: status },
+        { label: 'Document Clearance', value: approvedCount >= reqDocCount ? 'Cleared for Immersion' : 'Action Required - Pending Verification' }
+      ];
+
+      const rowArr = [
+        buildStudentIdentityCell(s),
+        { html: `<span class="acad-strand-badge">${escapeHtml(strandLabel)}</span>` },
+        company,
+        `${totalUploaded} / ${reqDocCount} Required`,
+        `${approvedCount} Verified`,
+        status,
+        buildReportActionCell()
+      ];
+      rowArr._statusValue = status.toLowerCase();
+      rowArr._rowMeta = { title: recordTitle, details: recordDetails };
+      return rowArr;
+    });
+  } else if (normType === 'evaluation_grade' || normType === 'grades') {
+    sectionHeading = '8. Consolidated Final Grades & Evaluations (60/40)';
+    columns = ['Student Intern', 'Strand', 'Host Partner Company', 'Supervisor Rating (60%)', 'Teacher Rating (40%)', 'Final Grade', 'Status', 'Actions'];
+
+    const filteredStudents = students.filter(s => {
+      if (!matchesStudentBaseFilters(s)) return false;
+      const strandLabel = resolveStudentStrandLabel(s);
+      const evalInfo = evals.find(e => studentMatchesRecord(s, e)) || null;
+      const rawSt = String(evalInfo?.status || '').toLowerCase().trim();
+      const statusLabel = !evalInfo ? 'Pending' : (['evaluated-sealed', 'sealed', 'completed'].includes(rawSt) ? 'Sealed' : (rawSt.charAt(0).toUpperCase() + rawSt.slice(1)));
+      return matchesReportSearch(searchQuery, s.full_name, s.lrn, strandLabel, s.track, s.strand, s.company_assignment, statusLabel);
+    });
+
+    rowsData = filteredStudents.map(s => {
+      const strandLabel = resolveStudentStrandLabel(s) || 'Unassigned';
+      const company = isStudentPlacedRecord(s) ? s.company_assignment : 'Unassigned';
+      const evalInfo = evals.find(e => studentMatchesRecord(s, e)) || null;
+      const supRaw = evalInfo ? Number(evalInfo.supervisorRating ?? evalInfo.supervisorScore ?? evalInfo.supervisor_score ?? 0) : 0;
+      const tchRaw = evalInfo ? Number(evalInfo.teacherRating ?? evalInfo.teacherScore ?? evalInfo.teacher_score ?? 0) : 0;
+      const finalRaw = evalInfo ? Number(evalInfo.finalGrade ?? evalInfo.final_grade ?? 0) : 0;
+      const rawSt = String(evalInfo?.status || '').toLowerCase().trim();
+      const statusLabel = !evalInfo
+        ? 'Pending'
+        : (['evaluated-sealed', 'sealed', 'completed'].includes(rawSt)
+            ? 'Sealed'
+            : (rawSt ? rawSt.charAt(0).toUpperCase() + rawSt.slice(1) : 'Pending'));
+
+      const supDisplay = supRaw > 0 ? `${supRaw} (60%)` : '—';
+      const tchDisplay = tchRaw > 0 ? `${tchRaw} (40%)` : '—';
+      const finalDisplay = finalRaw > 0 ? String(finalRaw) : '—';
+
+      const recordTitle = `${s.full_name || 'Student Intern'} — Final Grade (60/40)`;
+      const recordDetails = [
+        { label: 'Student Intern', value: s.full_name || 'Student Intern' },
+        { label: 'LRN', value: s.lrn || '—' },
+        { label: 'Track / Strand', value: strandLabel },
+        { label: 'Host Partner Company', value: company },
+        { label: 'Supervisor Rating (60%)', value: supDisplay },
+        { label: 'Teacher Rating (40%)', value: tchDisplay },
+        { label: 'Final Consolidated Grade', value: finalRaw > 0 ? `${finalRaw}%` : 'Pending' },
+        { label: 'Evaluation Status', value: statusLabel }
+      ];
+
+      const rowArr = [
+        buildStudentIdentityCell(s),
+        { html: `<span class="acad-strand-badge">${escapeHtml(strandLabel)}</span>` },
+        company,
+        supDisplay,
+        tchDisplay,
+        { html: `<strong style="color:#1e3a5f; font-size:15px;">${escapeHtml(finalDisplay)}</strong>` },
+        statusLabel,
+        buildReportActionCell()
+      ];
+      rowArr._statusValue = statusLabel.toLowerCase();
+      rowArr._rowMeta = { title: recordTitle, details: recordDetails };
+      return rowArr;
+    });
+  } else {
+    sectionHeading = '9. Partner Industry Slot Capacity & Utilization';
+    columns = ['Partner Host Company', 'Industry Sector', 'Slot Capacity', 'Deployed Interns', 'Remaining Slots', 'Utilization %', 'Actions'];
+
+    const filteredPartners = partners.filter(p => {
+      const compName = p.companyName || p.company_name || p.name || '';
+      const compKey = String(compName).trim().toLowerCase();
+      const taken = strandFilteredStudents.filter(s => String(s.company_assignment || '').trim().toLowerCase() === compKey).length;
+
+      if (normalizeReportStrandKey(strandFilter) && normalizeReportStrandKey(strandFilter) !== 'all') {
+        const matchesPartnerStrand = matchesReportStrand(strandFilter, p.preferredStrand, p.strand, p.industrySector, p.industryType, p.notes);
+        if (taken === 0 && !matchesPartnerStrand) return false;
       }
 
-      rowsData = filteredDtrs.map(d => {
-        const sName = d.studentName || d.student_name || 'Student Intern';
-        const dHours = Number(d.hoursRendered ?? d.hours ?? 0) || 0;
-        const recordTitle = `${sName} — Shift ${d.date || 'Record'}`;
-        const recordDetails = [
-          { label: 'Student Intern', value: sName },
-          { label: 'Shift Date', value: d.date || '2026-10-24' },
-          { label: 'Morning Time In', value: d.timeIn || d.time_in || '08:00 AM' },
-          { label: 'Afternoon Time Out', value: d.timeOut || d.time_out || '05:00 PM' },
-          { label: 'Hours Rendered', value: `${dHours} hrs` },
-          { label: 'Verification Status', value: d.status || 'Approved' },
-          { label: 'Attendance Method', value: 'Biometric Face Recognition / Verified DTR' }
-        ];
+      return matchesReportSearch(
+        searchQuery,
+        compName,
+        p.industrySector || p.industry_sector || p.industryType
+      );
+    });
 
-        const rowArr = [
-          escapeHtml(sName),
-          escapeHtml(d.date || '2026-10-24'),
-          escapeHtml(d.timeIn || d.time_in || '08:00 AM'),
-          escapeHtml(d.timeOut || d.time_out || '05:00 PM'),
-          `${dHours} hrs`,
-          d.status || 'Approved',
-          { html: `<div class="admin-row-actions">
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminViewRecordDetails(this)" title="View Record Details"><i class="fa-solid fa-eye"></i> Details</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowPDF(this)" title="Export Details to PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowExcel(this)" title="Export Details to Excel"><i class="fa-solid fa-file-excel"></i> Excel</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminPrintRowDetails(this)" title="Print Record Details"><i class="fa-solid fa-print"></i> Print</button>
-          </div>` }
-        ];
-        rowArr._rowMeta = { title: recordTitle, details: recordDetails };
-        return rowArr;
-      });
-    } else if (normType === 'document_compliance' || normType === 'compliance') {
-      sectionHeading = '7. Mandatory DepEd Document Compliance';
-      columns = ['Student Intern', 'Strand', 'Host Partner Company', 'Submitted Documents', 'Verified Files', 'Compliance Status', 'Actions'];
+    rowsData = filteredPartners.map(p => {
+      const compName = p.companyName || p.company_name || p.name || 'Unnamed Partner';
+      const compKey = String(compName).trim().toLowerCase();
+      const sector = p.industrySector || p.industry_sector || p.industryType || 'Enterprise';
+      const cap = Number(p.slotsAvailable ?? p.slots_available ?? 0) || 10;
+      const taken = strandFilteredStudents.filter(s => String(s.company_assignment || '').trim().toLowerCase() === compKey).length;
+      const rem = Math.max(0, cap - taken);
+      const util = cap > 0 ? Math.round((taken / cap) * 100) : 0;
+      const recordTitle = `${compName} — Slot Capacity`;
+      const recordDetails = [
+        { label: 'Partner Host Company', value: compName },
+        { label: 'Industry Sector', value: sector },
+        { label: 'Total Slot Capacity', value: `${cap} Slots` },
+        { label: 'Currently Deployed Interns', value: `${taken} Interns` },
+        { label: 'Remaining Open Slots', value: `${rem} Slots` },
+        { label: 'Capacity Utilization', value: `${util}%` }
+      ];
 
-      let filteredStudents = students.filter(s => {
-        const name = String(s.full_name || '').toLowerCase();
-        const track = String(s.track || '').toLowerCase();
-        const comp = String(s.company_assignment || 'unassigned').toLowerCase();
-        const isPlaced = comp && comp !== 'unassigned' && comp !== 'none';
+      const rowArr = [
+        compName,
+        sector,
+        `${cap} Slots`,
+        `${taken} Interns`,
+        `${rem} Open`,
+        `${util}%`,
+        buildReportActionCell()
+      ];
+      rowArr._statusValue = rem === 0 && cap > 0 ? 'full' : (taken > 0 ? 'active' : 'pending');
+      rowArr._rowMeta = { title: recordTitle, details: recordDetails };
+      return rowArr;
+    });
+  }
 
-        const matchSearch = !searchQuery || name.includes(searchQuery);
-        const matchStrand = strandFilter === 'all' || track.includes(strandFilter);
-        const matchComp = companyFilter === 'all' || comp.includes(companyFilter);
-        const matchPlacement = placementFilter === 'all' || (placementFilter === 'assigned' ? isPlaced : !isPlaced);
-
-        return matchSearch && matchStrand && matchComp && matchPlacement;
-      });
-
-      rowsData = filteredStudents.map(s => {
-        const initials = String(s.full_name || 'S').split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() || 'S';
-        const sPhoto = s.photo || s.face_photo || '';
-        const sAvatarHtml = (sPhoto && (!sPhoto.startsWith('data:image') || sPhoto.length >= 100))
-          ? `<div class="table-user-avatar" style="padding:0; overflow:hidden;"><img src="${escapeHtml(sPhoto)}" alt="Avatar" style="width:100%; height:100%; object-fit:cover; border-radius:50%;" /></div>`
-          : `<div class="table-user-avatar">${initials}</div>`;
-        const studentFiles = files.filter(f => String(f.studentName || f.student_name).toLowerCase() === String(s.full_name || '').toLowerCase() || String(f.userId || '').toLowerCase() === String(s.username || '').toLowerCase());
-        const approvedCount = studentFiles.filter(f => f.status === 'approved').length;
-        const totalUploaded = studentFiles.length;
-        const status = totalUploaded >= 7 ? 'Approved' : (totalUploaded > 0 ? 'Pending' : 'Draft');
-        const recordTitle = `${s.full_name || 'Student Intern'} — Document Compliance`;
-        const recordDetails = [
-          { label: 'Student Intern', value: s.full_name || 'Student Intern' },
-          { label: 'LRN', value: s.lrn || '—' },
-          { label: 'Track / Strand', value: s.track || 'TVL-ICT' },
-          { label: 'Host Partner Company', value: s.company_assignment || 'Unassigned' },
-          { label: 'Submitted Documents', value: `${totalUploaded} of 7 DepEd mandatory forms` },
-          { label: 'Verified Files', value: `${approvedCount} verified files` },
-          { label: 'Compliance Status', value: status },
-          { label: 'Document Clearance', value: totalUploaded >= 7 && approvedCount >= 7 ? 'Cleared for Immersion' : 'Action Required - Pending Verification' }
-        ];
-
-        const rowArr = [
-          { html: `<div class="table-user-name-cell">${sAvatarHtml}<div><strong class="user-display-name">${escapeHtml(s.full_name || 'Student')}</strong><div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap; display:inline-block;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${escapeHtml(s.lrn || '—')}</span></div></div></div>` },
-          { html: `<span class="acad-strand-badge">${escapeHtml(s.track || 'TVL-ICT')}</span>` },
-          escapeHtml(s.company_assignment || 'Unassigned'),
-          `${totalUploaded} / 7 Required`,
-          `${approvedCount} Verified`,
-          status,
-          { html: `<div class="admin-row-actions">
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminViewRecordDetails(this)" title="View Record Details"><i class="fa-solid fa-eye"></i> Details</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowPDF(this)" title="Export Details to PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowExcel(this)" title="Export Details to Excel"><i class="fa-solid fa-file-excel"></i> Excel</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminPrintRowDetails(this)" title="Print Record Details"><i class="fa-solid fa-print"></i> Print</button>
-          </div>` }
-        ];
-        rowArr._rowMeta = { title: recordTitle, details: recordDetails };
-        return rowArr;
-      });
-    } else if (normType === 'evaluation_grade' || normType === 'grades') {
-      sectionHeading = '8. Consolidated Final Grades & Evaluations (60/40)';
-      columns = ['Student Intern', 'Strand', 'Host Partner Company', 'Supervisor Rating (60%)', 'Teacher Rating (40%)', 'Final Grade', 'Status', 'Actions'];
-
-      let filteredStudents = students.filter(s => {
-        const name = String(s.full_name || '').toLowerCase();
-        const track = String(s.track || '').toLowerCase();
-        const comp = String(s.company_assignment || 'unassigned').toLowerCase();
-        const isPlaced = comp && comp !== 'unassigned' && comp !== 'none';
-
-        const matchSearch = !searchQuery || name.includes(searchQuery);
-        const matchStrand = strandFilter === 'all' || track.includes(strandFilter);
-        const matchComp = companyFilter === 'all' || comp.includes(companyFilter);
-        const matchPlacement = placementFilter === 'all' || (placementFilter === 'assigned' ? isPlaced : !isPlaced);
-
-        return matchSearch && matchStrand && matchComp && matchPlacement;
-      });
-
-      rowsData = filteredStudents.map(s => {
-        const initials = String(s.full_name || 'S').split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() || 'S';
-        const sPhoto = s.photo || s.face_photo || '';
-        const sAvatarHtml = (sPhoto && (!sPhoto.startsWith('data:image') || sPhoto.length >= 100))
-          ? `<div class="table-user-avatar" style="padding:0; overflow:hidden;"><img src="${escapeHtml(sPhoto)}" alt="Avatar" style="width:100%; height:100%; object-fit:cover; border-radius:50%;" /></div>`
-          : `<div class="table-user-avatar">${initials}</div>`;
-        const evalInfo = evals.find(e => String(e.studentName || e.student_name).toLowerCase() === String(s.full_name || '').toLowerCase()) || {};
-        const supRating = evalInfo.supervisorRating || '8.75';
-        const tchRating = evalInfo.teacherRating || '8.75';
-        const finalGrade = evalInfo.finalGrade || '8.75';
-        const recordTitle = `${s.full_name || 'Student Intern'} — Final Grade (60/40)`;
-        const recordDetails = [
-          { label: 'Student Intern', value: s.full_name || 'Student Intern' },
-          { label: 'LRN', value: s.lrn || '—' },
-          { label: 'Track / Strand', value: s.track || 'TVL-ICT' },
-          { label: 'Host Partner Company', value: s.company_assignment || 'Unassigned' },
-          { label: 'Supervisor Rating (60%)', value: `${supRating} (weighted 60%)` },
-          { label: 'Teacher Rating (40%)', value: `${tchRating} (weighted 40%)` },
-          { label: 'Final Consolidated Grade', value: `${finalGrade}%` },
-          { label: 'Evaluation Status', value: evalInfo.status ? (evalInfo.status === 'evaluated-sealed' ? 'Sealed' : evalInfo.status) : 'Sealed' }
-        ];
-
-        const rowArr = [
-          { html: `<div class="table-user-name-cell">${sAvatarHtml}<div><strong class="user-display-name">${escapeHtml(s.full_name || 'Student')}</strong><div style="font-size:13px; color:#64748b; margin-top:2px; font-weight:500; white-space:nowrap; display:inline-block;">LRN:&nbsp;<span style="font-family:monospace; color:#334155;">${escapeHtml(s.lrn || '—')}</span></div></div></div>` },
-          { html: `<span class="acad-strand-badge">${escapeHtml(s.track || 'TVL-ICT')}</span>` },
-          escapeHtml(s.company_assignment || 'Unassigned'),
-          `${supRating} (60%)`,
-          `${tchRating} (40%)`,
-          { html: `<strong style="color:#1e3a5f; font-size:15px;">${finalGrade}</strong>` },
-          evalInfo.status ? (evalInfo.status === 'evaluated-sealed' ? 'Sealed' : evalInfo.status) : 'Sealed',
-          { html: `<div class="admin-row-actions">
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminViewRecordDetails(this)" title="View Record Details"><i class="fa-solid fa-eye"></i> Details</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowPDF(this)" title="Export Details to PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowExcel(this)" title="Export Details to Excel"><i class="fa-solid fa-file-excel"></i> Excel</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminPrintRowDetails(this)" title="Print Record Details"><i class="fa-solid fa-print"></i> Print</button>
-          </div>` }
-        ];
-        rowArr._rowMeta = { title: recordTitle, details: recordDetails };
-        return rowArr;
-      });
-    } else {
-      sectionHeading = '9. Partner Industry Slot Capacity & Utilization';
-      columns = ['Partner Host Company', 'Industry Sector', 'Slot Capacity', 'Deployed Interns', 'Remaining Slots', 'Utilization %', 'Actions'];
-
-      let filteredPartners = partners.filter(p => {
-        const name = String(p.companyName || p.name || '').toLowerCase();
-        return !searchQuery || name.includes(searchQuery);
-      });
-
-      rowsData = filteredPartners.map(p => {
-        const cap = p.slotsAvailable || 10;
-        const taken = students.filter(s => String(s.company_assignment || '').toLowerCase() === String(p.companyName || p.name || '').toLowerCase()).length;
-        const rem = Math.max(0, cap - taken);
-        const util = cap > 0 ? Math.round((taken / cap) * 100) : 0;
-        const compName = p.companyName || p.name || 'Unnamed Partner';
-        const recordTitle = `${compName} — Slot Capacity`;
-        const recordDetails = [
-          { label: 'Partner Host Company', value: compName },
-          { label: 'Industry Sector', value: p.industrySector || p.industryType || 'Enterprise' },
-          { label: 'Total Slot Capacity', value: `${cap} Slots` },
-          { label: 'Currently Deployed Interns', value: `${taken} Interns` },
-          { label: 'Remaining Open Slots', value: `${rem} Slots` },
-          { label: 'Capacity Utilization', value: `${util}%` }
-        ];
-
-        const rowArr = [
-          escapeHtml(compName),
-          escapeHtml(p.industrySector || p.industryType || 'Enterprise'),
-          `${cap} Slots`,
-          `${taken} Interns`,
-          `${rem} Open`,
-          `${util}%`,
-          { html: `<div class="admin-row-actions">
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminViewRecordDetails(this)" title="View Record Details"><i class="fa-solid fa-eye"></i> Details</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowPDF(this)" title="Export Details to PDF"><i class="fa-solid fa-file-pdf"></i> PDF</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminExportRowExcel(this)" title="Export Details to Excel"><i class="fa-solid fa-file-excel"></i> Excel</button>
-            <button class="admin-btn admin-btn-secondary" type="button" onclick="window.adminPrintRowDetails(this)" title="Print Record Details"><i class="fa-solid fa-print"></i> Print</button>
-          </div>` }
-        ];
-        rowArr._rowMeta = { title: recordTitle, details: recordDetails };
-        return rowArr;
-      });
+  return {
+    sectionHeading,
+    columns,
+    rowsData,
+    stats: {
+      totalStudents: students.length,
+      placedCount: students.filter(isStudentPlacedRecord).length,
+      filesCount: files.length,
+      evalsCount: evals.length,
+      discoveredYears: collectSchoolYearOptions(
+        [...rawStudents, ...rawPartners, ...rawEvals, ...rawFiles, ...rawDtrs, ...rawAcademic],
+        (item) => [
+          item?.school_year, item?.schoolYear, item?.shiftDate, item?.date,
+          item?.dateSigned, item?.date_signed, item?.uploaded_at, item?.uploadedAt,
+          item?.sealedAt, item?.updatedAt, item?.created_at, item?.createdAt
+        ]
+      )
     }
+  };
+}
+
+async function fetchLiveReportsDataset(force = false) {
+  const now = Date.now();
+  if (!force && reportsLiveDatasetCache && (now - reportsLiveDatasetFetchedAt) < REPORTS_CACHE_TTL_MS) {
+    return reportsLiveDatasetCache;
+  }
+  if (!force && reportsInFlightPromise) {
+    return reportsInFlightPromise;
+  }
+
+  const { user, queryString: actorQ } = getAdminActorContext();
+  const runFetch = (async () => {
+    const [studentsRes, partnersRes, evalsRes, filesRes, dtrRes, academicRes] = await Promise.all([
+      apiRequest(`api/students.php?${actorQ}`).catch(() => null),
+      getAllPartners(user, true).catch(() => []),
+      apiRequest(`api/evaluations.php?${actorQ}`).catch(() => null),
+      apiRequest(`api/files.php?${actorQ}`).catch(() => null),
+      apiRequest(`api/dtr.php?${actorQ}`).catch(() => null),
+      getAllAcademicRecords(true).catch(() => [])
+    ]);
+
+    const students = Array.isArray(studentsRes?.data)
+      ? studentsRes.data
+      : (Array.isArray(studentsRes) ? studentsRes : []);
+    const partners = Array.isArray(partnersRes)
+      ? partnersRes
+      : (Array.isArray(partnersRes?.data) ? partnersRes.data : []);
+    const evals = Array.isArray(evalsRes?.data)
+      ? evalsRes.data
+      : (Array.isArray(evalsRes) ? evalsRes : await getAllEvaluations().catch(() => []));
+    const files = Array.isArray(filesRes?.data)
+      ? filesRes.data
+      : (Array.isArray(filesRes) ? filesRes : []);
+    const dtrs = (dtrRes && dtrRes.success)
+      ? (Array.isArray(dtrRes.data?.records) ? dtrRes.data.records : (Array.isArray(dtrRes.data) ? dtrRes.data : []))
+      : await getAllDtrRecords().catch(() => []);
+    const academic = Array.isArray(academicRes)
+      ? academicRes
+      : (Array.isArray(academicRes?.data) ? academicRes.data : []);
+
+    let requiredDocCount = 8;
+    try {
+      const reqDocs = getSystemSettings()?.requiredDocuments;
+      if (Array.isArray(reqDocs) && reqDocs.length > 0) requiredDocCount = reqDocs.length;
+    } catch (e) {}
+
+    const dataset = { students, partners, evals, files, dtrs, academic, requiredDocCount };
+    reportsLiveDatasetCache = dataset;
+    reportsLiveDatasetFetchedAt = Date.now();
+    return dataset;
+  })();
+
+  reportsInFlightPromise = runFetch;
+  try {
+    return await runFetch;
+  } finally {
+    if (reportsInFlightPromise === runFetch) {
+      reportsInFlightPromise = null;
+    }
+  }
+}
+
+function populateReportFilterOptions(dataset, filters = {}) {
+  const strandSelect = document.getElementById('adminReportStrand');
+  if (strandSelect) {
+    const selectedStrand = String(filters.strandFilter || strandSelect.value || 'all').trim();
+    const normSelected = normalizeReportStrandKey(selectedStrand);
+    const seen = new Map();
+    const addOpt = (raw) => {
+      const label = String(raw || '').trim();
+      const key = normalizeReportStrandKey(label);
+      if (!key || key === 'all') return;
+      if (!seen.has(key)) seen.set(key, label);
+    };
+    ['TVL-ICT', 'STEM', 'ABM', 'HUMSS'].forEach(addOpt);
+    (dataset.academic || []).forEach(a => addOpt(a.strandCode || a.strand_code));
+    (dataset.students || []).forEach(s => addOpt(resolveStudentStrandLabel(s)));
+    if (selectedStrand && normSelected !== 'all' && !seen.has(normSelected)) {
+      addOpt(selectedStrand);
+    }
+
+    const sortedStrands = Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
+    strandSelect.innerHTML = `<option value="all">All Strands</option>` + sortedStrands.map(code => {
+      const isSel = normSelected !== 'all' && normalizeReportStrandKey(code) === normSelected;
+      return `<option value="${escapeHtml(code)}" ${isSel ? 'selected' : ''}>${escapeHtml(code)}</option>`;
+    }).join('');
+    if (normSelected === 'all') {
+      strandSelect.value = 'all';
+    }
+  }
+
+  const sySelect = document.getElementById('adminReportSy');
+  if (sySelect) {
+    const selectedSy = String(filters.syFilter || sySelect.value || 'all').trim();
+    const discoveredYears = collectSchoolYearOptions(
+      [
+        ...(dataset.students || []),
+        ...(dataset.partners || []),
+        ...(dataset.evals || []),
+        ...(dataset.files || []),
+        ...(dataset.dtrs || []),
+        ...(dataset.academic || [])
+      ],
+      (item) => [
+        item?.school_year, item?.schoolYear, item?.shiftDate, item?.date,
+        item?.dateSigned, item?.date_signed, item?.uploaded_at, item?.uploadedAt,
+        item?.sealedAt, item?.updatedAt, item?.created_at, item?.createdAt
+      ]
+    );
+    sySelect.innerHTML = renderYearOptionsHtml(discoveredYears, selectedSy, { allLabel: 'All Years', prefix: 'SY ' });
+  }
+}
+
+function getSavedReportFilters() {
+  const saved = (typeof window !== 'undefined' && window.__adminReportFilters && typeof window.__adminReportFilters === 'object')
+    ? window.__adminReportFilters
+    : {};
+  const legacySy = (typeof window !== 'undefined' && window.__adminReportSyFilter) ? window.__adminReportSyFilter : '';
+  return {
+    type: saved.type || 'student_assignment',
+    strand: saved.strand || 'all',
+    sy: (saved.sy && saved.sy !== 'all') ? saved.sy : (legacySy || 'all'),
+    search: saved.search || ''
+  };
+}
+
+function saveReportFilters(type, strand, sy, search) {
+  if (typeof window === 'undefined') return;
+  window.__adminReportFilters = {
+    type: type || 'student_assignment',
+    strand: strand || 'all',
+    sy: sy || 'all',
+    search: search || ''
+  };
+  window.__adminReportSyFilter = sy || 'all';
+}
+
+async function setupReportsAnalyticsListeners() {
+  const typeSelect = document.getElementById('adminReportType');
+  const searchInput = document.getElementById('adminReportSearch');
+  const strandSelect = document.getElementById('adminReportStrand');
+  const sySelect = document.getElementById('adminReportSy');
+  const companySelect = document.getElementById('adminReportCompany');
+  const placementSelect = document.getElementById('adminReportPlacement');
+
+  if (!typeSelect || typeSelect.dataset.reportsSetupDone === 'true') return;
+  typeSelect.dataset.reportsSetupDone = 'true';
+
+  const saved = getSavedReportFilters();
+  if (saved.type && Array.from(typeSelect.options).some(o => o.value === saved.type)) {
+    typeSelect.value = saved.type;
+  }
+  if (sySelect && saved.sy) {
+    if (!Array.from(sySelect.options).some(o => o.value.toLowerCase() === saved.sy.toLowerCase())) {
+      const opt = document.createElement('option');
+      opt.value = saved.sy;
+      opt.textContent = saved.sy.toLowerCase() === 'all' ? 'All Years' : `SY ${saved.sy}`;
+      sySelect.appendChild(opt);
+    }
+    sySelect.value = saved.sy;
+  }
+  if (strandSelect && saved.strand && saved.strand !== 'all') {
+    if (!Array.from(strandSelect.options).some(o => normalizeReportStrandKey(o.value) === normalizeReportStrandKey(saved.strand))) {
+      const opt = document.createElement('option');
+      opt.value = saved.strand;
+      opt.textContent = saved.strand;
+      strandSelect.appendChild(opt);
+    }
+    const matchingOpt = Array.from(strandSelect.options).find(o => normalizeReportStrandKey(o.value) === normalizeReportStrandKey(saved.strand));
+    if (matchingOpt) strandSelect.value = matchingOpt.value;
+  }
+  if (searchInput && typeof saved.search === 'string') {
+    searchInput.value = saved.search;
+  }
+
+  // Optional legacy partner dropdown
+  if (companySelect) {
+    try {
+      const partners = await getAllPartners(getAdminActorContext().user, true);
+      if (partners.length > 0) {
+        const currentVal = companySelect.value;
+        companySelect.innerHTML = '<option value="all">All Companies</option>' +
+          partners.map(p => {
+            const cName = p.companyName || p.company_name || '';
+            return `<option value="${escapeHtml(cName)}">${escapeHtml(cName)}</option>`;
+          }).join('');
+        if (currentVal) companySelect.value = currentVal;
+      }
+    } catch (err) {
+      console.warn('Could not populate partner companies in reports filter:', err);
+    }
+  }
+
+  const handleTypeChange = () => refreshReportsTable({ forceFetch: false, resetStatus: true });
+  const handleFilterChange = () => refreshReportsTable({ forceFetch: false });
+  const handleSearchInput = () => {
+    clearTimeout(reportsDebounceTimer);
+    reportsDebounceTimer = setTimeout(() => {
+      refreshReportsTable({ forceFetch: false });
+    }, 150);
+  };
+
+  typeSelect.onchange = handleTypeChange;
+  if (strandSelect) strandSelect.onchange = handleFilterChange;
+  if (sySelect) sySelect.onchange = handleFilterChange;
+  if (companySelect) companySelect.onchange = handleFilterChange;
+  if (placementSelect) placementSelect.onchange = handleFilterChange;
+  if (searchInput) searchInput.oninput = handleSearchInput;
+
+  if (typeof window !== 'undefined') {
+    window.adminGenerateSelectedReport = handleFilterChange;
+    window.adminOnReportTypeChange = handleTypeChange;
+    window.adminFilterReportRows = handleSearchInput;
+    window.adminRefreshReportsData = () => refreshReportsTable({ forceFetch: true });
+    window.adminResetReportFilters = () => {
+      typeSelect.value = 'student_assignment';
+      if (strandSelect) strandSelect.value = 'all';
+      if (sySelect) sySelect.value = 'all';
+      if (companySelect) companySelect.value = 'all';
+      if (placementSelect) placementSelect.value = 'all';
+      if (searchInput) searchInput.value = '';
+      saveReportFilters('student_assignment', 'all', 'all', '');
+      refreshReportsTable({ forceFetch: false, resetStatus: true });
+    };
+  }
+
+  await refreshReportsTable({ forceFetch: true });
+}
+
+async function refreshReportsTable(options = {}) {
+  const opts = (options && typeof options === 'object' && !options.target) ? options : {};
+  const forceFetch = Boolean(opts.forceFetch);
+  const resetStatus = Boolean(opts.resetStatus);
+
+  const typeSelect = document.getElementById('adminReportType');
+  const searchInput = document.getElementById('adminReportSearch');
+  const strandSelect = document.getElementById('adminReportStrand');
+  const sySelect = document.getElementById('adminReportSy');
+  const companySelect = document.getElementById('adminReportCompany');
+  const placementSelect = document.getElementById('adminReportPlacement');
+
+  if (!typeSelect) return;
+
+  const reportType = typeSelect.value || 'student_assignment';
+  const searchQuery = (searchInput?.value || '').trim().toLowerCase();
+  const strandFilter = (strandSelect?.value || 'all').trim();
+  const syFilter = (sySelect?.value || 'all').toLowerCase().trim();
+  const companyFilter = (companySelect?.value || 'all').toLowerCase().trim();
+  const placementFilter = (placementSelect?.value || 'all').toLowerCase().trim();
+
+  saveReportFilters(reportType, strandFilter, syFilter, searchInput?.value || '');
+
+  const liveContainer = document.getElementById('adminReportLiveContainer');
+  const tableCard = liveContainer?.querySelector('.admin-table-card') || document.querySelector('.admin-table-card');
+  if (!tableCard) return;
+
+  const table = tableCard.querySelector('table');
+  const tbody = tableCard.querySelector('tbody');
+  const tableTitle = tableCard.querySelector('.admin-panel-head strong');
+  if (!table || !tbody) return;
+
+  const reqToken = ++reportsRequestSeq;
+
+  if (forceFetch || !reportsLiveDatasetCache) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 24px; color: #64748b;"><i class="fa-solid fa-spinner fa-spin" style="margin-right:8px;"></i> Loading live reports data from database...</td></tr>`;
+  }
+
+  try {
+    const dataset = await fetchLiveReportsDataset(forceFetch);
+    if (reqToken !== reportsRequestSeq) return;
+
+    populateReportFilterOptions(dataset, { strandFilter, syFilter });
+
+    const activeStrand = (strandSelect?.value || strandFilter || 'all').trim();
+    const activeSy = (sySelect?.value || syFilter || 'all').toLowerCase().trim();
+
+    const { sectionHeading, columns, rowsData, stats } = buildReportRowsForCategory(reportType, dataset, {
+      strandFilter: activeStrand,
+      syFilter: activeSy,
+      companyFilter,
+      placementFilter,
+      searchQuery
+    });
+
+    // Update Report Coverage badges if rendered
+    const covRoster = document.getElementById('cov-roster') || document.querySelector('.admin-summary-list div:nth-child(1) strong');
+    const covDeployment = document.getElementById('cov-deployment') || document.querySelector('.admin-summary-list div:nth-child(2) strong');
+    const covCompliance = document.getElementById('cov-compliance') || document.querySelector('.admin-summary-list div:nth-child(3) strong');
+    const covGrades = document.getElementById('cov-grades') || document.querySelector('.admin-summary-list div:nth-child(4) strong');
+    if (covRoster) covRoster.innerHTML = `<span style="color:#10b981;"><i class="fa-solid fa-circle-check"></i> Ready (${stats.totalStudents} students)</span>`;
+    if (covDeployment) covDeployment.innerHTML = `<span style="color:#10b981;"><i class="fa-solid fa-circle-check"></i> Ready (${stats.placedCount} placed)</span>`;
+    if (covCompliance) covCompliance.innerHTML = `<span style="color:#10b981;"><i class="fa-solid fa-circle-check"></i> Ready (${stats.filesCount} uploads)</span>`;
+    if (covGrades) covGrades.innerHTML = `<span style="color:#10b981;"><i class="fa-solid fa-circle-check"></i> Ready (${stats.evalsCount} evaluated)</span>`;
 
     if (tableTitle) {
       tableTitle.textContent = sectionHeading;
     }
 
-    // Re-render Table Header
     const thead = table.querySelector('thead');
     if (thead) {
       thead.innerHTML = `<tr>${columns.map(col => `<th>${escapeHtml(col)}</th>`).join('')}</tr>`;
     }
 
-    // Re-render Table Body
     if (rowsData.length === 0) {
       tbody.innerHTML = `<tr><td colspan="${columns.length}" class="admin-empty-cell" style="text-align:center; padding: 28px; color: #64748b;"><i class="fa-solid fa-inbox" style="font-size:24px; margin-bottom:8px; display:block; opacity:0.5;"></i> No matching report records found for the selected filters.</td></tr>`;
     } else {
       tbody.innerHTML = rowsData.map((row, rowIndex) => {
         const statusVal = rowStatusValue(row);
         const meta = row._rowMeta || {};
-        const syAttrVal = syFilter !== 'all' ? syFilter : extractAdminRowSchoolYear(row, 'report');
+        const syAttrVal = activeSy !== 'all' ? activeSy : extractAdminRowSchoolYear(row, 'report');
         const titleAttr = meta.title ? `data-record-title="${escapeHtml(meta.title)}"` : '';
         const detailsAttr = meta.details ? `data-record-details="${escapeHtml(JSON.stringify(meta.details))}"` : '';
         return `
@@ -2386,16 +2905,45 @@ async function refreshReportsTable() {
       }).join('');
     }
 
-    // Re-initialize table pagination & actions
     const tableId = tbody.id;
-    if (tableId && window.adminTableInit) {
-      window.adminTableInit(tableId);
+    if (tableId) {
+      const statusSelect = document.getElementById(`${tableId}-status-filter`);
+      if (statusSelect) {
+        const prevStatus = resetStatus ? 'all' : (statusSelect.value || 'all').toLowerCase().trim();
+        const statusSet = new Set();
+        rowsData.forEach(r => {
+          const st = rowStatusValue(r);
+          if (st) statusSet.add(st);
+        });
+        const sortedStatuses = Array.from(statusSet).sort();
+        statusSelect.innerHTML = `<option value="all">All statuses</option>` + sortedStatuses.map(st => {
+          const label = formatDtrReportStatus(st);
+          return `<option value="${escapeHtml(st)}">${escapeHtml(label)}</option>`;
+        }).join('');
+        if (!resetStatus && prevStatus !== 'all' && statusSet.has(prevStatus)) {
+          statusSelect.value = prevStatus;
+        } else {
+          statusSelect.value = 'all';
+          const scopeKey = statusSelect.dataset.statusScope;
+          if (scopeKey && typeof window !== 'undefined' && window.__adminActiveStatusBySection) {
+            window.__adminActiveStatusBySection[scopeKey] = 'all';
+          }
+        }
+      }
+      if (resetStatus) {
+        const sortSelect = document.getElementById(`${tableId}-sort-filter`);
+        if (sortSelect) sortSelect.value = 'newest';
+      }
+      adminTablePages[tableId] = 1;
+      adminTableRefresh(tableId, 1);
     }
+
     if (typeof window !== 'undefined' && typeof window.bindAdminWorkspaceActions === 'function') {
       window.bindAdminWorkspaceActions();
     }
 
   } catch (err) {
+    if (reqToken !== reportsRequestSeq) return;
     console.error('Error loading reports data:', err);
     tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding: 24px; color: #ef4444;"><i class="fa-solid fa-triangle-exclamation" style="margin-right:8px;"></i> Failed to load live reports data: ${escapeHtml(err.message)}</td></tr>`;
   }
@@ -2509,9 +3057,31 @@ function adminViewRecordDetails(button) {
 if (typeof window !== 'undefined') {
   window.setupReportsAnalyticsListeners = setupReportsAnalyticsListeners;
   window.refreshReportsTable = refreshReportsTable;
-  window.adminGenerateSelectedReport = refreshReportsTable;
-  window.adminOnReportTypeChange = refreshReportsTable;
-  window.adminFilterReportRows = refreshReportsTable;
+  window.adminGenerateSelectedReport = () => refreshReportsTable({ forceFetch: false });
+  window.adminOnReportTypeChange = () => refreshReportsTable({ forceFetch: false, resetStatus: true });
+  window.adminFilterReportRows = () => {
+    clearTimeout(reportsDebounceTimer);
+    reportsDebounceTimer = setTimeout(() => {
+      refreshReportsTable({ forceFetch: false });
+    }, 150);
+  };
+  window.adminRefreshReportsData = () => refreshReportsTable({ forceFetch: true });
+  window.adminResetReportFilters = () => {
+    const typeSelect = document.getElementById('adminReportType');
+    const searchInput = document.getElementById('adminReportSearch');
+    const strandSelect = document.getElementById('adminReportStrand');
+    const sySelect = document.getElementById('adminReportSy');
+    const companySelect = document.getElementById('adminReportCompany');
+    const placementSelect = document.getElementById('adminReportPlacement');
+    if (typeSelect) typeSelect.value = 'student_assignment';
+    if (strandSelect) strandSelect.value = 'all';
+    if (sySelect) sySelect.value = 'all';
+    if (companySelect) companySelect.value = 'all';
+    if (placementSelect) placementSelect.value = 'all';
+    if (searchInput) searchInput.value = '';
+    saveReportFilters('student_assignment', 'all', 'all', '');
+    refreshReportsTable({ forceFetch: false, resetStatus: true });
+  };
   window.adminExportTablePDF = adminExportTablePDF;
   window.adminExportTableExcel = adminExportTableExcel;
   window.adminPrintTable = adminPrintTable;

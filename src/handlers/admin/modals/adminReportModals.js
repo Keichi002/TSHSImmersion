@@ -12,7 +12,7 @@ import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnn
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
 import { renderThemeSettingsCard } from '../../../utils/theme.js';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
-import { escapeHtml } from '../adminTables.js?v=20261209_v1';
+import { escapeHtml } from '../adminTables.js?v=20261209_v2';
 import {
   showToast,
   clearFormErrors,
@@ -20,7 +20,7 @@ import {
   openInteractiveModal,
   openConfirmModal,
   openFormModal
-} from './adminBaseModals.js?v=20261208_v14';
+} from './adminBaseModals.js?v=20261209_v2';
 
 const esc = escapeHtml;
 

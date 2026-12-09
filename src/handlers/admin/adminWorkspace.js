@@ -1,7 +1,7 @@
 import { openModal, closeModal } from '../../utils/security.js?v=20261208_v1';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../utils/icons.js';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261209_v1';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261209_v2';
 import { getAllUsers } from '../../storage/userStorage.js?v=20261206_v12';
 import { getAllPartners } from '../../storage/partnerStorage.js?v=20261208_v14';
 import { getAllTracks } from '../../storage/trackStorage.js';
@@ -550,7 +550,31 @@ export function renderAdminWorkspace(currentUser, section) {
     </div>
   `;
 
-  const renderReportsPage = () => `
+  const renderReportsPage = () => {
+    const savedRep = (typeof window !== 'undefined' && window.__adminReportFilters && typeof window.__adminReportFilters === 'object')
+      ? window.__adminReportFilters
+      : {};
+    const activeRepType = savedRep.type || 'student_assignment';
+    const activeRepStrand = savedRep.strand || 'all';
+    const activeRepSy = savedRep.sy || (typeof window !== 'undefined' && window.__adminReportSyFilter ? window.__adminReportSyFilter : 'all');
+    const activeRepSearch = savedRep.search || '';
+    const repTypeOpts = [
+      { value: 'student_assignment', label: '1. Student Placement & Assignment Roster' },
+      { value: 'industry', label: '2. Partner Industries & MOA Directory' },
+      { value: 'teacher_monitoring', label: '3. Teacher Coordinator Monitoring Report' },
+      { value: 'strand', label: '4. Strand Distribution & Statistics' },
+      { value: 'section', label: '5. Section Immersion Performance & Attendance' },
+      { value: 'attendance', label: '6. Daily Attendance & Shift Compliance' },
+      { value: 'document_compliance', label: '7. Mandatory DepEd Document Compliance' },
+      { value: 'evaluation_grade', label: '8. Consolidated Final Grades & Evaluations (60/40)' },
+      { value: 'industry_capacity', label: '9. Industry Slot Capacity & Utilization' }
+    ];
+    const baseStrands = ['TVL-ICT', 'STEM', 'ABM', 'HUMSS'];
+    if (activeRepStrand && activeRepStrand !== 'all' && !baseStrands.some(s => s.toLowerCase() === activeRepStrand.toLowerCase())) {
+      baseStrands.push(activeRepStrand);
+    }
+
+    return `
     <div class="admin-dashboard-shell">
       <section class="admin-hero-card">
         <div>
@@ -574,6 +598,12 @@ export function renderAdminWorkspace(currentUser, section) {
               </div>
             </div>
             <div class="admin-report-filter-header-actions">
+              <button type="button" class="admin-btn admin-btn-secondary" style="padding:5px 10px; font-size:12.5px;" onclick="window.adminRefreshReportsData && window.adminRefreshReportsData()" title="Reload live data from MySQL">
+                <i class="fa-solid fa-rotate"></i> Refresh
+              </button>
+              <button type="button" class="admin-btn admin-btn-secondary" style="padding:5px 10px; font-size:12.5px;" onclick="window.adminResetReportFilters && window.adminResetReportFilters()" title="Clear all filters">
+                <i class="fa-solid fa-filter-circle-xmark"></i> Reset
+              </button>
               <span class="admin-pill admin-pill-live"><i class="fa-solid fa-circle-dot"></i> Live MySQL</span>
             </div>
           </div>
@@ -584,15 +614,7 @@ export function renderAdminWorkspace(currentUser, section) {
                 <span class="admin-report-filter-label"><i class="fa-solid fa-file-waveform"></i> Report Category</span>
                 <div class="admin-report-select-wrap">
                   <select id="adminReportType" class="admin-report-control" onchange="window.adminOnReportTypeChange && window.adminOnReportTypeChange()">
-                    <option value="student_assignment" selected>1. Student Placement &amp; Assignment Roster</option>
-                    <option value="industry">2. Partner Industries &amp; MOA Directory</option>
-                    <option value="teacher_monitoring">3. Teacher Coordinator Monitoring Report</option>
-                    <option value="strand">4. Strand Distribution &amp; Statistics</option>
-                    <option value="section">5. Section Immersion Performance &amp; Attendance</option>
-                    <option value="attendance">6. Daily Attendance &amp; Shift Compliance</option>
-                    <option value="document_compliance">7. Mandatory DepEd Document Compliance</option>
-                    <option value="evaluation_grade">8. Consolidated Final Grades &amp; Evaluations (60/40)</option>
-                    <option value="industry_capacity">9. Industry Slot Capacity &amp; Utilization</option>
+                    ${repTypeOpts.map(opt => `<option value="${escapeHtml(opt.value)}" ${activeRepType === opt.value ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`).join('')}
                   </select>
                 </div>
               </label>
@@ -603,11 +625,8 @@ export function renderAdminWorkspace(currentUser, section) {
                 <span class="admin-report-filter-label"><i class="fa-solid fa-graduation-cap"></i> Strand</span>
                 <div class="admin-report-select-wrap">
                   <select id="adminReportStrand" class="admin-report-control" onchange="window.adminGenerateSelectedReport && window.adminGenerateSelectedReport()">
-                    <option value="all">All Strands</option>
-                    <option value="TVL-ICT">TVL-ICT</option>
-                    <option value="STEM">STEM</option>
-                    <option value="ABM">ABM</option>
-                    <option value="HUMSS">HUMSS</option>
+                    <option value="all" ${activeRepStrand.toLowerCase() === 'all' ? 'selected' : ''}>All Strands</option>
+                    ${baseStrands.map(s => `<option value="${escapeHtml(s)}" ${activeRepStrand.toLowerCase() === s.toLowerCase() ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
                   </select>
                 </div>
               </label>
@@ -618,10 +637,10 @@ export function renderAdminWorkspace(currentUser, section) {
                 <span class="admin-report-filter-label"><i class="fa-solid fa-calendar-days"></i> School Year</span>
                 <div class="admin-report-select-wrap">
                   <select id="adminReportSy" class="admin-report-control" onchange="window.adminGenerateSelectedReport && window.adminGenerateSelectedReport()">
-                    <option value="all" selected>All Years</option>
-                    <option value="2026-2027">SY 2026-2027</option>
-                    <option value="2025-2026">SY 2025-2026</option>
-                    <option value="2024-2025">SY 2024-2025</option>
+                    <option value="all" ${String(activeRepSy).toLowerCase() === 'all' ? 'selected' : ''}>All Years</option>
+                    <option value="2026-2027" ${activeRepSy === '2026-2027' ? 'selected' : ''}>SY 2026-2027</option>
+                    <option value="2025-2026" ${activeRepSy === '2025-2026' ? 'selected' : ''}>SY 2025-2026</option>
+                    <option value="2024-2025" ${activeRepSy === '2024-2025' ? 'selected' : ''}>SY 2024-2025</option>
                   </select>
                 </div>
               </label>
@@ -631,7 +650,7 @@ export function renderAdminWorkspace(currentUser, section) {
               <label for="adminReportSearch">
                 <span class="admin-report-filter-label"><i class="fa-solid fa-magnifying-glass"></i> Search Filter</span>
                 <div class="admin-report-input-wrap">
-                  <input type="text" id="adminReportSearch" class="admin-report-control" placeholder="Filter by student, teacher, or company..." oninput="window.adminFilterReportRows && window.adminFilterReportRows()" />
+                  <input type="text" id="adminReportSearch" class="admin-report-control" value="${escapeHtml(activeRepSearch)}" placeholder="Filter by student, teacher, company, strand, or section..." oninput="window.adminFilterReportRows && window.adminFilterReportRows()" />
                 </div>
               </label>
             </div>
@@ -644,6 +663,7 @@ export function renderAdminWorkspace(currentUser, section) {
       </div>
     </div>
   `;
+  };
 
   const renderAnnouncementPage = () => `
     <div class="admin-dashboard-shell">

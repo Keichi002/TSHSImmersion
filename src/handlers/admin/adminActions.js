@@ -11,17 +11,17 @@ import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluatio
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20261208_v14';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
-import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261209_v1';
+import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261209_v2';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261208_v6';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack,
   openAcademicStudentsModal, printAcademicAdvisoryList
-} from './adminModals.js?v=20261208_v17';
-import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261208_v17';
-import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261208_v17';
-import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261208_v17';
-import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261208_v17';
+} from './adminModals.js?v=20261209_v2';
+import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261209_v2';
+import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261209_v2';
+import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261209_v2';
+import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261209_v2';
 
 export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
   const workspace = document.getElementById('workspaceContent');
@@ -1549,7 +1549,7 @@ export async function ensureDatabaseReady(force = false) {
   const runSync = async () => {
     lastEnsureDatabaseAt = Date.now();
     try {
-      const [users, partners, tracks, logs, transfers, dtrs, evaluations, announcements, academic] = await Promise.all([
+      const [users, partners, tracks, logs, transfers, dtrs, evaluations, announcements, academic, filesRes] = await Promise.all([
       getAllUsers(user, force).catch(() => []),
       getAllPartners(user, force).catch(() => []),
       getAllTracks().catch(() => []),
@@ -1558,7 +1558,8 @@ export async function ensureDatabaseReady(force = false) {
       getAllDtrRecords().catch(() => []),
       getAllEvaluations().catch(() => []),
       getAllAnnouncements(user).catch(() => []),
-      getAllAcademicRecords(force).catch(() => [])
+      getAllAcademicRecords(force).catch(() => []),
+      apiRequest(`api/files.php?actorUsername=${encodeURIComponent(user.username || 'admin')}&actorRole=${encodeURIComponent(user.role || 'admin')}`).catch(() => ({ data: [] }))
     ]);
     if (mySyncToken !== ensureSyncToken) {
       return false;
@@ -1803,12 +1804,49 @@ export async function ensureDatabaseReady(force = false) {
 
     // 8. Populate Reports & Analytics
     if (user.config?.sections?.['Reports & Analytics']) {
+      const nonAbsentDtrs = (dtrs || []).filter(d => {
+        const st = String(d?.status || '').toLowerCase();
+        return !st.includes('absent') && !st.includes('unexcused');
+      }).length;
+      const attendanceRateStr = dtrs.length > 0
+        ? `${Math.round((nonAbsentDtrs / dtrs.length) * 100)}%`
+        : '0%';
+
+      const completedEvalCount = (evaluations || []).filter(e => {
+        const st = String(e?.status || '').toLowerCase();
+        return st.includes('completed') || st.includes('sealed') || Number(e?.finalGrade ?? e?.final_grade ?? 0) > 0;
+      }).length;
+      const evalCompletionRateStr = studentCount > 0
+        ? `${Math.min(100, Math.round((completedEvalCount / studentCount) * 100))}%`
+        : '0%';
+
+      const allFiles = Array.isArray(filesRes?.data) ? filesRes.data : (Array.isArray(filesRes) ? filesRes : []);
+      const reqDocCount = (() => {
+        try {
+          const docs = getSystemSettings()?.requiredDocuments;
+          return (Array.isArray(docs) && docs.length > 0) ? docs.length : 8;
+        } catch {
+          return 8;
+        }
+      })();
+      const approvedFilesByStudent = new Map();
+      allFiles.forEach(f => {
+        if (String(f?.status || '').trim().toLowerCase() !== 'approved') return;
+        const key = String(f?.student_id || f?.studentId || f?.userId || f?.studentName || f?.student_name || '').trim().toLowerCase();
+        if (!key) return;
+        approvedFilesByStudent.set(key, (approvedFilesByStudent.get(key) || 0) + 1);
+      });
+      const clearedPortfolioCount = Array.from(approvedFilesByStudent.values()).filter(cnt => cnt >= reqDocCount).length;
+      const portfolioClearanceRateStr = studentCount > 0
+        ? `${Math.min(100, Math.round((clearedPortfolioCount / studentCount) * 100))}%`
+        : '0%';
+
       user.config.sections['Reports & Analytics'].summaryCards = [
         { icon: 'students', label: 'Total Enrolled Students', value: String(studentCount) },
         { icon: 'assigned', label: 'Active Placements', value: String(activePlacements) },
-        { icon: 'attendance', label: 'Attendance Rate', value: '98%' },
-        { icon: 'star', label: 'Evaluation Completion Rate', value: '100%' },
-        { icon: 'documents', label: 'Portfolio Clearance Rate', value: '100%' }
+        { icon: 'attendance', label: 'Attendance Rate', value: attendanceRateStr },
+        { icon: 'star', label: 'Evaluation Completion Rate', value: evalCompletionRateStr },
+        { icon: 'documents', label: 'Portfolio Clearance Rate', value: portfolioClearanceRateStr }
       ];
     }
 
