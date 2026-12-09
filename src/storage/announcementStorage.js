@@ -242,29 +242,43 @@ export async function updateAnnouncement(id, data = {}, currentUser) {
 }
 
 export async function deleteAnnouncement(id, currentUser) {
-  try {
-    if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
-      const actorUsername = currentUser?.username || 'admin';
-      const actorRole = currentUser?.role || 'admin';
-      const json = await apiRequest(`api/announcements.php?id=${encodeURIComponent(id)}&actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id,
-          actorUsername,
-          actorRole,
-          actorId: currentUser?.id || null
-        })
-      });
-      if (json && json.success) {
-        const announcements = getAnnouncementsFallback().filter((a) => String(a.id) !== String(id));
-        persistAnnouncementsFallback(announcements);
-        return true;
-      }
-      if (json && json.error) throw new Error(json.error);
+  if (!id) throw new Error('Announcement ID is required for deletion.');
+  const actor = currentUser || (typeof window !== 'undefined' && (window.__teacherActiveUser || window.__adminActiveUser || window.__capstoneCurrentUser || window.currentUser)) || {};
+  const actorUsername = actor?.username || 'admin';
+  const actorRole = actor?.role || 'admin';
+  const actorId = actor?.userId || actor?.id || null;
+
+  if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
+    const json = await apiRequest(`api/announcements.php?id=${encodeURIComponent(id)}&actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'delete',
+        id,
+        actorUsername,
+        actorRole,
+        actorId
+      })
+    });
+    if (!json || !json.success) {
+      throw new Error(json?.error || 'Unable to delete announcement.');
     }
-  } catch (e) {
-    if (e.message) throw e;
+
+    const filterOut = (list) => (Array.isArray(list) ? list.filter((a) => a && String(a.id) !== String(id)) : list);
+    persistAnnouncementsFallback(filterOut(getAnnouncementsFallback()));
+    if (Array.isArray(window.__teacherSentAnnouncements)) {
+      window.__teacherSentAnnouncements = filterOut(window.__teacherSentAnnouncements);
+    }
+    if (Array.isArray(window.__teacherInboxAnnouncements)) {
+      window.__teacherInboxAnnouncements = filterOut(window.__teacherInboxAnnouncements);
+    }
+    if (Array.isArray(window.__studentInboxAnnouncements)) {
+      window.__studentInboxAnnouncements = filterOut(window.__studentInboxAnnouncements);
+    }
+    if (typeof window.syncNotificationBell === 'function') {
+      window.syncNotificationBell();
+    }
+    return true;
   }
 
   const announcements = getAnnouncementsFallback().filter((a) => String(a.id) !== String(id));

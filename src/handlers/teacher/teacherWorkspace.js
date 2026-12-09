@@ -6,7 +6,7 @@ import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261209_
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
-import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements, prepareAnnouncementImageFile } from '../../storage/announcementStorage.js?v=20261209_v38';
+import { getAllAnnouncements, createAnnouncement, deleteAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements, prepareAnnouncementImageFile } from '../../storage/announcementStorage.js?v=20261210_v56';
 import { addFlaggedAttendanceNotification, getFlaggedAttendanceCache } from '../../storage/flaggedAttendanceStorage.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260921_v2';
@@ -44,8 +44,8 @@ import {
   isStudentAssignedToOtherMonitor,
   getTeacherStudentRenderedHours,
   isMonitorRoleUser
-} from './teacherData.js?v=20261210_v52';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261210_v52';
+} from './teacherData.js?v=20261210_v56';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261210_v56';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261210_v51';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v36';
@@ -60,9 +60,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261210_v52';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261210_v52';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261210_v52';
+} from './actions/teacherStudentBulkDelete.js?v=20261210_v56';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261210_v56';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261210_v56';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,
@@ -3851,6 +3851,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                       <th>Date Sent</th>
                       <th>Read Progress</th>
                       <th>Status</th>
+                      <th style="text-align:right;">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -3884,6 +3885,11 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                             </div>
                           </td>
                           <td><span class="teacher-badge success" style="font-size:13px;">${sanitizeHTML(sp.status || 'Published')}</span></td>
+                          <td style="text-align:right;">
+                            <button type="button" class="btn btn-danger btn-small" style="padding:4px 10px; font-size:12.5px; display:inline-flex; align-items:center; gap:5px; background:#dc2626; color:#ffffff; border-color:#dc2626;" onclick="event.stopPropagation(); window.deleteTeacherAnnouncement(${Number(sp.id)}, '${sanitizeHTML(String(sp.title || 'Announcement')).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')">
+                              <i class="fa-solid fa-trash-can"></i> Delete
+                            </button>
+                          </td>
                         </tr>
                       `;
                     }).join('')}
@@ -10849,6 +10855,29 @@ window.showTeacherEditProfile = function() {
   setTimeout(() => {
     document.getElementById('upfEditProfileCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, 60);
+};
+
+window.deleteTeacherAnnouncement = async function(id, title = 'this announcement') {
+  if (!id) return;
+  const confirmed = await openAppConfirm({
+    title: 'Delete Announcement',
+    message: `Are you sure you want to delete "${title}"? This will remove the notice from all recipients.`,
+    confirmLabel: 'Delete',
+    danger: true
+  });
+  if (!confirmed) return;
+
+  const activeTeacher = window.__teacherActiveUser || window.currentUser || window.__capstoneCurrentUser || {};
+  try {
+    await deleteAnnouncement(id, activeTeacher);
+    if (Array.isArray(window.__teacherSentAnnouncements)) {
+      window.__teacherSentAnnouncements = window.__teacherSentAnnouncements.filter(item => String(item.id) !== String(id));
+    }
+    showToast('Announcement deleted successfully.', 'success');
+    if (typeof window.renderWorkspace === 'function') window.renderWorkspace();
+  } catch (err) {
+    showToast(err?.message || 'Failed to delete announcement.', 'error');
+  }
 };
 
 window.showTeacherAnnouncementComposer = function() {

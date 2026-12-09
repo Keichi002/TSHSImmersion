@@ -1,19 +1,20 @@
-import { sanitizeHTML, openModal, closeModal, showToast } from '../../../utils/security.js?v=20261209_v32';
+import { sanitizeHTML, openModal, closeModal, showToast, openAppConfirm } from '../../../utils/security.js?v=20261209_v32';
 import { faIcon } from '../../../utils/icons.js?v=20260921_v2';
 import {
   getAllAnnouncements,
   getAnnouncementsForRole,
   createAnnouncement,
+  deleteAnnouncement,
   getAnnouncementNotificationsForRole,
   prepareAnnouncementImageFile
-} from '../../../storage/announcementStorage.js?v=20261209_v38';
+} from '../../../storage/announcementStorage.js?v=20261210_v56';
 import {
   getTeacherNotificationPreferences,
   getTeacherReadNotificationIds,
   getTeacherLiveNotifications,
   setTeacherNotificationReadState,
   isMonitorRoleUser
-} from '../teacherData.js?v=20261210_v52';
+} from '../teacherData.js?v=20261210_v56';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherAnnouncements(currentUser, sectionData) {
@@ -50,10 +51,11 @@ export function renderTeacherAnnouncements(currentUser, sectionData) {
     return `<span style="background:#eff6ff;color:#2563eb;font-weight:700;padding:2px 10px;border-radius:99px;font-size:11px;">${sanitizeHTML(p)}</span>`;
   };
 
-  const renderAnnouncementCard = (item) => {
+  const renderAnnouncementCard = (item, isSent = false) => {
     const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent';
     const author = sanitizeHTML(item.authorName || item.createdBy || 'Administrator');
     const safeImg = item.imageData && String(item.imageData).startsWith('data:image/') ? item.imageData : '';
+    const safeTitleJs = sanitizeHTML(String(item.title || 'Announcement')).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     return `
       <div style="background:#fff;border:1px solid #e2e8f0;border-left:4px solid #2563eb;border-radius:10px;padding:18px;box-shadow:0 1px 4px rgba(0,0,0,0.04);cursor:pointer;" onclick="window.openAnnouncementPopoutModal && window.openAnnouncementPopoutModal(${Number(item.id)})">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
@@ -70,7 +72,10 @@ export function renderTeacherAnnouncements(currentUser, sectionData) {
         ${safeImg ? `<div style="margin:0 0 12px;"><img src="${safeImg}" alt="Announcement image" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid #e2e8f0;object-fit:contain;display:block;" /></div>` : ''}
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid #f1f5f9;">
           <span style="font-size:12px;color:#64748b;"><i class="fa-solid fa-user-tie" style="margin-right:4px;"></i>${author}</span>
-          <span style="font-size:12px;background:${item.status === 'Published' ? '#ecfdf5' : '#f1f5f9'};color:${item.status === 'Published' ? '#10b981' : '#64748b'};font-weight:700;padding:2px 10px;border-radius:99px;">${sanitizeHTML(item.status || 'Published')}</span>
+          <div style="display:inline-flex;align-items:center;gap:8px;">
+            <span style="font-size:12px;background:${item.status === 'Published' ? '#ecfdf5' : '#f1f5f9'};color:${item.status === 'Published' ? '#10b981' : '#64748b'};font-weight:700;padding:2px 10px;border-radius:99px;">${sanitizeHTML(item.status || 'Published')}</span>
+            ${isSent && item?.id ? `<button type="button" class="btn btn-danger btn-small" style="padding:3px 9px;font-size:12px;display:inline-flex;align-items:center;gap:4px;background:#dc2626;color:#ffffff;border-color:#dc2626;" onclick="event.stopPropagation(); window.deleteTeacherAnnouncement && window.deleteTeacherAnnouncement(${Number(item.id)}, '${safeTitleJs}')"><i class="fa-solid fa-trash-can"></i> Delete</button>` : ''}
+          </div>
         </div>
       </div>
     `;
@@ -123,7 +128,7 @@ export function renderTeacherAnnouncements(currentUser, sectionData) {
       : `<div style="text-align:center;padding:48px;color:#94a3b8;"><i class="fa-solid fa-bullhorn" style="font-size:32px;margin-bottom:12px;display:block;color:#cbd5e1;"></i>No announcements for your role at this time.</div>`;
   } else if (activeView === 'sent') {
     viewContent = sentAnnouncements.length
-      ? `<div style="display:flex;flex-direction:column;gap:12px;">${sentAnnouncements.map(renderAnnouncementCard).join('')}</div>`
+      ? `<div style="display:flex;flex-direction:column;gap:12px;">${sentAnnouncements.map(item => renderAnnouncementCard(item, true)).join('')}</div>`
       : `<div style="text-align:center;padding:48px;color:#94a3b8;"><i class="fa-solid fa-paper-plane" style="font-size:32px;margin-bottom:12px;display:block;color:#cbd5e1;"></i>You haven't published any announcements yet.</div>`;
   } else {
     viewContent = renderCompose();
@@ -196,6 +201,29 @@ export function renderTeacherAnnouncements(currentUser, sectionData) {
         showToast('Failed to publish announcement.', 'error');
       }
     };
+    if (typeof window.deleteTeacherAnnouncement !== 'function') {
+      window.deleteTeacherAnnouncement = async function (id, title = 'this announcement') {
+        if (!id) return;
+        const confirmed = await openAppConfirm({
+          title: 'Delete Announcement',
+          message: `Are you sure you want to delete "${title}"? This will remove the notice from all recipients.`,
+          confirmLabel: 'Delete',
+          danger: true
+        });
+        if (!confirmed) return;
+        const activeActor = window.__teacherActiveUser || window.currentUser || window.__capstoneCurrentUser || currentUser || {};
+        try {
+          await deleteAnnouncement(id, activeActor);
+          if (Array.isArray(window.__teacherSentAnnouncements)) {
+            window.__teacherSentAnnouncements = window.__teacherSentAnnouncements.filter(item => String(item.id) !== String(id));
+          }
+          showToast('Announcement deleted successfully.', 'success');
+          if (window.renderWorkspace) window.renderWorkspace();
+        } catch (err) {
+          showToast(err?.message || 'Failed to delete announcement.', 'error');
+        }
+      };
+    }
   }
 
   return renderSectionShell('Announcements', sectionData?.intro || '', content);

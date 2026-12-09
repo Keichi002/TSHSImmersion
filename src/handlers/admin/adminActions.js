@@ -8,20 +8,20 @@ import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, upd
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../storage/transferStorage.js';
 import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../storage/evaluationStorage.js?v=20261207_v24';
-import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority, doesAnnouncementMatchRole } from '../../storage/announcementStorage.js?v=20261209_v38';
+import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority, doesAnnouncementMatchRole } from '../../storage/announcementStorage.js?v=20261210_v56';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261210_v52';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
-import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261210_v52';
+import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261210_v56';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261208_v6';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack,
   openAcademicStudentsModal, printAcademicAdvisoryList
-} from './adminModals.js?v=20261210_v55';
-import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261210_v55';
-import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261210_v55';
-import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261210_v55';
-import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261210_v55';
+} from './adminModals.js?v=20261210_v56';
+import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261210_v56';
+import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261210_v56';
+import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261210_v56';
+import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261210_v56';
 
 export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
   const workspace = document.getElementById('workspaceContent');
@@ -615,7 +615,7 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
                 if (tr) tr.remove();
                 logAction('Deleted partner company', currentUser, 'partner', deletedId || null, `Deleted partner: ${companyName}`).catch(() => {});
                 showToast(`Partner company "${companyName}" deleted from database.`, 'success');
-                await ensureDatabaseReady();
+                await ensureDatabaseReady(true);
                 refreshAdminWorkspace();
                 if (typeof window.adminRefreshAcademicStrandFilter === 'function') {
                   window.adminRefreshAcademicStrandFilter();
@@ -716,7 +716,7 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
                 if (tr) tr.remove();
                 logAction('Deleted academic record', currentUser, 'academic', deletedId || null, `Deleted record: ${recordName}`).catch(() => {});
                 showToast(`Academic record "${recordName}" deleted successfully.`, 'success');
-                await ensureDatabaseReady();
+                await ensureDatabaseReady(true);
                 refreshAdminWorkspace();
                 if (typeof window.adminRefreshAcademicStrandFilter === 'function') {
                   window.adminRefreshAcademicStrandFilter();
@@ -1129,13 +1129,16 @@ export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
                 }
                 updateAdminSection(currentUser, 'System Announcements', (sectionData) => {
                   if (Array.isArray(sectionData?.table?.rows)) {
-                    sectionData.table.rows = sectionData.table.rows.filter(r => String(r[0]).trim().toLowerCase() !== annTitle.trim().toLowerCase());
+                    sectionData.table.rows = sectionData.table.rows.filter(r => {
+                      if (deletedId && String(r._id) === String(deletedId)) return false;
+                      return String(r[0]).trim().toLowerCase() !== annTitle.trim().toLowerCase();
+                    });
                   }
                 });
                 if (tr) tr.remove();
                 logAction('Deleted announcement', currentUser, 'announcement', deletedId || null, `Deleted announcement: ${annTitle}`).catch(() => {});
                 showToast(`Announcement "${annTitle}" deleted successfully.`, 'success');
-                await ensureDatabaseReady();
+                await ensureDatabaseReady(true);
                 refreshAdminWorkspace();
                 if (typeof window.adminRefreshAcademicStrandFilter === 'function') {
                   window.adminRefreshAcademicStrandFilter();

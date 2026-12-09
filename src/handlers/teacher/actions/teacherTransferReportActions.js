@@ -6,7 +6,7 @@ import { createUser, deleteUser } from '../../../storage/userStorage.js?v=202612
 import { validateTeacherStudentPayload } from '../../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260921_v2';
-import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20261209_v38';
+import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20261210_v56';
 import { addFlaggedAttendanceNotification, getFlaggedAttendanceCache } from '../../../storage/flaggedAttendanceStorage.js?v=20260921_v2';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../../storage/connectivityMonitor.js?v=20260921_v2';
@@ -35,7 +35,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261210_v52';
+} from '../teacherData.js?v=20261210_v56';
 
 export function initTeacherTransferAndReportActions() {
 window.approveTransferRequest = function(requestId) {

@@ -1,16 +1,17 @@
-import { sanitizeHTML, showToast, openModal, closeModal } from '../utils/security.js?v=20261209_v32';
+import { sanitizeHTML, showToast, openModal, closeModal, openAppConfirm } from '../utils/security.js?v=20261209_v32';
 import { faIcon, notificationIcon } from '../utils/icons.js?v=20260922_v1';
 import {
   getInboxAnnouncements,
   getAnnouncementNotificationsForRole,
   getAnnouncementsForRole,
   getAnnouncementById,
+  deleteAnnouncement,
   markAnnouncementAsRead,
   getAnnouncementPriorityMeta,
   isTeacherAuthoredAnnouncement,
   findRawAnnouncementById,
   resolveAnnouncementEffectiveRole
-} from '../storage/announcementStorage.js?v=20261209_v38';
+} from '../storage/announcementStorage.js?v=20261210_v56';
 import { getFlaggedAttendanceForStudentCached, getFlaggedAttendanceCache } from '../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { navigateToSection } from './navigation.js?v=20261210_v52';
 
@@ -491,6 +492,20 @@ function renderAnnouncementPopoutBody(ann) {
   const dateText = dateSource ? new Date(String(dateSource).replace(' ', 'T')).toLocaleString() : 'Recent';
   const audienceText = ann.audience || 'Everyone';
   const safeImg = ann.imageData && String(ann.imageData).startsWith('data:image/') ? ann.imageData : '';
+  const activeUser = getUser() || (typeof window !== 'undefined' ? (window.__teacherActiveUser || window.__adminActiveUser || window.__capstoneCurrentUser) : null) || {};
+  const activeRole = resolveAnnouncementEffectiveRole(activeUser);
+  const activeUsername = String(activeUser.username || '').trim().toLowerCase();
+  const activeFullName = String(activeUser.fullName || activeUser.full_name || activeUser.displayName || '').trim().toLowerCase();
+  const activeId = Number(activeUser.userId ?? activeUser.id ?? 0);
+  const annIdNum = Number(ann.id);
+  const annAuthorId = Number(ann.authorId ?? ann.author_id ?? 0);
+  const annCreatedBy = String(ann.createdBy || ann.created_by || '').trim().toLowerCase();
+  const annAuthorName = String(ann.authorName || ann.author_name || '').trim().toLowerCase();
+  const isOwner = (activeId > 0 && annAuthorId > 0 && activeId === annAuthorId)
+    || (activeUsername !== '' && (annCreatedBy === activeUsername || annAuthorName === activeUsername))
+    || (activeFullName !== '' && (annCreatedBy === activeFullName || annAuthorName === activeFullName));
+  const canDelete = Number.isFinite(annIdNum) && annIdNum > 0 && (activeRole === 'admin' || isOwner);
+  const safeModalTitleJs = sanitizeHTML(String(ann.title || 'Announcement')).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
   return `
     <div class="ann-popout-shell">
@@ -529,12 +544,38 @@ function renderAnnouncementPopoutBody(ann) {
         </div>
       ` : ''}
 
-      <div class="ann-popout-footer">
+      <div class="ann-popout-footer" style="display:flex; justify-content:flex-end; align-items:center; gap:8px;">
+        ${canDelete ? `<button type="button" class="btn btn-danger" style="background:#dc2626; color:#ffffff; border-color:#dc2626; display:inline-flex; align-items:center; gap:6px;" onclick="window.deleteAnnouncementFromModal(${annIdNum}, '${safeModalTitleJs}')"><i class="fa-solid fa-trash-can"></i> Delete</button>` : ''}
         <button type="button" class="btn btn-primary" onclick="closeModal()">Close</button>
       </div>
     </div>
   `;
 }
+
+window.deleteAnnouncementFromModal = async function(id, title = 'this announcement') {
+  if (!id) return;
+  const confirmed = await openAppConfirm({
+    title: 'Delete Announcement',
+    message: `Are you sure you want to delete "${title}"? This will remove it from all recipients.`,
+    confirmLabel: 'Delete',
+    danger: true
+  });
+  if (!confirmed) return;
+
+  const activeUser = getUser() || (typeof window !== 'undefined' ? (window.__teacherActiveUser || window.__adminActiveUser || window.__capstoneCurrentUser) : null) || {};
+  try {
+    await deleteAnnouncement(id, activeUser);
+    closeModal();
+    showToast('Announcement deleted successfully.', 'success');
+    if (typeof window.refreshAdminWorkspace === 'function') {
+      window.refreshAdminWorkspace();
+    } else if (typeof window.renderWorkspace === 'function') {
+      window.renderWorkspace();
+    }
+  } catch (err) {
+    showToast(err?.message || 'Failed to delete announcement.', 'error');
+  }
+};
 
 window.openAnnouncementPopoutModal = async function(announcementOrId, notifId = null, fallbackNotif = null) {
   closeNotificationDropdown();

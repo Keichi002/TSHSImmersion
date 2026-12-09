@@ -1,9 +1,9 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal } from '../../../utils/security.js?v=20261209_v32';
-import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, normalizeAnnouncementAudienceBucket } from '../../../storage/announcementStorage.js?v=20261209_v38';
+import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, normalizeAnnouncementAudienceBucket } from '../../../storage/announcementStorage.js?v=20261210_v56';
 import { logAction } from '../../../storage/auditStorage.js';
-import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261210_v52';
-import { showToast, openInteractiveModal } from '../adminModals.js?v=20261210_v55';
+import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261210_v56';
+import { showToast, openInteractiveModal } from '../adminModals.js?v=20261210_v56';
 import { BRIDGE_EVENTS, emitBridgeEvent, isAnnouncementDuplicate } from '../../../storage/connectivityBridge.js?v=20261209_v29';
 
 function getUser() { return window.currentUser || null; }
@@ -168,6 +168,7 @@ export const openAnnouncementForm = (mode = 'create', initialValues = {}) => {
 
       setTimeout(async () => {
         const currentUser = getUser();
+        let savedAnn = null;
         try {
           const annData = {
             title: values.title,
@@ -179,9 +180,9 @@ export const openAnnouncementForm = (mode = 'create', initialValues = {}) => {
           };
 
           if (mode === 'edit' && initialValues.id) {
-            await updateAnnouncement(initialValues.id, annData, currentUser);
+            savedAnn = await updateAnnouncement(initialValues.id, annData, currentUser);
           } else {
-            await createAnnouncement(annData, currentUser);
+            savedAnn = await createAnnouncement(annData, currentUser);
           }
 
           // — Bridge: notify all target roles of announcement —
@@ -196,6 +197,7 @@ export const openAnnouncementForm = (mode = 'create', initialValues = {}) => {
         }
 
 
+        const resolvedId = savedAnn?.id ?? initialValues.id ?? null;
         updateAdminSection(currentUser, 'System Announcements', (sectionData) => {
           const rows = Array.isArray(sectionData?.table?.rows) ? sectionData.table.rows : [];
           const nextRow = [
@@ -206,9 +208,9 @@ export const openAnnouncementForm = (mode = 'create', initialValues = {}) => {
             new Date().toISOString().split('T')[0],
             'Manage'
           ];
-          nextRow._id = initialValues.id || null;
+          nextRow._id = resolvedId;
           nextRow._announcement = {
-            id: initialValues.id || null,
+            id: resolvedId,
             title: values.title,
             audience: values.audience || 'Everyone',
             priority: values.priority || 'General Notice',
@@ -216,7 +218,7 @@ export const openAnnouncementForm = (mode = 'create', initialValues = {}) => {
             message: values.message
           };
           if (mode === 'edit') {
-            sectionData.table.rows = rows.map((row) => ((initialValues.id && String(row._id) === String(initialValues.id)) || String(row[0]) === String(initialValues.title || '') ? nextRow : row));
+            sectionData.table.rows = rows.map((row) => ((resolvedId && String(row._id) === String(resolvedId)) || String(row[0]) === String(initialValues.title || '') ? nextRow : row));
           } else {
             sectionData.table.rows = [nextRow, ...rows];
           }

@@ -28,7 +28,7 @@ import { saveToQueue, saveImage, STORES, getQueue } from '../../../storage/offli
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
-import { getAnnouncementsForRole, markAnnouncementAsRead } from '../../../storage/announcementStorage.js?v=20261209_v38';
+import { getAnnouncementsForRole, markAnnouncementAsRead } from '../../../storage/announcementStorage.js?v=20261210_v56';
 import { generatePortfolioPdf, generateDtrPdf, getPortfolioData, generateOfficialPortfolioHtml } from '../../../storage/portfolioStorage.js?v=20261208_v3';
 import { buildOfficialDepEdPortfolioPdf } from '../../../utils/officialPortfolioPdfBuilder.js?v=20261205_v4';
 
