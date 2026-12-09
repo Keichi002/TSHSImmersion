@@ -20,7 +20,7 @@ import {
   checkStudentCompliance,
   getHoursFromRange,
   resolveJournalDayNumber
-} from '../studentHelpers.js?v=20261209_v29';
+} from '../studentHelpers.js?v=20261210_v52';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261209_v32';
 import { openFaceAttendanceModal, openFaceRegistrationModal } from '../../../components/faceModal.js?v=20260922_v1';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20260922_v1';

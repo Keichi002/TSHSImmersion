@@ -44,8 +44,8 @@ import {
   isStudentAssignedToOtherMonitor,
   getTeacherStudentRenderedHours,
   isMonitorRoleUser
-} from './teacherData.js?v=20261210_v51';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261210_v51';
+} from './teacherData.js?v=20261210_v52';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261210_v52';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261210_v51';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v36';
@@ -60,9 +60,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261210_v51';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261210_v51';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261210_v51';
+} from './actions/teacherStudentBulkDelete.js?v=20261210_v52';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261210_v52';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261210_v52';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,
@@ -235,8 +235,7 @@ export function calcStudentDocsCompliance(studentName, filesList = [], matchedUs
     'Police Clearance',
     "Mayor's Clearance",
     'Medical Certificate',
-    'Parent Consent',
-    'Industry Assignment'
+    'Parent Consent'
   ];
 
   const matched = safeFiles.filter(f => {
@@ -260,8 +259,7 @@ export function calcStudentDocsCompliance(studentName, filesList = [], matchedUs
       return fDoc === dNorm ||
         (dNorm === 'mayorsclearance' && fDoc.includes('mayor')) ||
         (dNorm === 'parentconsent' && fDoc.includes('parent')) ||
-        (dNorm === 'preimmersionactivities' && (fDoc.includes('preimmersion') || fDoc.includes('activities'))) ||
-        (dNorm === 'industryassignment' && (fDoc.includes('industry') || fDoc.includes('assignment')));
+        (dNorm === 'preimmersionactivities' && (fDoc.includes('preimmersion') || fDoc.includes('activities')));
     });
     matches.sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0) || (Number(b.id) || 0) - (Number(a.id) || 0));
     return { docName, match: matches[0] || null };
@@ -316,7 +314,7 @@ function getTeacherEvaluationLockState(studentName, serverStudentOverride = null
     missing.push('Host Company deployment pending');
   }
   if (!isStudentClearedForImmersion(studentName)) {
-    missing.push('Pre-Immersion Documents (8/8 approved)');
+    missing.push('Pre-Immersion Documents (7/7 approved)');
   }
   const targetLower = String(studentName || '').trim().toLowerCase();
   const hrs = (getAttendanceRecords() || [])
@@ -479,7 +477,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const pendingJournals = journals.filter(j => j.status === 'pending' || !j.status).length;
       const totalPendingReviews = pendingDocs + pendingJournals;
 
-      // Identify students needing attention (Absences, Incomplete Documents < 11 approved, or Low Hours < 40h)
+      // Identify students needing attention (Absences, Incomplete Documents < 7 approved, or Low Hours < 40h)
       const norm = s => String(s || '').toLowerCase().replace(/&#x27;|&#39;|&apos;/g, "'").replace(/[^a-z0-9]/g, '');
       const attentionStudents = allStudentNames.filter(name => {
         const comp = calcStudentDocsCompliance(name, submittedFiles);
@@ -487,7 +485,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         const studentShifts = attendance.filter(r => (r.studentName || '').toLowerCase() === name.toLowerCase());
         const totalHours = studentShifts.reduce((sum, r) => sum + Number(r.hoursRendered || r.hours || 0), 0);
         const hasAbsence = studentShifts.some(r => r.status === 'Absent' || (!r.verified && r.teacherStatus === 'flagged'));
-        return hasAbsence || approvedCount < 8 || totalHours < 40;
+        return hasAbsence || approvedCount < 7 || totalHours < 40;
       });
 
       let teacherPhoto = '';
@@ -808,10 +806,10 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         const finalGrade = hasBothEvals ? ((Number(eval_.supervisorScore) * 0.6) + (Number(eval_.teacherScore) * 0.4)).toFixed(1) : null;
 
         // Categorize for Quick Status Filters
-        const isIncompleteDocs = approvedDocs < 8;
+        const isIncompleteDocs = approvedDocs < 7;
         const isLowHours = hours < 40;
-        const isReadyForEval = hours >= 80 && approvedDocs >= 8 && !hasBothEvals;
-        const isCompleted = hours >= 80 && approvedDocs >= 8 && hasBothEvals;
+        const isReadyForEval = hours >= 80 && approvedDocs >= 7 && !hasBothEvals;
+        const isCompleted = hours >= 80 && approvedDocs >= 7 && hasBothEvals;
 
         const rawCompany = String(matchedUser?.companyAssignment || matchedUser?.company || prof.company || '').trim();
         const normCompany = rawCompany.toLowerCase();
@@ -1057,11 +1055,11 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
 
                         <!-- 6. Documents Status -->
                         <td id="doc_status_cell_${sNorm}" style="padding:8px 4px; text-align:center;">
-                          ${student.approvedDocs >= 8 
-                            ? '<span class="teacher-badge success" style="font-weight:700; font-size:13px;"><i class="fa-solid fa-check"></i> 8/8 Approved</span>'
+                          ${student.approvedDocs >= 7 
+                            ? '<span class="teacher-badge success" style="font-weight:700; font-size:13px;"><i class="fa-solid fa-check"></i> 7/7 Approved</span>'
                             : student.totalDocsSubmitted === 0
-                            ? '<span class="teacher-badge" style="background:#f1f5f9; color:#94a3b8; font-size:13px;">0/8 Submitted</span>'
-                            : `<span class="teacher-badge warning" style="font-weight:700; font-size:13px;">${student.approvedDocs}/8 Approved</span>`}
+                            ? '<span class="teacher-badge" style="background:#f1f5f9; color:#94a3b8; font-size:13px;">0/7 Submitted</span>'
+                            : `<span class="teacher-badge warning" style="font-weight:700; font-size:13px;">${student.approvedDocs}/7 Approved</span>`}
                         </td>
 
                         <!-- 7. Journal Status -->
@@ -1514,16 +1512,16 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           const comp = calcStudentDocsCompliance(rawName, files);
           
           if (cell) {
-            if (comp.approvedDocs >= 8) {
-              cell.innerHTML = '<span class="teacher-badge success" style="font-weight:700;"><i class="fa-solid fa-check"></i> 8/8 Approved</span>';
+            if (comp.approvedDocs >= 7) {
+              cell.innerHTML = '<span class="teacher-badge success" style="font-weight:700;"><i class="fa-solid fa-check"></i> 7/7 Approved</span>';
             } else if (comp.totalDocsSubmitted === 0) {
-              cell.innerHTML = '<span class="teacher-badge" style="background:#f1f5f9; color:#94a3b8;">0/8 Submitted</span>';
+              cell.innerHTML = '<span class="teacher-badge" style="background:#f1f5f9; color:#94a3b8;">0/7 Submitted</span>';
             } else {
-              cell.innerHTML = `<span class="teacher-badge warning" style="font-weight:700;">${comp.approvedDocs}/8 Approved</span>`;
+              cell.innerHTML = `<span class="teacher-badge warning" style="font-weight:700;">${comp.approvedDocs}/7 Approved</span>`;
             }
           }
 
-          const isIncomplete = comp.approvedDocs < 8;
+          const isIncomplete = comp.approvedDocs < 7;
           row.setAttribute('data-incomplete-docs', String(isIncomplete));
           if (isIncomplete) incompleteCount++;
 
@@ -1593,7 +1591,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         const data = studentProfiles[name] || {};
         const prof = data.profile || {};
         const comp = calcStudentDocsCompliance(name, submittedFiles, data?.portalAccount, prof);
-        const totalRequired = 8;
+        const totalRequired = 7;
         const totalSubmitted = comp.totalDocsSubmitted;
         const approved = comp.approvedDocs;
         const pending = comp.pendingDocs;
@@ -1636,14 +1634,14 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       const totalStudents = studentGroups.length;
       const fullyCompliant = studentGroups.filter(g => g.isFullyCompliant).length;
       const totalPendingReviews = studentGroups.reduce((acc, g) => acc + g.pending, 0);
-      const needingDocs = studentGroups.filter(g => g.approved < 8).length;
+      const needingDocs = studentGroups.filter(g => g.approved < 7).length;
 
       const content = `
         <section class="teacher-grid" style="gap:16px;">
           <!-- Summary Metric Cards -->
           <div class="teacher-dashboard-metrics">
             ${renderMetricCard({ label: 'Assigned Interns', value: String(totalStudents), detail: 'Enrolled learners', icon: 'users', tone: 'primary' })}
-            ${renderMetricCard({ label: 'Fully Compliant', value: `${fullyCompliant} / ${totalStudents}`, detail: 'All 8 docs approved', icon: 'circle-check', tone: 'success' })}
+            ${renderMetricCard({ label: 'Fully Compliant', value: `${fullyCompliant} / ${totalStudents}`, detail: 'All 7 docs approved', icon: 'circle-check', tone: 'success' })}
             ${renderMetricCard({ label: 'Pending Review Queue', value: String(totalPendingReviews), detail: 'Awaiting teacher sign-off', icon: 'clock', tone: totalPendingReviews > 0 ? 'warning' : 'default' })}
             ${renderMetricCard({ label: 'Incomplete Requirements', value: String(needingDocs), detail: 'Need document follow-up', icon: 'triangle-exclamation', tone: needingDocs > 0 ? 'danger' : 'default' })}
           </div>
@@ -4801,7 +4799,7 @@ window.generateTeacherReport = async function(type) {
       columns = ['Learner Name', 'Section', 'Host Company', 'All Required Docs', 'Missing Count', 'Status'];
       rowsHtml = data.map((r, i) => {
         const docsList = Array.isArray(r.documents) ? r.documents : [];
-        const totalReq = docsList.length || 8;
+        const totalReq = docsList.length || 7;
         const appCnt = typeof r.approvedCount === 'number' ? r.approvedCount : docsList.filter(d => d.status === 'approved').length;
         const pendCnt = typeof r.pendingCount === 'number' ? r.pendingCount : docsList.filter(d => d.status === 'pending' || d.status === 'uploaded').length;
         const retCnt = typeof r.returnedCount === 'number' ? r.returnedCount : docsList.filter(d => ['rejected', 'returned', 'deficient'].includes(d.status)).length;
@@ -5965,7 +5963,7 @@ window.openStudentAttendanceModal = function(studentName, options = {}) {
     return;
   }
   if (!options?.skipClearanceCheck && !isStudentClearedForImmersion(studentName)) {
-    showToast(`Cannot view attendance: "${studentName}" has not filled up all required immersion documents (8 documents required). Immersion clearance must be completed before viewing shift records.`, 'warning');
+    showToast(`Cannot view attendance: "${studentName}" has not filled up all required immersion documents (7 documents required). Immersion clearance must be completed before viewing shift records.`, 'warning');
     return;
   }
   const allAttendance = getAttendanceRecords();
@@ -7004,7 +7002,7 @@ window.openTeacherStudentDossier = async function(studentName) {
           </div>
           <div style="background:#f0fdf4; border:1px solid #dcfce7; padding:10px; border-radius:8px;">
             <p style="font-size:13px; color:#166534; margin:0; font-weight:600;">Compliance Docs</p>
-            <h4 style="margin:4px 0 0 0; color:#15803d; font-size:16px;">${approvedDocs}/8 Approved</h4>
+            <h4 style="margin:4px 0 0 0; color:#15803d; font-size:16px;">${approvedDocs}/7 Approved</h4>
             <div style="font-size:12.5px; color:#64748b; margin-top:2px;">${studentFiles.length} Submitted</div>
           </div>
           <div style="background:#faf5ff; border:1px solid #f3e8ff; padding:10px; border-radius:8px;">
@@ -7409,8 +7407,7 @@ window.openTeacherStudentDocs = function(studentName) {
     'Police Clearance',
     "Mayor's Clearance",
     'Medical Certificate',
-    'Parent Consent',
-    'Industry Assignment'
+    'Parent Consent'
   ];
 
   fetch(getApiEndpoint('api/files.php')).then(r => r.json()).then(json => {
@@ -7460,8 +7457,7 @@ window.openTeacherStudentDocs = function(studentName) {
           (dNorm === 'parentconsent' && fDoc.includes('parent')) ||
           (dNorm === 'preimmersionactivities' && (fDoc.includes('preimmersion') || fDoc.includes('activities'))) ||
           (dNorm === 'certificateofcompletion' && fDoc.includes('completion')) ||
-          (dNorm === 'certificateofrecognition' && fDoc.includes('recognition')) ||
-          (dNorm === 'industryassignment' && (fDoc.includes('industry') || fDoc.includes('assignment')));
+          (dNorm === 'certificateofrecognition' && fDoc.includes('recognition'));
       });
       matches.sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0) || (Number(b.id) || 0) - (Number(a.id) || 0));
       const match = matches[0] || null;
@@ -8729,7 +8725,7 @@ window.showViewAllStudentsModal = function() {
       section: matchedUser?.section || data.profile?.section || 'N/A',
       company: matchedUser?.companyAssignment || matchedUser?.company || data.profile?.company || 'Not Assigned',
       hours,
-      documentCompliance: `${approvedDocs}/8`,
+      documentCompliance: `${approvedDocs}/7`,
       hasAccount,
       accountStatus
     };
@@ -8808,7 +8804,7 @@ window.showViewAllStudentsModal = function() {
                 <td>${sanitizeHTML(s.track)} - ${sanitizeHTML(s.section)}</td>
                 <td style="max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${sanitizeHTML(s.company)}</td>
                 <td><strong>${s.hours}h</strong></td>
-                <td><span class="teacher-badge ${s.documentCompliance === '8/8' ? 'success' : 'warning'}">${sanitizeHTML(s.documentCompliance)}</span></td>
+                <td><span class="teacher-badge ${s.documentCompliance === '7/7' ? 'success' : 'warning'}">${sanitizeHTML(s.documentCompliance)}</span></td>
                 <td><span class="teacher-badge ${s.accountStatus === 'Active' ? 'success' : 'danger'}">${sanitizeHTML(s.accountStatus)}</span></td>
                 <td style="text-align: right;">
                   <div style="display: inline-flex; gap: 6px; align-items: center;">
@@ -10332,7 +10328,7 @@ window.openTeacherEvaluationModal = function(studentName) {
     return;
   }
   if (!isStudentClearedForImmersion(studentName)) {
-    showToast(`Cannot evaluate: "${studentName}" has not filled up all required immersion documents (8 documents required). Immersion clearance required prior to evaluation.`, 'warning');
+    showToast(`Cannot evaluate: "${studentName}" has not filled up all required immersion documents (7 documents required). Immersion clearance required prior to evaluation.`, 'warning');
     return;
   }
   const lockState = getTeacherEvaluationLockState(studentName);
@@ -11156,9 +11152,9 @@ window.exportTeacherReport = function() {
       track: data.profile?.track || 'N/A',
       company: data.profile?.company || 'Not Assigned',
       hours,
-      docs: `${approvedDocs}/8`,
+      docs: `${approvedDocs}/7`,
       grade: typeof finalGrade === 'number' ? `${finalGrade.toFixed(2)}%` : finalGrade,
-      clearance: (approvedDocs >= 8 && hours >= 80 && eval_) ? 'Ready for Clearance' : 'In Progress'
+      clearance: (approvedDocs >= 7 && hours >= 80 && eval_) ? 'Ready for Clearance' : 'In Progress'
     };
   });
 

@@ -6,7 +6,7 @@ import {
   getAttendanceRecords,
   getTeacherAdvisoryStudentNames,
   getTeacherAdvisoryStudentsWithAccounts
-} from '../teacherData.js?v=20261210_v51';
+} from '../teacherData.js?v=20261210_v52';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherEvaluationGrading(currentUser, sectionData) {

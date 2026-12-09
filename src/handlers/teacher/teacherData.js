@@ -1361,8 +1361,7 @@ export function calcStudentDocsCompliance(studentName, filesList = [], matchedUs
     'Police Clearance',
     "Mayor's Clearance",
     'Medical Certificate',
-    'Parent Consent',
-    'Industry Assignment'
+    'Parent Consent'
   ];
 
   const matched = safeFiles.filter(f => {
@@ -1386,8 +1385,7 @@ export function calcStudentDocsCompliance(studentName, filesList = [], matchedUs
       return fDoc === dNorm ||
         (dNorm === 'mayorsclearance' && fDoc.includes('mayor')) ||
         (dNorm === 'parentconsent' && fDoc.includes('parent')) ||
-        (dNorm === 'preimmersionactivities' && (fDoc.includes('preimmersion') || fDoc.includes('activities'))) ||
-        (dNorm === 'industryassignment' && (fDoc.includes('industry') || fDoc.includes('assignment')));
+        (dNorm === 'preimmersionactivities' && (fDoc.includes('preimmersion') || fDoc.includes('activities')));
     });
     matches.sort((a, b) => (Number(b.version) || 0) - (Number(a.version) || 0) || (Number(b.id) || 0) - (Number(a.id) || 0));
     return { docName, match: matches[0] || null };
@@ -1419,8 +1417,8 @@ export function hasStudentCompletedDocs(studentName, filesList = null) {
   const files = filesList || getTeacherFiles();
   const prof = studentProfiles[studentName]?.profile || {};
   const comp = calcStudentDocsCompliance(studentName, files, null, prof);
-  // Immersion policy gate: Student must have all 9 required immersion documents submitted or approved
-  return comp.approvedDocs >= 8 || comp.totalDocsSubmitted >= 8;
+  // Immersion policy gate: Student must have all 7 required immersion documents submitted or approved
+  return comp.approvedDocs >= 7 || comp.totalDocsSubmitted >= 7;
 }
 
 export function isStudentClearedForImmersion(studentName, liveUsers = null, filesList = null) {

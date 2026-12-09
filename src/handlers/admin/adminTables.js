@@ -9,7 +9,7 @@ import { getAllTransfers, getTransferById, createTransfer, updateTransfer, delet
 import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../storage/evaluationStorage.js?v=20261207_v24';
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20261209_v38';
-import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
+import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261210_v52';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../utils/icons.js';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261208_v6';
@@ -1953,7 +1953,7 @@ export function buildReportRowsForCategory(reportType, dataset = {}, filters = {
   const rawFiles = Array.isArray(dataset.files) ? dataset.files : [];
   const rawDtrs = Array.isArray(dataset.dtrs) ? dataset.dtrs : [];
   const rawAcademic = Array.isArray(dataset.academic) ? dataset.academic : [];
-  const reqDocCount = Math.max(1, Number(dataset.requiredDocCount) || 8);
+  const reqDocCount = Math.max(1, Number(dataset.requiredDocCount) || 7);
 
   const strandFilter = String(filters.strandFilter || 'all').trim();
   const syFilter = String(filters.syFilter || 'all').trim().toLowerCase();
@@ -2621,7 +2621,7 @@ async function fetchLiveReportsDataset(force = false) {
       ? academicRes
       : (Array.isArray(academicRes?.data) ? academicRes.data : []);
 
-    let requiredDocCount = 8;
+    let requiredDocCount = 7;
     try {
       const reqDocs = getSystemSettings()?.requiredDocuments;
       if (Array.isArray(reqDocs) && reqDocs.length > 0) requiredDocCount = reqDocs.length;

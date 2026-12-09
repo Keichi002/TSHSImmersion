@@ -17,7 +17,7 @@ import {
   getJournalStats,
   getHoursFromRange,
   areAllRequirementsApproved
-} from '../studentHelpers.js?v=20261209_v29';
+} from '../studentHelpers.js?v=20261210_v52';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261209_v32';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
@@ -25,7 +25,7 @@ import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=2026
 import { getAnnouncementsForRole, getInboxAnnouncements, getAnnouncementPriorityMeta } from '../../../storage/announcementStorage.js?v=20261209_v38';
 import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
-import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261209_v42';
+import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261210_v52';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20260922_v1';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20260922_v1';
 
@@ -35,7 +35,7 @@ import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20260922
 function getImmersionStatus(progress, files, studentAttendanceRecords, studentReports, infoSheetComplete) {
   if (!infoSheetComplete) return { label: 'Onboarding', cls: 'student-badge-info', color: '#2563eb' };
   const docs = getDocumentSummary(files);
-  const totalDocs = docs.length || 8;
+  const totalDocs = docs.length || 7;
   const approvedDocs = docs.filter(d => d.status === 'approved').length;
   const hasAttendance = studentAttendanceRecords.length > 0;
   const compHours = Number(progress?.completedHours) || 0;
@@ -61,7 +61,7 @@ function getImmersionStatus(progress, files, studentAttendanceRecords, studentRe
 function renderImmersionStepper(progress, files, studentAttendanceRecords, studentReports, infoSheetComplete) {
   const docs = getDocumentSummary(files);
   const approvedDocs = docs.filter(d => d.status === 'approved').length;
-  const totalDocs = docs.length || 8;
+  const totalDocs = docs.length || 7;
   const hasJournals = studentReports.length > 0;
   const evaluationData = window.studentLiveEvaluation || {};
   const hasEvals = !!(evaluationData && Number(evaluationData.teacherScore) > 0 && Number(evaluationData.supervisorScore) > 0);
@@ -403,7 +403,7 @@ export function renderStudentExecutiveOverview(ctx = {}) {
   const profileInfo = currentUser.config.sections.Profile || {};
   const docSummary = getDocumentSummary(files);
   const pendingDocs = docSummary.filter(doc => !doc.uploaded);
-  const totalRequirements = docSummary.length || 8;
+  const totalRequirements = docSummary.length || 7;
   const approvedRequirements = docSummary.filter(d => d.status === 'approved').length;
   const verifiedJournals = studentReports.filter(r => String(r.status || '').toLowerCase() === 'approved').length;
   const compHours = Number(progress.completedHours) || 0;

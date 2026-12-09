@@ -19,7 +19,7 @@ import {
   checkStudentCompliance,
   getHoursFromRange,
   getStudentRenderedHours
-} from '../studentHelpers.js?v=20261209_v29';
+} from '../studentHelpers.js?v=20261210_v52';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261209_v32';
 import { openFaceAttendanceModal, openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
@@ -61,7 +61,7 @@ function getStudentPortfolioExportLockMissing(portfolioData = {}, user = null) {
   const missing = [];
   const files = window.studentFiles || [];
   if (typeof window.areAllRequirementsApproved === 'function' && !window.areAllRequirementsApproved(files)) {
-    missing.push('Compliance Documents (8/8 approved)');
+    missing.push('Compliance Documents (7/7 approved)');
   }
   const totalHours = Number(portfolioData?.attendance?.totalHours ?? portfolioData?.summary?.hoursCompleted ?? 0) || 0;
   if (totalHours < 80) {

@@ -22,7 +22,7 @@ import {
   checkStudentCompliance,
   getDisplayDocumentRemarks,
   buildStudentDocumentPreviewModalHtml
-} from './studentHelpers.js?v=20261209_v29';
+} from './studentHelpers.js?v=20261210_v52';
 import { sanitizeHTML, showToast, openModal, closeModal, setSession, validateComplexPassword } from '../../utils/security.js?v=20261209_v32';
 import { openFaceAttendanceModal, openFaceRegistrationModal } from '../../components/faceModal.js?v=20261207_v2';
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20261205_v5';
@@ -1767,7 +1767,7 @@ window.downloadCertificate = function() {
   const compHours = Number(progress?.completedHours || 0);
   const reqHours = Number(progress?.requiredHours || 80);
   const docs = typeof getDocumentSummary === 'function' ? getDocumentSummary(files) : [];
-  const totalDocs = docs.length || 8;
+  const totalDocs = docs.length || 7;
   const approvedDocs = docs.filter(d => d.status === 'approved').length;
   const verifiedJournals = reports.filter(r => String(r.status || '').toLowerCase() === 'approved').length;
   const liveEval = window.studentLiveEvaluation || {};
@@ -2494,7 +2494,7 @@ export async function exportDigitalPortfolio() {
   {
     const missing = [];
     if (typeof window.areAllRequirementsApproved === 'function' && !window.areAllRequirementsApproved(window.studentFiles || [])) {
-      missing.push('Compliance Documents (8/8 approved)');
+      missing.push('Compliance Documents (7/7 approved)');
     }
     const hrs = Number(portfolioData?.attendance?.totalHours ?? portfolioData?.summary?.hoursCompleted ?? 0) || 0;
     if (hrs < 80) missing.push(`Attendance & 80h Target (${Math.round(hrs * 10) / 10}/80h)`);

@@ -12,8 +12,7 @@ const STUDENT_DOCUMENTS = [
   'Police Clearance',
   "Mayor's Clearance",
   'Medical Certificate',
-  'Parent Consent',
-  'Industry Assignment'
+  'Parent Consent'
 ];
 
 

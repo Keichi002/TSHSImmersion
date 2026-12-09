@@ -9,19 +9,19 @@ import { getAllTransfers, getTransferById, createTransfer, updateTransfer, delet
 import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../storage/evaluationStorage.js?v=20261207_v24';
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority, doesAnnouncementMatchRole } from '../../storage/announcementStorage.js?v=20261209_v38';
-import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
+import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261210_v52';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
-import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261210_v51';
+import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261210_v52';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261208_v6';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack,
   openAcademicStudentsModal, printAcademicAdvisoryList
-} from './adminModals.js?v=20261210_v51';
-import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261210_v51';
-import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261210_v51';
-import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261210_v51';
-import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261210_v51';
+} from './adminModals.js?v=20261210_v52';
+import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261210_v52';
+import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261210_v52';
+import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261210_v52';
+import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261210_v52';
 
 export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
   const workspace = document.getElementById('workspaceContent');
@@ -1824,9 +1824,9 @@ export async function ensureDatabaseReady(force = false) {
       const reqDocCount = (() => {
         try {
           const docs = getSystemSettings()?.requiredDocuments;
-          return (Array.isArray(docs) && docs.length > 0) ? docs.length : 8;
+          return (Array.isArray(docs) && docs.length > 0) ? docs.length : 7;
         } catch {
-          return 8;
+          return 7;
         }
       })();
       const approvedFilesByStudent = new Map();

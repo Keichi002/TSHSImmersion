@@ -37,7 +37,7 @@ import {
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames,
   isMonitorRoleUser
-} from '../teacherData.js?v=20261210_v51';
+} from '../teacherData.js?v=20261210_v52';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -48,17 +48,17 @@ import {
 import {
   collectCheckedStudents,
   openTeacherBulkDeleteStudentsModal,
-} from './teacherStudentBulkDelete.js?v=20261210_v51';
+} from './teacherStudentBulkDelete.js?v=20261210_v52';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261210_v51';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261210_v52';
 import { invalidatePartnersCache } from '../../../storage/partnerStorage.js?v=20261210_v51';
 import {
   showBulkDeployStudentsModal,
   normalizeCompanyMatchKey,
   parseCompanyAssignmentsList,
   syncMonitorSelectForCompany
-} from './teacherStudentBulkDeploy.js?v=20261210_v51';
+} from './teacherStudentBulkDeploy.js?v=20261210_v52';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {
@@ -1321,7 +1321,7 @@ if (!window.openTeacherStudentDossier || !window.__openTeacherStudentDossierOffi
 
           <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; text-align:center;">
             <div style="background:#eff6ff; padding:10px; border-radius:8px;"><p style="font-size:11px; color:#1e40af; margin:0;">Immersion Hours</p><h4 style="margin:4px 0 0 0; color:#1d4ed8;">${hours} / 80 hrs</h4></div>
-            <div style="background:#f0fdf4; padding:10px; border-radius:8px;"><p style="font-size:11px; color:#166534; margin:0;">Doc Compliance</p><h4 style="margin:4px 0 0 0; color:#15803d;">${approvedDocs}/8 Docs</h4></div>
+            <div style="background:#f0fdf4; padding:10px; border-radius:8px;"><p style="font-size:11px; color:#166534; margin:0;">Doc Compliance</p><h4 style="margin:4px 0 0 0; color:#15803d;">${approvedDocs}/7 Docs</h4></div>
             <div style="background:#faf5ff; padding:10px; border-radius:8px;"><p style="font-size:11px; color:#6b21a8; margin:0;">Account Status</p><h4 style="margin:4px 0 0 0; color:#7e22ce;">${data.portalAccount ? 'Active' : 'Enrolled'}</h4></div>
           </div>
 
@@ -1941,7 +1941,7 @@ window.showViewAllStudentsModal = function() {
       section: matchedUser?.section || data.profile?.section || '',
       company: matchedUser?.companyAssignment || matchedUser?.company || data.profile?.company || 'Not assigned',
       hours,
-      documentCompliance: `${approvedDocs}/8`,
+      documentCompliance: `${approvedDocs}/7`,
       hasAccount,
       accountStatus
     };
@@ -2020,7 +2020,7 @@ window.showViewAllStudentsModal = function() {
                 <td>${sanitizeHTML(s.track)} - ${sanitizeHTML(s.section)}</td>
                 <td style="max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${sanitizeHTML(s.company)}</td>
                 <td><strong>${s.hours}h</strong></td>
-                <td><span class="teacher-badge ${s.documentCompliance === '8/8' ? 'success' : 'warning'}">${sanitizeHTML(s.documentCompliance)}</span></td>
+                <td><span class="teacher-badge ${s.documentCompliance === '7/7' ? 'success' : 'warning'}">${sanitizeHTML(s.documentCompliance)}</span></td>
                 <td><span class="teacher-badge ${s.accountStatus === 'Active' ? 'success' : 'danger'}">${sanitizeHTML(s.accountStatus)}</span></td>
                 <td style="text-align: right;">
                   <div style="display: inline-flex; gap: 6px;">
@@ -2257,7 +2257,7 @@ window.openTeacherAssignCompanyModal = async function(studentName) {
           <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.3); border-radius:8px; padding:10px 14px; margin-bottom:14px; font-size:12.5px; color:#92400e; display:flex; align-items:flex-start; gap:8px;">
             <i class="fa-solid fa-triangle-exclamation" style="margin-top:2px; flex-shrink:0;"></i>
             <div>
-              <strong>Pre-Immersion Clearance Notice:</strong> Mandatory pre-immersion clearance documents (${approvedDocs}/8 approved) are recommended prior to deployment. You may authorize placement with Coordinator Override below.
+              <strong>Pre-Immersion Clearance Notice:</strong> Mandatory pre-immersion clearance documents (${approvedDocs}/7 approved) are recommended prior to deployment. You may authorize placement with Coordinator Override below.
             </div>
           </div>
         ` : ''}

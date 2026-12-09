@@ -154,8 +154,7 @@ export function navigateToSection(section) {
         'Police Clearance',
         "Mayor's Clearance",
         'Medical Certificate',
-        'Parent Consent',
-        'Industry Assignment'
+        'Parent Consent'
       ];
       const normDoc = (s) => String(s || '').toLowerCase().replace(/&#x27;|&#39;|&apos;/g, "'").replace(/[^a-z0-9]/g, '');
       const approvedCount = requiredDocs.filter(reqName => {
@@ -343,8 +342,7 @@ export function renderNav() {
   let studentReqsPending = false;
   const requiredDocs = [
     'Application Letter', 'Resume', 'Barangay Clearance', 'Police Clearance',
-    "Mayor's Clearance", 'Medical Certificate', 'Parent Consent',
-'Industry Assignment'
+    "Mayor's Clearance", 'Medical Certificate', 'Parent Consent'
   ];
   if (currentUser.role === 'student') {
     let files = window.studentFiles;

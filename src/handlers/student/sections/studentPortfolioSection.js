@@ -13,11 +13,11 @@
  */
 
 import { studentState, saveStudentState } from '../studentState.js?v=20261209_v1';
-import { formatDate, formatTime, round } from '../studentHelpers.js?v=20261209_v29';
+import { formatDate, formatTime, round } from '../studentHelpers.js?v=20261210_v52';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261209_v32';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { generatePortfolioPdf, generateDtrPdf, generateOfficialPortfolioHtml } from '../../../storage/portfolioStorage.js?v=20261208_v3';
-import '../actions/studentPortfolioActions.js?v=20261209_v42';
+import '../actions/studentPortfolioActions.js?v=20261210_v52';
 
 const DEPED_ACTIVITIES_MAP = {
   1: 'The Worker',
@@ -100,7 +100,7 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
   const files = window.studentFiles || [];
   const requiredDocs = [
     'Application Letter', 'Resume', 'Barangay Clearance', 'Police Clearance',
-    "Mayor's Clearance", 'Medical Certificate', 'Parent Consent', 'Industry Assignment'
+    "Mayor's Clearance", 'Medical Certificate', 'Parent Consent'
   ];
   const normDoc = (s) => String(s || '').toLowerCase().replace(/&#x27;|&#39;|&apos;/g, "'").replace(/[^a-z0-9]/g, '');
   const approvedDocsCount = requiredDocs.filter(reqName => {
@@ -1265,7 +1265,7 @@ function renderGenerateTab(data) {
 
   // Build missing items checklist if not 100%
   const missingItems = [];
-  if (!pillars.docs?.complete) missingItems.push({ label: 'Compliance Documents (8/8 Approved required)', action: () => window.switchStudentPortfolioTab('checklist') });
+  if (!pillars.docs?.complete) missingItems.push({ label: 'Compliance Documents (7/7 Approved required)', action: () => window.switchStudentPortfolioTab('checklist') });
   if (!pillars.attendance?.complete) missingItems.push({ label: 'Attendance Target (80 Hours required)', action: () => window.switchStudentPortfolioTab('dtr') });
   if (!pillars.journals?.complete) missingItems.push({ label: 'Accomplishment Reports (10 Days recorded required)', action: () => window.switchStudentPortfolioTab('accomplishments') });
   if (!pillars.evaluation?.complete) missingItems.push({ label: 'Performance Evaluation (Teacher & Supervisor evaluation required)', action: () => window.switchStudentPortfolioTab('checklist') });
@@ -1846,7 +1846,7 @@ window.downloadOfficialPortfolioPdf = async function(triggerBtn = null) {
     return window.__downloadOfficialPortfolioPdfAction(triggerBtn);
   }
   try {
-    await import('../actions/studentPortfolioActions.js?v=20261209_v42');
+    await import('../actions/studentPortfolioActions.js?v=20261210_v52');
     if (typeof window.downloadOfficialPortfolioPdf === 'function') {
       return window.downloadOfficialPortfolioPdf(triggerBtn);
     }
@@ -1972,7 +1972,7 @@ export async function exportDigitalPortfolio() {
   {
     const missing = [];
     if (typeof window.areAllRequirementsApproved === 'function' && !window.areAllRequirementsApproved(window.studentFiles || [])) {
-      missing.push('Compliance Documents (8/8 approved)');
+      missing.push('Compliance Documents (7/7 approved)');
     }
     const hrs = Number(portfolioData?.attendance?.totalHours ?? portfolioData?.summary?.hoursCompleted ?? 0) || 0;
     if (hrs < 80) missing.push(`Attendance & 80h Target (${Math.round(hrs * 10) / 10}/80h)`);

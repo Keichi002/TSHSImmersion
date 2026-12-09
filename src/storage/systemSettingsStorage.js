@@ -5,12 +5,22 @@ const SETTINGS_KEY = 'system_settings';
 const DEFAULT_SETTINGS = {
   academicYear: '2026-2027',
   requiredHours: 80,
-  requiredDocuments: ['Resume', 'Application Letter', 'Medical Certificate', 'Barangay Clearance', 'Police Clearance', 'Parent Consent', 'MOA'],
+  requiredDocuments: ['Application Letter', 'Resume', 'Barangay Clearance', 'Police Clearance', "Mayor's Clearance", 'Medical Certificate', 'Parent Consent'],
   notificationsEnabled: true,
   coreSystemVersion: '2.4.1',
   lastSqlBackup: '2026-08-09 22:00:00',
   systemState: 'Operational'
 };
+
+function cleanRequiredDocs(list) {
+  const arr = Array.isArray(list)
+    ? list
+    : (typeof list === 'string' ? list.split(',') : DEFAULT_SETTINGS.requiredDocuments);
+  const cleaned = arr
+    .map((s) => String(s || '').trim())
+    .filter((s) => s !== '' && s.toLowerCase() !== 'industry assignment');
+  return cleaned.length > 0 ? cleaned : [...DEFAULT_SETTINGS.requiredDocuments];
+}
 
 function getSettingsFallback() {
   const saved = load(SETTINGS_KEY, null);
@@ -18,7 +28,9 @@ function getSettingsFallback() {
     save(SETTINGS_KEY, DEFAULT_SETTINGS);
     return { ...DEFAULT_SETTINGS };
   }
-  return { ...DEFAULT_SETTINGS, ...saved };
+  const merged = { ...DEFAULT_SETTINGS, ...saved };
+  merged.requiredDocuments = cleanRequiredDocs(merged.requiredDocuments);
+  return merged;
 }
 
 function persistSettingsFallback(settings) {
@@ -51,9 +63,11 @@ export function getSystemSettings() {
           const fetched = {
             academicYear: json.data.academicYear || DEFAULT_SETTINGS.academicYear,
             requiredHours: Number(json.data.requiredHours) || DEFAULT_SETTINGS.requiredHours,
-            requiredDocuments: typeof json.data.requiredDocuments === 'string'
-              ? json.data.requiredDocuments.split(',').map((s) => s.trim()).filter(Boolean)
-              : (Array.isArray(json.data.requiredDocuments) ? json.data.requiredDocuments : DEFAULT_SETTINGS.requiredDocuments),
+            requiredDocuments: cleanRequiredDocs(
+              typeof json.data.requiredDocuments === 'string'
+                ? json.data.requiredDocuments.split(',').map((s) => s.trim()).filter(Boolean)
+                : (Array.isArray(json.data.requiredDocuments) ? json.data.requiredDocuments : DEFAULT_SETTINGS.requiredDocuments)
+            ),
             notificationsEnabled: Boolean(json.data.notificationsEnabled),
             coreSystemVersion: json.data.coreSystemVersion || DEFAULT_SETTINGS.coreSystemVersion,
             lastSqlBackup: json.data.lastSqlBackup || DEFAULT_SETTINGS.lastSqlBackup,

@@ -71,7 +71,7 @@ export function renderStudentHelp(ctx = {}) {
               <strong style="color:#1e40af; font-size:14.5px;">Key Outputs Required:</strong>
               <ul style="margin:8px 0 0 0; padding-left:20px; display:flex; flex-direction:column; gap:4px; font-size:14.5px; color:#1e3a8a;">
                 <li>Completed Student Information Sheet (Onboarding)</li>
-                <li>Pre-Immersion Requirements (8 mandatory documents)</li>
+                <li>Pre-Immersion Requirements (7 mandatory documents)</li>
                 <li>Daily Time Record — DTR (Appendix A)</li>
                 <li>Daily Accomplishment Journals (one per shift)</li>
                 <li>Final Narrative Report / Reflection Essay</li>

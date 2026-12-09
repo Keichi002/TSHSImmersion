@@ -9,10 +9,10 @@ import { getAllTransfers, getTransferById, createTransfer, updateTransfer, delet
 import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../../storage/evaluationStorage.js?v=20261207_v24';
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../../storage/announcementStorage.js?v=20261209_v38';
-import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
+import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js?v=20261210_v52';
 import { renderThemeSettingsCard } from '../../../utils/theme.js';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
-import { escapeHtml } from '../adminTables.js?v=20261210_v51';
+import { escapeHtml } from '../adminTables.js?v=20261210_v52';
 import {
   showToast,
   clearFormErrors,
@@ -20,7 +20,7 @@ import {
   openInteractiveModal,
   openConfirmModal,
   openFormModal
-} from './adminBaseModals.js?v=20261210_v51';
+} from './adminBaseModals.js?v=20261210_v52';
 
 const esc = escapeHtml;
 

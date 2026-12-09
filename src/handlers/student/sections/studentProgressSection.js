@@ -19,15 +19,15 @@ import {
   getHoursFromRange,
   getStudentRenderedHours,
   resolveJournalDayNumber
-} from '../studentHelpers.js?v=20261209_v29';
+} from '../studentHelpers.js?v=20261210_v52';
 import { sanitizeHTML, showToast, openModal, closeModal, openAppConfirm } from '../../../utils/security.js?v=20261209_v32';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
 import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAttendanceStorage.js?v=20260922_v1';
-import '../actions/studentPortfolioActions.js?v=20261209_v42';
+import '../actions/studentPortfolioActions.js?v=20261210_v52';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
-import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261209_v42';
+import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261210_v52';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
 
@@ -65,7 +65,7 @@ export function renderStudentProgress(ctx = {}) {
       const progress = getStudentProgressMetrics(files, studentAttendanceRecords, studentReports);
       const hdrDocSummary = getDocumentSummary(files);
       const hdrApprovedDocs = hdrDocSummary.filter(d => d.status === 'approved').length;
-      const hdrTotalDocs = hdrDocSummary.length || 8;
+      const hdrTotalDocs = hdrDocSummary.length || 7;
       const hdrLivePortfolio = window.__studentPortfolioData || {};
       const hdrHours = Math.max(
         Number(progress.completedHours || 0),
@@ -2133,7 +2133,7 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
       const progress = getStudentProgressMetrics(files, studentAttendanceRecords, studentReports);
       const docSummary = getDocumentSummary(files);
       const approvedRequirements = docSummary.filter(d => d.status === 'approved').length;
-      const totalRequirements = docSummary.length || 8;
+      const totalRequirements = docSummary.length || 7;
       const isDocsApproved = approvedRequirements >= totalRequirements && totalRequirements > 0;
 
       let comp = String(currentUser.companyAssignment || currentUser.company || currentUser.config?.sections?.Profile?.company || currentUser.config?.sections?.Dashboard?.assignedIndustry || window.__studentLiveProfile?.company_assignment || '').trim();

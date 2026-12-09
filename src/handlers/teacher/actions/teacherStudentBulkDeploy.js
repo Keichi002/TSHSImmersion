@@ -1,6 +1,6 @@
 import { openModal, closeModal, sanitizeHTML, showToast } from '../../../utils/security.js?v=20261209_v32';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
-import { getTeacherAdvisoryStudentNames, isDummyStudent, syncTeacherDataFromDatabase } from '../teacherData.js?v=20261210_v51';
+import { getTeacherAdvisoryStudentNames, isDummyStudent, syncTeacherDataFromDatabase } from '../teacherData.js?v=20261210_v52';
 import { getAllPartners, invalidatePartnersCache } from '../../../storage/partnerStorage.js?v=20261210_v51';
 
 let cachedPartnersList = [];
@@ -463,7 +463,7 @@ export async function showBulkDeployStudentsModal(preselectedStudentNames = null
                 ${sortedStudents.map((s, idx) => {
                   const isChecked = hasPreselected ? checkedNames.includes(s.name) : !s.isDeployed;
                   const isPreselectedRow = hasPreselected && checkedNames.includes(s.name);
-                  const isCleared = s.approvedDocs >= 8;
+                  const isCleared = s.approvedDocs >= 7;
                   const searchStr = `${s.name} ${s.lrn} ${s.track} ${s.section} ${s.company}`.toLowerCase();
                   return `
                     <tr class="bulk-deploy-student-row ${isPreselectedRow ? 'preselected-row' : ''}"
@@ -512,7 +512,7 @@ export async function showBulkDeployStudentsModal(preselectedStudentNames = null
                       </td>
                       <td style="padding:7px 8px; text-align:center;">
                         <span class="teacher-badge ${isCleared ? 'success' : 'neutral'}" style="font-size:10.5px;">
-                          ${isCleared ? '✓ 8/8 Cleared' : `${s.approvedDocs}/8 Docs`}
+                          ${isCleared ? '✓ 7/7 Cleared' : `${s.approvedDocs}/7 Docs`}
                         </span>
                       </td>
                     </tr>

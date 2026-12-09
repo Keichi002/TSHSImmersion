@@ -35,7 +35,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261210_v51';
+} from '../teacherData.js?v=20261210_v52';
 
 export function initTeacherTransferAndReportActions() {
 window.approveTransferRequest = function(requestId) {
@@ -133,9 +133,9 @@ window.exportTeacherReport = function() {
       track: data.profile?.track || data.profile?.strand || '',
       company: data.profile?.company || data.profile?.company_assignment || 'Not assigned',
       hours,
-      docs: `${approvedDocs}/8`,
+      docs: `${approvedDocs}/7`,
       grade: typeof finalGrade === 'number' ? `${finalGrade.toFixed(2)}%` : finalGrade,
-      clearance: (approvedDocs >= 8 && hours >= 80 && eval_) ? 'Ready for Clearance' : 'In Progress'
+      clearance: (approvedDocs >= 7 && hours >= 80 && eval_) ? 'Ready for Clearance' : 'In Progress'
     };
   });
 
