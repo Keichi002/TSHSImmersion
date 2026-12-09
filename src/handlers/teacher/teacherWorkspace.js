@@ -5552,78 +5552,78 @@ window.openTeacherExportAttendanceModal = function() {
   )).sort();
 
   openModal('Export Attendance Records to Excel', `
-    <form id="exportAttendanceModalForm" class="teacher-form space-y-4" style="max-width:520px; padding:4px;" onsubmit="event.preventDefault(); window.processAttendanceModalExport();">
-      <div style="background:rgba(16,185,129,0.06); padding:12px 14px; border-radius:8px; border:1px solid rgba(16,185,129,0.2);">
-        <p style="margin:0; font-size:14.5px; color:#065f46; line-height:1.4;">
-          <i class="fa-solid fa-file-excel" style="color:#10b981; margin-right:5px;"></i>
+    <form id="exportAttendanceModalForm" class="teacher-form export-att-form" onsubmit="event.preventDefault(); window.processAttendanceModalExport();">
+      <div class="export-att-info">
+        <p>
+          <i class="fa-solid fa-file-excel"></i>
           Choose whether to export shift attendance records for all your assigned advisory students or a single learner.
         </p>
       </div>
 
       <!-- Scope selection options -->
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        <label style="display:flex; align-items:center; gap:10px; padding:12px 14px; border:1.5px solid #2563eb; border-radius:8px; cursor:pointer; background:#eff6ff; transition:all 0.15s ease;" id="labelScopeAll">
-          <input type="radio" name="exportScope" id="scopeAll" value="all" checked onchange="window.toggleExportScopeUI('all')" style="width:17px; height:17px; cursor:pointer; accent-color:#2563eb;" />
+      <div class="export-att-scope-list">
+        <label class="export-att-scope-card is-selected" id="labelScopeAll">
+          <input type="radio" name="exportScope" id="scopeAll" value="all" checked onchange="window.toggleExportScopeUI('all')" class="export-att-radio" />
           <div>
-            <strong style="font-size:15px; color:#1e293b; display:block;">All My Assigned Students</strong>
-            <span style="font-size:13.5px; color:#64748b;">Export all shift logs (${shiftLogs.length} total shift records across ${teacherStudents.length} learners)</span>
+            <strong class="export-att-scope-title">All My Assigned Students</strong>
+            <span class="export-att-scope-desc">Export all shift logs (${shiftLogs.length} total shift records across ${teacherStudents.length} learners)</span>
           </div>
         </label>
 
-        <label style="display:flex; align-items:center; gap:10px; padding:12px 14px; border:1.5px solid #e2e8f0; border-radius:8px; cursor:pointer; background:#ffffff; transition:all 0.15s ease;" id="labelScopeSingle">
-          <input type="radio" name="exportScope" id="scopeSingle" value="single" onchange="window.toggleExportScopeUI('single')" style="width:17px; height:17px; cursor:pointer; accent-color:#2563eb;" />
+        <label class="export-att-scope-card" id="labelScopeSingle">
+          <input type="radio" name="exportScope" id="scopeSingle" value="single" onchange="window.toggleExportScopeUI('single')" class="export-att-radio" />
           <div>
-            <strong style="font-size:15px; color:#1e293b; display:block;">Specific Student Only</strong>
-            <span style="font-size:13.5px; color:#64748b;">Filter and export records for one assigned learner</span>
+            <strong class="export-att-scope-title">Specific Student Only</strong>
+            <span class="export-att-scope-desc">Filter and export records for one assigned learner</span>
           </div>
         </label>
       </div>
 
       <!-- Single Student Selector & Autocomplete (visible when Specific Student is chosen) -->
-      <div id="exportSingleStudentContainer" style="display:none; position:relative; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px;">
-        <label style="font-weight:600; font-size:14.5px; color:#334155; display:block; margin-bottom:6px;">Search & Select Assigned Learner</label>
+      <div id="exportSingleStudentContainer" class="export-att-picker">
+        <label class="export-att-picker-label">Search &amp; Select Assigned Learner</label>
         
-        <div style="position:relative; display:flex; align-items:center;">
-          <i class="fa-solid fa-magnifying-glass" style="position:absolute; left:12px; color:#94a3b8; font-size:14.5px; pointer-events:none;"></i>
-          <input type="text" id="exportStudentSearchInput" class="form-input" placeholder="Type student name to filter list..." autocomplete="off" style="padding-left:34px; padding-right:30px; height:38px; width:100%; font-size:14.5px;" oninput="window.filterExportStudentDropdown()" />
-          <button type="button" id="exportStudentClearBtn" onclick="document.getElementById('exportStudentSearchInput').value=''; window.filterExportStudentDropdown();" style="position:absolute; right:8px; background:transparent; border:none; color:#94a3b8; cursor:pointer; display:none; padding:4px;">
+        <div class="export-att-search-wrap">
+          <i class="fa-solid fa-magnifying-glass export-att-search-icon"></i>
+          <input type="text" id="exportStudentSearchInput" class="form-input export-att-search-input" placeholder="Type student name to filter list..." autocomplete="off" oninput="window.filterExportStudentDropdown()" />
+          <button type="button" id="exportStudentClearBtn" class="export-att-clear-btn" onclick="document.getElementById('exportStudentSearchInput').value=''; window.filterExportStudentDropdown();">
             <i class="fa-solid fa-circle-xmark"></i>
           </button>
         </div>
 
         <!-- Scrollable Student Options List -->
-        <div id="exportStudentListDropdown" style="max-height:160px; overflow-y:auto; border:1px solid #cbd5e1; border-radius:6px; background:#ffffff; margin-top:8px;">
+        <div id="exportStudentListDropdown" class="export-att-dropdown">
           ${teacherStudents.length > 0 ? teacherStudents.map(name => {
             const count = shiftLogs.filter(r => (r.studentName || '').toLowerCase() === name.toLowerCase()).length;
             const data = studentProfiles[name] || {};
             const lrn = data.profile?.lrn || '';
             return `
-              <div class="export-student-option" data-name="${sanitizeHTML(name)}" onclick="window.selectExportStudent('${sanitizeHTML(name)}')" style="padding:9px 12px; cursor:pointer; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between; align-items:center; transition:background 0.15s ease;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='#ffffff'">
+              <div class="export-student-option" data-name="${sanitizeHTML(name)}" onclick="window.selectExportStudent('${sanitizeHTML(name)}')">
                 <div>
-                  <strong style="font-size:14.5px; color:#1e293b;">${sanitizeHTML(name)}</strong>
-                  ${lrn ? `<span style="font-size:13.5px; color:#64748b; margin-left:6px;">LRN: ${sanitizeHTML(lrn)}</span>` : ''}
+                  <strong class="export-student-name">${sanitizeHTML(name)}</strong>
+                  ${lrn ? `<span class="export-student-lrn">LRN: ${sanitizeHTML(lrn)}</span>` : ''}
                 </div>
-                <span class="teacher-badge info" style="font-size:12.5px; padding:1px 7px;">${count} shift(s)</span>
+                <span class="teacher-badge info export-att-shift-badge">${count} shift(s)</span>
               </div>
             `;
-          }).join('') : '<p style="padding:12px; text-align:center; color:#94a3b8; margin:0; font-size:14px;">No assigned students found.</p>'}
+          }).join('') : '<p class="export-student-empty">No assigned students found.</p>'}
         </div>
 
         <!-- Selected Student Badge / Confirmation -->
-        <div id="exportSelectedStudentBanner" style="display:none; margin-top:10px; padding:8px 12px; background:#dcfce7; border:1px solid #86efac; border-radius:6px; font-size:14.5px; color:#166534; justify-content:space-between; align-items:center;">
-          <div style="display:flex; align-items:center; gap:6px;">
-            <i class="fa-solid fa-circle-check" style="color:#16a34a;"></i>
+        <div id="exportSelectedStudentBanner" class="export-att-selected-banner">
+          <div class="export-att-selected-info">
+            <i class="fa-solid fa-circle-check"></i>
             <span>Selected: <strong id="exportSelectedStudentName">None</strong></span>
           </div>
-          <button type="button" class="btn btn-secondary btn-small" onclick="window.clearSelectedExportStudent()" style="padding:2px 8px; font-size:13px;">Change</button>
+          <button type="button" class="btn btn-secondary btn-small export-att-change-btn" onclick="window.clearSelectedExportStudent()">Change</button>
         </div>
         <input type="hidden" id="exportSelectedStudentValue" value="" />
       </div>
 
       <!-- Action Buttons -->
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:18px; padding-top:12px; border-top:1px solid #f1f5f9;">
+      <div class="export-att-actions">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-        <button type="submit" class="btn btn-primary" id="btnConfirmExport" style="display:flex; align-items:center; gap:6px; font-weight:600;">
+        <button type="submit" class="btn btn-primary export-att-submit-btn" id="btnConfirmExport">
           <i class="fa-solid fa-file-excel"></i> Export Excel (.csv)
         </button>
       </div>
@@ -5635,16 +5635,11 @@ window.toggleExportScopeUI = function(scope) {
   const labelAll = document.getElementById('labelScopeAll');
   const labelSingle = document.getElementById('labelScopeSingle');
   const container = document.getElementById('exportSingleStudentContainer');
+  const isAll = scope === 'all';
 
-  if (scope === 'all') {
-    if (labelAll) { labelAll.style.background = '#eff6ff'; labelAll.style.borderColor = '#2563eb'; }
-    if (labelSingle) { labelSingle.style.background = '#ffffff'; labelSingle.style.borderColor = '#e2e8f0'; }
-    if (container) container.style.display = 'none';
-  } else {
-    if (labelAll) { labelAll.style.background = '#ffffff'; labelAll.style.borderColor = '#e2e8f0'; }
-    if (labelSingle) { labelSingle.style.background = '#eff6ff'; labelSingle.style.borderColor = '#2563eb'; }
-    if (container) container.style.display = 'block';
-  }
+  if (labelAll) labelAll.classList.toggle('is-selected', isAll);
+  if (labelSingle) labelSingle.classList.toggle('is-selected', !isAll);
+  if (container) container.classList.toggle('is-visible', !isAll);
 };
 
 window.filterExportStudentDropdown = function() {

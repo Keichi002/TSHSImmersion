@@ -3142,3 +3142,342 @@
 [data-theme='dark'] #createStudentAccForm .tas-footer {
   border-top-color: #334155;
 }
+
+/* Export Attendance Records to Excel Modal (Light & Dark Theme) */
+#exportAttendanceModalForm.export-att-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 520px;
+  width: 100%;
+  padding: 2px;
+}
+
+#exportAttendanceModalForm .export-att-info {
+  background: rgba(16, 185, 129, 0.08);
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+#exportAttendanceModalForm .export-att-info p {
+  margin: 0;
+  font-size: 13.5px;
+  color: #065f46;
+  line-height: 1.45;
+}
+
+#exportAttendanceModalForm .export-att-info i {
+  color: #10b981;
+  margin-right: 5px;
+}
+
+#exportAttendanceModalForm .export-att-scope-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#exportAttendanceModalForm .export-att-scope-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  cursor: pointer;
+  background: #ffffff;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+#exportAttendanceModalForm .export-att-scope-card:hover {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+#exportAttendanceModalForm .export-att-scope-card.is-selected {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
+#exportAttendanceModalForm .export-att-radio {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+  accent-color: #2563eb;
+}
+
+#exportAttendanceModalForm .export-att-scope-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #1e293b;
+  display: block;
+}
+
+#exportAttendanceModalForm .export-att-scope-desc {
+  font-size: 13px;
+  color: #64748b;
+  display: block;
+  margin-top: 2px;
+}
+
+#exportAttendanceModalForm .export-att-picker {
+  display: none;
+  position: relative;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 14px;
+}
+
+#exportAttendanceModalForm .export-att-picker.is-visible {
+  display: block;
+}
+
+#exportAttendanceModalForm .export-att-picker-label {
+  font-weight: 600;
+  font-size: 13.5px;
+  color: #334155;
+  display: block;
+  margin-bottom: 8px;
+}
+
+#exportAttendanceModalForm .export-att-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+#exportAttendanceModalForm .export-att-search-icon {
+  position: absolute;
+  left: 12px;
+  color: #94a3b8;
+  font-size: 13.5px;
+  pointer-events: none;
+}
+
+#exportAttendanceModalForm .export-att-search-input {
+  padding: 8px 32px 8px 34px;
+  height: 38px;
+  width: 100%;
+  font-size: 13.5px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+
+#exportAttendanceModalForm .export-att-clear-btn {
+  position: absolute;
+  right: 8px;
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  display: none;
+  padding: 4px;
+}
+
+#exportAttendanceModalForm .export-att-dropdown {
+  max-height: 170px;
+  overflow-y: auto;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  margin-top: 8px;
+}
+
+#exportAttendanceModalForm .export-student-option {
+  padding: 10px 12px;
+  cursor: pointer;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  transition: background-color 0.15s ease;
+}
+
+#exportAttendanceModalForm .export-student-option:last-child {
+  border-bottom: none;
+}
+
+#exportAttendanceModalForm .export-student-option:hover {
+  background: #f1f5f9;
+}
+
+#exportAttendanceModalForm .export-student-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+#exportAttendanceModalForm .export-student-lrn {
+  font-size: 12.5px;
+  color: #64748b;
+  margin-left: 6px;
+}
+
+#exportAttendanceModalForm .export-student-empty {
+  padding: 12px;
+  text-align: center;
+  color: #94a3b8;
+  margin: 0;
+  font-size: 13.5px;
+}
+
+#exportAttendanceModalForm .export-att-shift-badge {
+  font-size: 11.5px;
+  padding: 2px 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+#exportAttendanceModalForm .export-att-selected-banner {
+  display: none;
+  margin-top: 10px;
+  padding: 9px 12px;
+  background: #dcfce7;
+  border: 1px solid #86efac;
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: #166534;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+#exportAttendanceModalForm .export-att-selected-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#exportAttendanceModalForm .export-att-selected-info i {
+  color: #16a34a;
+}
+
+#exportAttendanceModalForm .export-att-change-btn {
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+#exportAttendanceModalForm .export-att-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+}
+
+#exportAttendanceModalForm .export-att-submit-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-info {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-info p {
+  color: #6ee7b7;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-scope-card {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-scope-card:hover {
+  background: #162238;
+  border-color: #475569;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-scope-card.is-selected {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: #3b82f6;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-radio {
+  accent-color: #3b82f6;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-scope-title {
+  color: #f8fafc;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-scope-desc {
+  color: #94a3b8;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-picker {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-picker-label {
+  color: #cbd5e1;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-search-input {
+  background: #1e293b;
+  border-color: #475569;
+  color: #f8fafc;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-search-input::placeholder {
+  color: #94a3b8;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-search-input:focus {
+  border-color: #60a5fa;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.22);
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-clear-btn:hover {
+  color: #e2e8f0;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-dropdown {
+  background: #162238;
+  border-color: #334155;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-student-option {
+  border-bottom-color: #1e293b;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-student-option:hover {
+  background: #253347;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-student-name {
+  color: #f8fafc;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-student-lrn {
+  color: #94a3b8;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-selected-banner {
+  background: rgba(34, 197, 94, 0.15);
+  border-color: rgba(34, 197, 94, 0.35);
+  color: #86efac;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-selected-info i {
+  color: #4ade80;
+}
+
+[data-theme='dark'] #exportAttendanceModalForm .export-att-actions {
+  border-top-color: #334155;
+}
