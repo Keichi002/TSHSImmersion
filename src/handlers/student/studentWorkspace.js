@@ -11,7 +11,7 @@ import { renderStudentDashboard, renderStudentExecutiveOverview } from './sectio
 import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261210_v56';
 import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261210_v56';
 import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261210_v56';
-import { renderStudentReports } from './sections/studentJournalSection.js?v=20261210_v56';
+import { renderStudentReports } from './sections/studentJournalSection.js?v=20261210_v57';
 import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261210_v56';
 import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261210_v56';
 import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261210_v56';
@@ -445,7 +445,7 @@ function renderStudentWorkspace(user = null, sec = null, shouldFetch = false) {
     const docSummary = getDocumentSummary(window.studentFiles || []);
     const approvedDocs = docSummary.filter(d => d.status === 'approved');
     const approvedCount = approvedDocs.length;
-    const totalCount = docSummary.length || 9;
+    const totalCount = docSummary.length || 7;
     const pendingDocs = docSummary.filter(d => d.status !== 'approved');
 
     html = `
@@ -766,28 +766,20 @@ function bindStudentWorkspaceEvents(section, currentUser) {
 
         if (submitBtn) {
           submitBtn.disabled = !canSubmit;
-          submitBtn.style.opacity = canSubmit ? '' : '0.55';
-          submitBtn.style.cursor = canSubmit ? '' : 'not-allowed';
+          submitBtn.removeAttribute('style');
           submitBtn.title = canSubmit ? 'Submit daily learning journal' : 'Complete both Time In and Time Out before submitting';
-          submitBtn.innerHTML = canSubmit ? 'Submit Journal' : '<i class="fa-solid fa-lock" style="margin-right:6px;"></i>Submit Journal (Time In &amp; Out Required)';
+          submitBtn.innerHTML = canSubmit ? '<i class="fa-solid fa-paper-plane" style="margin-right:6px;"></i>Submit Journal' : '<i class="fa-solid fa-lock" style="margin-right:6px;"></i>Submit Journal (Time In &amp; Out Required)';
         }
 
         if (helperNote) {
+          helperNote.removeAttribute('style');
+          helperNote.className = `sjf-shift-banner ${shiftInfo.isShiftFinished ? 'is-complete' : (shiftInfo.isClockedIn ? 'is-clocked-in' : 'is-locked')}`;
           if (shiftInfo.isShiftFinished) {
-            helperNote.style.color = '#16a34a';
-            helperNote.style.background = '#f0fdf4';
-            helperNote.style.border = '1px solid #bbf7d0';
-            helperNote.innerHTML = '<i class="fa-solid fa-circle-check" style="color:#16a34a;"></i><span>Shift completed for this date: Time In, Time Out, and Hours Rendered are locked to your attendance record.</span>';
+            helperNote.innerHTML = '<i class="fa-solid fa-circle-check"></i><span>Shift completed for this date: Time In, Time Out, and Hours Rendered are locked to your attendance record.</span>';
           } else if (shiftInfo.isClockedIn) {
-            helperNote.style.color = '#b45309';
-            helperNote.style.background = '#fffbeb';
-            helperNote.style.border = '1px solid #fde68a';
-            helperNote.innerHTML = `<i class="fa-solid fa-clock" style="color:#b45309;"></i><span>Timed in at ${formatTime(shiftInfo.timeIn)} for this date. You must complete Time Out before you can submit this journal entry.</span>`;
+            helperNote.innerHTML = `<i class="fa-solid fa-clock"></i><span>Timed in at ${formatTime(shiftInfo.timeIn)} for this date. You must complete Time Out before you can submit this journal entry.</span>`;
           } else {
-            helperNote.style.color = '#b91c1c';
-            helperNote.style.background = '#fef2f2';
-            helperNote.style.border = '1px solid #fecaca';
-            helperNote.innerHTML = '<i class="fa-solid fa-lock" style="color:#b91c1c;"></i><span>No completed attendance shift for this date. You must Time In and Time Out before you can submit a journal entry.</span>';
+            helperNote.innerHTML = '<i class="fa-solid fa-lock"></i><span>No completed attendance shift for this date. You must Time In and Time Out before you can submit a journal entry.</span>';
           }
         }
       };

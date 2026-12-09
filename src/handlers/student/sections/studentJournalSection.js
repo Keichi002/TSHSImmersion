@@ -95,94 +95,118 @@ export function renderStudentReports(ctx = {}) {
         const computedHours = shiftInfo.isShiftFinished ? (Number(shiftInfo.hoursRendered) || 0) : 0;
         const canSubmitJournal = Boolean(shiftInfo.isShiftFinished && timeIn && timeOut);
 
-        const helperBg = isShiftFinished ? '#f0fdf4' : (isClockedInOnly ? '#fffbeb' : '#fef2f2');
-        const helperBorder = isShiftFinished ? '#bbf7d0' : (isClockedInOnly ? '#fde68a' : '#fecaca');
-        const helperColor = isShiftFinished ? '#16a34a' : (isClockedInOnly ? '#b45309' : '#b91c1c');
+        const helperStateClass = isShiftFinished ? 'is-complete' : (isClockedInOnly ? 'is-clocked-in' : 'is-locked');
         const helperIcon = isShiftFinished ? 'fa-circle-check' : (isClockedInOnly ? 'fa-clock' : 'fa-lock');
         const helperMsg = isShiftFinished
           ? 'Shift completed for this date: Time In, Time Out, and Hours Rendered are locked to your attendance record.'
           : (isClockedInOnly
               ? `Timed in at ${formatTime(timeIn)} for this date. You must complete Time Out before you can submit this journal entry.`
               : 'No completed attendance shift for this date. You must Time In and Time Out before you can submit a journal entry.');
+        const currentDay = typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1;
         html += `
           <div class="journal-shell">
-            <div class="journal-page-header">
+            <div class="journal-page-header sjf-page-header">
               <div>
-                <div style="display:flex; align-items:center; gap:8px;">
-                  <p class="eyebrow" style="margin:0;">Immersion Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1}</p>
-                  <span class="student-badge student-badge-info" style="font-weight:700;">Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} of 10</span>
+                <div class="sjf-header-meta">
+                  <p class="eyebrow" style="margin:0;">Immersion Day ${currentDay}</p>
+                  <span class="student-badge student-badge-info" style="font-weight:700;">Day ${currentDay} of 10</span>
                 </div>
-                <h3 style="margin:4px 0 2px 0;">${studentJournalEditId ? 'Edit Journal Entry' : 'Add Day ' + (typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1) + ' Journal Entry'}</h3>
-                <p class="muted">Capture your Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} workday activities in a structured format for coordinator review.</p>
+                <h3 style="margin:4px 0 2px 0;">${studentJournalEditId ? 'Edit Journal Entry' : `Add Day ${currentDay} Journal Entry`}</h3>
+                <p class="muted">Capture your Day ${currentDay} workday activities in a structured format for coordinator review.</p>
               </div>
             </div>
             ${moduleSubnav}
             <div class="journal-form-card">
-              <form id="studentJournalForm" class="student-journal-form">
-                <div class="form-grid">
-                  <div class="form-group">
-                    <label>Shift Day</label>
-                    <input type="text" class="form-input" value="Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} of 10" readonly style="font-weight:700; color:#1e3a5f;" />
+              <form id="studentJournalForm" class="student-journal-form sjf-form">
+                <div class="sjf-section">
+                  <div class="sjf-section-head">
+                    <i class="fa-solid fa-calendar-check"></i>
+                    <span>Shift &amp; Attendance Record</span>
                   </div>
-                  <div class="form-group">
-                    <label>Company / Partner Industry</label>
-                    <input type="text" id="journalCompany" class="form-input" value="${sanitizeHTML(company)}" readonly />
+                  <div class="sjf-meta-grid">
+                    <div class="sjf-field">
+                      <label>Shift Day</label>
+                      <input type="text" class="form-input sjf-input-day" value="Day ${currentDay} of 10" readonly />
+                    </div>
+                    <div class="sjf-field">
+                      <label for="journalCompany">Company / Partner Industry</label>
+                      <input type="text" id="journalCompany" class="form-input sjf-input-readonly" value="${sanitizeHTML(company)}" readonly />
+                    </div>
+                    <div class="sjf-field">
+                      <label for="journalDate">Date</label>
+                      <input type="date" id="journalDate" class="form-input" value="${sanitizeHTML(defaultDate)}" required />
+                    </div>
                   </div>
-                  <div class="form-group">
-                    <label>Date</label>
-                    <input type="date" id="journalDate" class="form-input" value="${sanitizeHTML(defaultDate)}" required />
-                  </div>
-                  <div id="journalAttendanceShiftHelper" style="grid-column: 1 / -1; font-size:13.5px; padding:9px 13px; border-radius:8px; display:flex; align-items:center; gap:8px; margin-bottom:4px; color:${helperColor}; background:${helperBg}; border:1px solid ${helperBorder};">
-                    <i class="fa-solid ${helperIcon}" style="color:${helperColor};"></i>
+                  <div id="journalAttendanceShiftHelper" class="sjf-shift-banner ${helperStateClass}">
+                    <i class="fa-solid ${helperIcon}"></i>
                     <span>${helperMsg}</span>
                   </div>
-                  <div class="form-group">
-                    <label>Time In <i class="fa-solid fa-lock" style="font-size:11px; color:#64748b; margin-left:4px;" title="Locked to attendance record"></i></label>
-                    <input type="time" id="journalTimeIn" class="form-input" value="${sanitizeHTML(timeIn)}" data-autofilled="1" readonly disabled style="cursor:not-allowed; opacity:0.85;" title="Locked to your attendance Time In record" />
-                  </div>
-                  <div class="form-group">
-                    <label>Time Out <i class="fa-solid fa-lock" style="font-size:11px; color:#64748b; margin-left:4px;" title="Locked to attendance record"></i></label>
-                    <input type="time" id="journalTimeOut" class="form-input" value="${sanitizeHTML(timeOut)}" data-autofilled="1" readonly disabled style="cursor:not-allowed; opacity:0.85;" title="Locked to your attendance Time Out record" />
-                  </div>
-                  <div class="form-group">
-                    <label>Hours Rendered</label>
-                    <input type="text" id="journalHoursRendered" class="form-input" value="${sanitizeHTML(String(computedHours))}" data-autofilled="1" readonly />
-                  </div>
-                  <div class="form-group full-width">
-                    <label>Daily Activity</label>
-                    <textarea id="journalActivity" class="form-input" rows="6" required>${sanitizeHTML(draft.activitySummary || draft.dailyActivity || '')}</textarea>
-                  </div>
-                  <div class="form-group full-width">
-                    <label>Skills Learned</label>
-                    <textarea id="journalSkills" class="form-input" rows="3">${sanitizeHTML(draft.skillsLearned || '')}</textarea>
-                  </div>
-                  <div class="form-group full-width">
-                    <label>Problems Encountered</label>
-                    <textarea id="journalProblems" class="form-input" rows="3">${sanitizeHTML(draft.problemsEncountered || '')}</textarea>
-                  </div>
-                  <div class="form-group full-width">
-                    <label>Solutions Applied</label>
-                    <textarea id="journalSolutions" class="form-input" rows="3">${sanitizeHTML(draft.solutionsApplied || '')}</textarea>
-                  </div>
-                  <div class="form-group full-width" style="border: 1.5px solid #93c5fd; border-radius: 8px; padding: 12px; background: #eff6ff;">
-                    <label style="color: #1d4ed8; font-weight: 700;"><i class="fa-solid fa-lightbulb" style="margin-right: 6px;"></i>Daily Learning Reflection & Insights *</label>
-                    <p class="muted" style="margin: 0 0 8px 0; font-size: 0.85rem;">Reflect on your personal growth, work attitudes, and lessons learned during today's shift.</p>
-                    <textarea id="journalReflection" class="form-input" rows="4" placeholder="What key insights, professional values, or technical lessons did you gain today? How did you adapt to challenges?" required>${sanitizeHTML(draft.reflection || '')}</textarea>
-                  </div>
-                  <div class="form-group full-width">
-                    <label>Supervisor Remarks</label>
-                    <textarea id="journalSupervisorRemarks" class="form-input" rows="3" readonly>${sanitizeHTML(draft.supervisorRemarks || 'Awaiting supervisor review.')}</textarea>
-                  </div>
-                  <div class="form-group full-width">
-                    <label>Attachments</label>
-                    <input type="file" id="journalAttachments" class="form-input" multiple />
-                    <p class="muted">You can attach images or files related to today's work.</p>
+                  <div class="sjf-meta-grid">
+                    <div class="sjf-field">
+                      <label for="journalTimeIn">Time In <i class="fa-solid fa-lock sjf-lock-icon" title="Locked to attendance record"></i></label>
+                      <input type="time" id="journalTimeIn" class="form-input sjf-input-locked" value="${sanitizeHTML(timeIn)}" data-autofilled="1" readonly disabled title="Locked to your attendance Time In record" />
+                    </div>
+                    <div class="sjf-field">
+                      <label for="journalTimeOut">Time Out <i class="fa-solid fa-lock sjf-lock-icon" title="Locked to attendance record"></i></label>
+                      <input type="time" id="journalTimeOut" class="form-input sjf-input-locked" value="${sanitizeHTML(timeOut)}" data-autofilled="1" readonly disabled title="Locked to your attendance Time Out record" />
+                    </div>
+                    <div class="sjf-field">
+                      <label for="journalHoursRendered">Hours Rendered</label>
+                      <input type="text" id="journalHoursRendered" class="form-input sjf-input-locked" value="${sanitizeHTML(String(computedHours))}" data-autofilled="1" readonly />
+                    </div>
                   </div>
                 </div>
-                <div class="journal-form-actions">
-                  <button class="btn btn-secondary" type="button" onclick="window.handleStudentJournalDraft()">Save Draft</button>
-                  <button class="btn btn-primary" id="studentJournalSubmitBtn" type="submit" ${canSubmitJournal ? '' : 'disabled'} style="${canSubmitJournal ? '' : 'opacity:0.55; cursor:not-allowed;'}" title="${canSubmitJournal ? 'Submit daily learning journal' : 'Complete both Time In and Time Out before submitting'}">${canSubmitJournal ? 'Submit Journal' : '<i class="fa-solid fa-lock" style="margin-right:6px;"></i>Submit Journal (Time In &amp; Out Required)'}</button>
+
+                <div class="sjf-section">
+                  <div class="sjf-section-head">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                    <span>Daily Activities &amp; Learnings</span>
+                  </div>
+                  <div class="sjf-field">
+                    <label for="journalActivity">Daily Activity <span class="sjf-required">*</span></label>
+                    <textarea id="journalActivity" class="form-input" rows="5" placeholder="Describe the tasks, duties, and activities you completed during today's shift..." required>${sanitizeHTML(draft.activitySummary || draft.dailyActivity || '')}</textarea>
+                  </div>
+                  <div class="sjf-field">
+                    <label for="journalSkills">Skills Learned</label>
+                    <textarea id="journalSkills" class="form-input" rows="3" placeholder="List technical skills, tools, or workplace practices you learned today...">${sanitizeHTML(draft.skillsLearned || '')}</textarea>
+                  </div>
+                  <div class="sjf-two-col">
+                    <div class="sjf-field">
+                      <label for="journalProblems">Problems Encountered</label>
+                      <textarea id="journalProblems" class="form-input" rows="3" placeholder="Note any challenges or issues encountered during the shift...">${sanitizeHTML(draft.problemsEncountered || '')}</textarea>
+                    </div>
+                    <div class="sjf-field">
+                      <label for="journalSolutions">Solutions Applied</label>
+                      <textarea id="journalSolutions" class="form-input" rows="3" placeholder="Describe how you resolved or addressed those challenges...">${sanitizeHTML(draft.solutionsApplied || '')}</textarea>
+                    </div>
+                  </div>
+                  <div class="sjf-reflection-box">
+                    <label for="journalReflection" class="sjf-reflection-label"><i class="fa-solid fa-lightbulb"></i><span>Daily Learning Reflection &amp; Insights <span class="sjf-required">*</span></span></label>
+                    <p class="sjf-reflection-hint">Reflect on your personal growth, work attitudes, and lessons learned during today's shift.</p>
+                    <textarea id="journalReflection" class="form-input sjf-reflection-textarea" rows="4" placeholder="What key insights, professional values, or technical lessons did you gain today? How did you adapt to challenges?" required>${sanitizeHTML(draft.reflection || '')}</textarea>
+                  </div>
+                </div>
+
+                <div class="sjf-section">
+                  <div class="sjf-section-head">
+                    <i class="fa-solid fa-paperclip"></i>
+                    <span>Supervisor Remarks &amp; Attachments</span>
+                  </div>
+                  <div class="sjf-field">
+                    <label for="journalSupervisorRemarks">Supervisor Remarks</label>
+                    <textarea id="journalSupervisorRemarks" class="form-input sjf-input-readonly" rows="2" readonly>${sanitizeHTML(draft.supervisorRemarks || 'Awaiting supervisor review.')}</textarea>
+                  </div>
+                  <div class="sjf-field">
+                    <label for="journalAttachments">Attachments</label>
+                    <input type="file" id="journalAttachments" class="form-input sjf-file-input" multiple />
+                    <p class="sjf-field-hint">You can attach images or files related to today's work.</p>
+                  </div>
+                </div>
+
+                <div class="journal-form-actions sjf-actions">
                   <button class="btn btn-secondary" type="button" onclick="window.openStudentJournalManagement()">Cancel</button>
+                  <button class="btn btn-secondary" type="button" onclick="window.handleStudentJournalDraft()"><i class="fa-solid fa-floppy-disk" style="margin-right:6px;"></i>Save Draft</button>
+                  <button class="btn btn-primary sjf-submit-btn" id="studentJournalSubmitBtn" type="submit" ${canSubmitJournal ? '' : 'disabled'} title="${canSubmitJournal ? 'Submit daily learning journal' : 'Complete both Time In and Time Out before submitting'}">${canSubmitJournal ? '<i class="fa-solid fa-paper-plane" style="margin-right:6px;"></i>Submit Journal' : '<i class="fa-solid fa-lock" style="margin-right:6px;"></i>Submit Journal (Time In &amp; Out Required)'}</button>
                 </div>
               </form>
             </div>
