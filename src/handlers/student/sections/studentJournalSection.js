@@ -196,37 +196,102 @@ export function renderStudentReports(ctx = {}) {
         const entryAttachments = Array.isArray(entry?.attachments)
           ? entry.attachments
           : (Array.isArray(entry?.photoAttachments) ? entry.photoAttachments : []);
+        const resolvedEntryId = entry ? (entry.id ?? entry.dbId ?? entry.journalId ?? (entry.date ? `journal-${String(entry.date).slice(0, 10)}` : '')) : '';
+        const safeEntryId = sanitizeHTML(String(resolvedEntryId));
+        const safeEntryDate = sanitizeHTML(String(entry?.date || '').slice(0, 10));
+        const safeEntryDay = Number(entry?.dayNumber || entry?.day_number || 0) || 0;
+        const dayBadgeHtml = safeEntryDay > 0
+          ? `<span class="student-badge student-badge-info">Day ${safeEntryDay}</span>`
+          : '';
+        const hoursText = `${entry?.hoursRendered ?? 0}h`;
+        const companyText = entry?.company || entry?.companyName || company || 'Not assigned';
+        const timeInText = entry?.timeIn ? formatTime(entry.timeIn) : '—';
+        const timeOutText = entry?.timeOut ? formatTime(entry.timeOut) : '—';
+        const activityText = entry?.activitySummary || entry?.tasksCompleted || entry?.dailyActivity || entry?.summary || 'No activity recorded.';
+        const skillsText = entry?.skillsLearned || entry?.skillsApplied || 'No skills listed.';
+        const problemsText = entry?.problemsEncountered || 'None listed.';
+        const solutionsText = entry?.solutionsApplied || 'None listed.';
+        const reflectionText = entry?.reflection || 'No reflection recorded.';
+        const remarksText = entry?.supervisorRemarks || 'No supervisor remarks yet.';
+
         html += `
           <div class="journal-shell">
             <div class="journal-page-header">
               <div>
-                <p class="eyebrow">Journal Details</p>
-                <h3>${entry ? 'Journal Record' : 'Journal not found'}</h3>
+                <p class="eyebrow">Daily Learning Journal</p>
+                <h3>${entry ? 'Journal Entry Details' : 'Journal not found'}</h3>
               </div>
               <div class="journal-page-actions">
-                <button class="btn btn-secondary" type="button" onclick="window.openStudentJournalManagement()">Back to Journal List</button>
+                ${entry ? `<button class="btn btn-secondary" type="button" onclick="window.printStudentJournal('${safeEntryId}', '${safeEntryDate}', ${safeEntryDay})"><i class="fa-solid fa-print"></i> Print</button>` : ''}
+                <button class="btn btn-primary" type="button" onclick="window.openStudentJournalManagement()"><i class="fa-solid fa-arrow-left"></i> Back to Journal List</button>
               </div>
             </div>
             ${entry ? `
               <div class="journal-view-card">
-                <div class="section-heading-row">
-                  <h4>${sanitizeHTML(formatDate(entry.date))}</h4>
+                <div class="sjd-hero">
+                  <div class="sjd-hero-top">
+                    ${dayBadgeHtml}
+                    <h4 class="sjd-date-title">${sanitizeHTML(formatDate(entry.date))}</h4>
+                  </div>
+                  <div class="sjd-meta-chips">
+                    <span class="sjd-meta-chip"><i class="fa-solid fa-building"></i> <span>Company:</span> <strong>${sanitizeHTML(companyText)}</strong></span>
+                    <span class="sjd-meta-chip"><i class="fa-solid fa-right-to-bracket"></i> <span>Time In:</span> <strong>${sanitizeHTML(timeInText)}</strong></span>
+                    <span class="sjd-meta-chip"><i class="fa-solid fa-right-from-bracket"></i> <span>Time Out:</span> <strong>${sanitizeHTML(timeOutText)}</strong></span>
+                    <span class="sjd-meta-chip"><i class="fa-solid fa-clock"></i> <span>Hours:</span> <strong>${sanitizeHTML(hoursText)}</strong></span>
+                  </div>
                 </div>
-                <div class="details-list">
-                  <div class="detail-item"><dt>Company / Partner</dt><dd>${sanitizeHTML(entry.company || entry.companyName || company || 'Not assigned')}</dd></div>
-                  <div class="detail-item"><dt>Time In</dt><dd>${sanitizeHTML(entry.timeIn || '—')}</dd></div>
-                  <div class="detail-item"><dt>Time Out</dt><dd>${sanitizeHTML(entry.timeOut || '—')}</dd></div>
-                  <div class="detail-item"><dt>Hours Rendered</dt><dd>${sanitizeHTML(String(entry.hoursRendered || 0))}</dd></div>
-                  <div class="detail-item"><dt>Daily Activity</dt><dd>${sanitizeHTML(entry.activitySummary || entry.tasksCompleted || entry.dailyActivity || entry.summary || 'No activity recorded')}</dd></div>
-                  <div class="detail-item"><dt>Skills Learned</dt><dd>${sanitizeHTML(entry.skillsLearned || entry.skillsApplied || 'No skills listed')}</dd></div>
-                  <div class="detail-item"><dt>Problems Encountered</dt><dd>${sanitizeHTML(entry.problemsEncountered || 'None listed')}</dd></div>
-                  <div class="detail-item"><dt>Solutions Applied</dt><dd>${sanitizeHTML(entry.solutionsApplied || 'None listed')}</dd></div>
-                  <div class="detail-item" style="background: #f0fdf4; border-radius: 6px; padding: 10px; margin: 6px 0;"><dt style="color: #15803d; font-weight: 700;">Learner's Reflection</dt><dd style="color: #166534; font-weight: 500;">${sanitizeHTML(entry.reflection || 'No reflection recorded.')}</dd></div>
-                  <div class="detail-item"><dt>Supervisor Remarks</dt><dd>${sanitizeHTML(entry.supervisorRemarks || 'No supervisor remarks yet')}</dd></div>
-                  <div class="detail-item"><dt>Attachments</dt><dd>${sanitizeHTML(entryAttachments.join(', ') || 'No attachments')}</dd></div>
+
+                <div class="sjd-sections">
+                  <div class="sjd-section">
+                    <p class="sjd-section-label"><i class="fa-solid fa-list-check" style="color:#2563eb;"></i> Daily Activity</p>
+                    <p class="sjd-section-box is-activity">${sanitizeHTML(activityText)}</p>
+                  </div>
+
+                  <div class="sjd-section">
+                    <p class="sjd-section-label"><i class="fa-solid fa-screwdriver-wrench" style="color:#10b981;"></i> Skills Learned</p>
+                    <p class="sjd-section-box is-skills">${sanitizeHTML(skillsText)}</p>
+                  </div>
+
+                  <div class="sjd-two-col">
+                    <div class="sjd-section">
+                      <p class="sjd-section-label"><i class="fa-solid fa-triangle-exclamation" style="color:#f97316;"></i> Problems Encountered</p>
+                      <p class="sjd-section-box is-problems">${sanitizeHTML(problemsText)}</p>
+                    </div>
+                    <div class="sjd-section">
+                      <p class="sjd-section-label"><i class="fa-solid fa-wrench" style="color:#06b6d4;"></i> Solutions Applied</p>
+                      <p class="sjd-section-box is-solutions">${sanitizeHTML(solutionsText)}</p>
+                    </div>
+                  </div>
+
+                  <div class="sjd-section">
+                    <p class="sjd-section-label"><i class="fa-solid fa-lightbulb" style="color:#8b5cf6;"></i> Learner's Reflection</p>
+                    <p class="sjd-section-box is-reflection">${sanitizeHTML(reflectionText)}</p>
+                  </div>
+
+                  <div class="sjd-section">
+                    <p class="sjd-section-label"><i class="fa-solid fa-comment-dots" style="color:#f59e0b;"></i> Supervisor Remarks</p>
+                    <p class="sjd-section-box is-remarks">${sanitizeHTML(remarksText)}</p>
+                  </div>
+
+                  <div class="sjd-section">
+                    <p class="sjd-section-label"><i class="fa-solid fa-paperclip" style="color:#64748b;"></i> Attachments</p>
+                    <div class="sjd-section-box is-attachments">
+                      ${entryAttachments.length ? `
+                        <div class="sjd-attachment-list">
+                          ${entryAttachments.map((att) => `<span class="sjd-attachment-chip"><i class="fa-solid fa-file"></i> ${sanitizeHTML(String(att))}</span>`).join('')}
+                        </div>
+                      ` : '<span class="sjd-muted-value">No attachments</span>'}
+                    </div>
+                  </div>
                 </div>
               </div>
-            ` : '<p class="muted">The selected journal entry could not be found.</p>'}
+            ` : `
+              <div class="journal-view-card">
+                <div class="sjd-empty">
+                  <p class="muted">The selected journal entry could not be found.</p>
+                </div>
+              </div>
+            `}
           </div>
         `;
       } else {

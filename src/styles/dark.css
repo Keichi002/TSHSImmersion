@@ -1659,6 +1659,8 @@ html.has-active-session[data-theme='dark'][data-color-theme]:not([data-color-the
 :root[data-theme='dark'][data-color-theme]:not([data-color-theme='default']) .stat-card,
 :root[data-theme='dark'][data-color-theme]:not([data-color-theme='default']) .theme-settings-card,
 :root[data-theme='dark'][data-color-theme]:not([data-color-theme='default']) .module-page-header,
+:root[data-theme='dark'][data-color-theme]:not([data-color-theme='default']) .journal-view-card,
+:root[data-color-theme][data-theme='dark']:not([data-color-theme='default']) .journal-form-card,
 :root[data-theme='dark'][data-color-theme]:not([data-color-theme='default']) .table-container,
 :root[data-theme='dark'][data-color-theme]:not([data-color-theme='default']) .teacher-table-wrap {
   background: var(--theme-surface) !important;
@@ -1676,4 +1678,78 @@ html.has-active-session[data-theme='dark'][data-color-theme]:not([data-color-the
 :root[data-theme='dark'][data-color-theme]:not([data-color-theme='default']) .theme-custom-studio {
   background: var(--theme-surface-alt) !important;
   border-color: var(--theme-card-border, #2d3748) !important;
+}
+
+/* Student Daily Learning Journal Detail View (.sjd-*) in Dark Mode */
+[data-theme='dark'] .sjd-hero {
+  background: rgba(15, 23, 42, 0.55);
+  border-color: #334155;
+}
+
+[data-theme='dark'] .sjd-date-title {
+  color: #f1f5f9;
+}
+
+[data-theme='dark'] .sjd-meta-chip {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: #334155;
+  color: #cbd5e1;
+}
+
+[data-theme='dark'] .sjd-meta-chip strong {
+  color: #f8fafc;
+}
+
+[data-theme='dark'] .sjd-section-label {
+  color: #94a3b8;
+}
+
+[data-theme='dark'] .sjd-section-box {
+  background: rgba(15, 23, 42, 0.5);
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+[data-theme='dark'] .sjd-section-box.is-activity {
+  border-left-color: #3b82f6;
+}
+
+[data-theme='dark'] .sjd-section-box.is-skills {
+  border-left-color: #10b981;
+}
+
+[data-theme='dark'] .sjd-section-box.is-problems {
+  border-left-color: #fb923c;
+}
+
+[data-theme='dark'] .sjd-section-box.is-solutions {
+  border-left-color: #22d3ee;
+}
+
+[data-theme='dark'] .sjd-section-box.is-reflection {
+  background: rgba(139, 92, 246, 0.12);
+  border-color: rgba(139, 92, 246, 0.3);
+  border-left-color: #a78bfa;
+  color: #ede9fe;
+}
+
+[data-theme='dark'] .sjd-section-box.is-remarks {
+  background: rgba(245, 158, 11, 0.08);
+  border-color: rgba(245, 158, 11, 0.28);
+  border-left-color: #fbbf24;
+  color: #fef3c7;
+}
+
+[data-theme='dark'] .sjd-section-box.is-attachments {
+  border-left-color: #94a3b8;
+}
+
+[data-theme='dark'] .sjd-attachment-chip {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+[data-theme='dark'] .sjd-muted-value {
+  color: #94a3b8;
 }

@@ -3023,8 +3023,52 @@ body {
   :root[data-color-theme]:not([data-color-theme='default']) .teacher-table-wrap,
   :root[data-color-theme]:not([data-color-theme='default']) .attendance-history-card,
   :root[data-color-theme]:not([data-color-theme='default']) .documents-unified-card,
+  :root[data-color-theme]:not([data-color-theme='default']) .journal-view-card,
+  :root[data-color-theme]:not([data-color-theme='default']) .journal-form-card,
   .sidebar-overlay {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .sjd-two-col {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  .journal-view-card {
+    padding: 14px !important;
+    gap: 14px !important;
+  }
+
+  .sjd-hero {
+    padding: 12px 14px !important;
+  }
+
+  .sjd-date-title {
+    font-size: 16px !important;
+  }
+
+  .sjd-meta-chip {
+    font-size: 12px !important;
+    padding: 4px 9px !important;
+    max-width: 100%;
+  }
+
+  .sjd-section-box {
+    padding: 11px 13px !important;
+    font-size: 13.5px !important;
+  }
+
+  .journal-page-actions {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px !important;
+    width: 100%;
+  }
+
+  .journal-page-actions .btn:only-child {
+    grid-column: 1 / -1;
   }
 }
