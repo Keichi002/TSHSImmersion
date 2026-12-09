@@ -2933,11 +2933,13 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                 </p>
               </div>
 
+              ${!isMonitorRoleUser(currentUser) ? `
               <div class="teacher-actions-group" style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
                 <button class="btn btn-secondary btn-small" type="button" onclick="window.exportTeacherMoaCSV()" title="Export Assigned MOA Directory to CSV" style="background:#ffffff; color:#1e293b; border:1px solid #cbd5e1; border-radius:6px; font-weight:600; padding:7px 12px; font-size:14px; display:inline-flex; align-items:center; gap:6px;">
                   <i class="fa-solid fa-file-csv" style="color:#475569;"></i> Export Directory
                 </button>
               </div>
+              ` : ''}
             </div>
 
             <!-- Search and Filter Bar -->
@@ -3161,16 +3163,16 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
               </div>
 
               <!-- Top Action Buttons (Matches UI theme) -->
+              ${!isMonitor && !isMonitorRoleUser(currentUser) ? `
               <div class="teacher-actions-group" style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
-                ${!isMonitor ? `
                 <button class="btn btn-secondary btn-small" type="button" id="teacherMonitoringAccomplishmentBtn" onclick="window.openTeacherMonitoringAccomplishmentModal()" title="View Accomplishment Reports of Teacher Monitor-Handled Students" style="background:#ffffff; color:#1e293b; border:1px solid #cbd5e1; border-radius:6px; font-weight:600; padding:7px 12px; font-size:14px; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 2px rgba(0,0,0,0.04); transition:all 0.2s ease;">
                   <i class="fa-solid fa-award" style="color:#2563eb;"></i> Accomplishment
                 </button>
-                ` : ''}
                 <button class="btn btn-secondary btn-small" type="button" onclick="window.exportTeacherMonitoringRoster()" title="Export Learner Placement Table to CSV" style="background:#ffffff; color:#1e293b; border:1px solid #cbd5e1; border-radius:6px; font-weight:600; padding:7px 12px; font-size:14px; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 2px rgba(0,0,0,0.04); transition:all 0.2s ease;">
                   <i class="fa-solid fa-file-csv" style="color:#475569;"></i> Export Roster
                 </button>
               </div>
+              ` : ''}
             </div>
 
             <!-- Toolbar Filters -->
