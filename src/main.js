@@ -17,21 +17,21 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261209_v42';
+} from './handlers/studentHandler.js?v=20261209_v44';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase,
   clearTeacherInMemoryCache
-} from './handlers/teacherHandler.js?v=20261209_v43';
+} from './handlers/teacherHandler.js?v=20261209_v44';
 
 import {
   handleSupervisorAction,
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261209_v43';
+} from './handlers/supervisorHandler.js?v=20261209_v44';
 
 import {
   handleAdminAction,
@@ -40,7 +40,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261209_v43';
+} from './handlers/adminHandler.js?v=20261209_v44';
 import './handlers/admin/adminExports.js?v=20261208_v6';
 
 import {
@@ -77,7 +77,7 @@ import {
 } from './components/profileMenu.js?v=20261209_v36';
 
 import { logAction } from './storage/auditStorage.js?v=20260922_v1';
-import { getAllUsers } from './storage/userStorage.js?v=20261209_v43';
+import { getAllUsers } from './storage/userStorage.js?v=20261209_v44';
 import { ensureSchemaVersion } from './storage/localStore.js?v=20261207_v1';
 import { initThemeControls, restoreUserTheme, resetThemeToLight, syncThemeFromServer } from './utils/theme.js?v=20261205_v9';
 

@@ -12,7 +12,7 @@
  * 7. Generate & Download
  */
 
-import { studentState, saveStudentState } from '../studentState.js?v=20261209_v1';
+import { studentState, saveStudentState } from '../studentState.js?v=20261209_v44';
 import { formatDate, formatTime, round } from '../studentHelpers.js?v=20261209_v29';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261209_v32';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
@@ -1846,7 +1846,7 @@ window.downloadOfficialPortfolioPdf = async function(triggerBtn = null) {
     return window.__downloadOfficialPortfolioPdfAction(triggerBtn);
   }
   try {
-    await import('../actions/studentPortfolioActions.js?v=20261209_v42');
+    await import('../actions/studentPortfolioActions.js?v=20261209_v44');
     if (typeof window.downloadOfficialPortfolioPdf === 'function') {
       return window.downloadOfficialPortfolioPdf(triggerBtn);
     }
