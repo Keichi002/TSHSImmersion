@@ -6,18 +6,19 @@ import {
   createAnnouncement,
   getAnnouncementNotificationsForRole,
   prepareAnnouncementImageFile
-} from '../../../storage/announcementStorage.js?v=20261208_v14';
+} from '../../../storage/announcementStorage.js?v=20261209_v23';
 import {
   getTeacherNotificationPreferences,
   getTeacherReadNotificationIds,
   getTeacherLiveNotifications,
-  setTeacherNotificationReadState
-} from '../teacherData.js?v=20261208_v18';
+  setTeacherNotificationReadState,
+  isMonitorRoleUser
+} from '../teacherData.js?v=20261209_v23';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherAnnouncements(currentUser, sectionData) {
-  const role = 'teacher';
-  const announcements = getAnnouncementsForRole(role);
+  const role = isMonitorRoleUser(currentUser) ? 'monitor' : 'teacher';
+  const announcements = getAnnouncementsForRole(role, null, currentUser);
   const sentAnnouncements = Array.isArray(window.__teacherSentAnnouncements) ? window.__teacherSentAnnouncements : [];
 
   const activeView = window.__teacherAnnView || 'inbox';

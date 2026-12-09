@@ -8,8 +8,9 @@ import {
   markAnnouncementAsRead,
   getAnnouncementPriorityMeta,
   isTeacherAuthoredAnnouncement,
-  findRawAnnouncementById
-} from '../storage/announcementStorage.js?v=20261208_v14';
+  findRawAnnouncementById,
+  resolveAnnouncementEffectiveRole
+} from '../storage/announcementStorage.js?v=20261209_v23';
 import { getFlaggedAttendanceForStudentCached, getFlaggedAttendanceCache } from '../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { navigateToSection } from './navigation.js?v=20261209_v7';
 
@@ -340,7 +341,8 @@ function getStoredNotifications() {
     };
   });
 
-  const annNotifs = Array.isArray(getAnnouncementNotificationsForRole(currentUser.role)) ? getAnnouncementNotificationsForRole(currentUser.role) : [];
+  const effRole = resolveAnnouncementEffectiveRole(currentUser);
+  const annNotifs = Array.isArray(getAnnouncementNotificationsForRole(effRole, null, currentUser)) ? getAnnouncementNotificationsForRole(effRole, null, currentUser) : [];
   let baseNotifs = [];
 
   if (currentUser.role === 'student') {
@@ -460,10 +462,11 @@ window.syncNotificationBell = function() {
 function findAnnouncementInCache(announcementId) {
   if (!announcementId && announcementId !== 0) return null;
   const target = String(announcementId);
+  const effRole = resolveAnnouncementEffectiveRole(currentUser);
   const pools = [
     Array.isArray(window.__studentInboxAnnouncements) ? window.__studentInboxAnnouncements : [],
     Array.isArray(window.__teacherSentAnnouncements) ? window.__teacherSentAnnouncements : [],
-    getAnnouncementsForRole(currentUser?.role) || []
+    getAnnouncementsForRole(effRole, null, currentUser) || []
   ];
   for (const list of pools) {
     const hit = list.find((a) => a && String(a.id) === target);

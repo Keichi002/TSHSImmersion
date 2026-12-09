@@ -1,9 +1,9 @@
 import { apiRequest, getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal } from '../../../utils/security.js?v=20261208_v1';
-import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement } from '../../../storage/announcementStorage.js?v=20261208_v14';
+import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, normalizeAnnouncementAudienceBucket } from '../../../storage/announcementStorage.js?v=20261209_v23';
 import { logAction } from '../../../storage/auditStorage.js';
-import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261209_v3';
-import { showToast, openInteractiveModal } from '../adminModals.js?v=20261209_v3';
+import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261209_v23';
+import { showToast, openInteractiveModal } from '../adminModals.js?v=20261209_v23';
 import { BRIDGE_EVENTS, emitBridgeEvent, isAnnouncementDuplicate } from '../../../storage/connectivityBridge.js';
 
 function getUser() { return window.currentUser || null; }
@@ -17,6 +17,7 @@ function getUser() { return window.currentUser || null; }
 export const openAnnouncementForm = (mode = 'create', initialValues = {}) => {
   const title = initialValues.title || '';
   const audience = initialValues.audience || 'Everyone';
+  const audienceBucket = normalizeAnnouncementAudienceBucket(audience);
   const priority = initialValues.priority || 'General Notice';
   const status = initialValues.status || 'Published';
   const message = initialValues.message || '';
@@ -30,7 +31,7 @@ export const openAnnouncementForm = (mode = 'create', initialValues = {}) => {
         </div>
         <div class="user-modal-header-text">
           <h4>${mode === 'edit' ? 'Edit System Announcement' : 'Compose System Announcement'}</h4>
-          <p>${mode === 'edit' ? 'Revise notice content, priority level, and target audience.' : 'Publish official notices and bulletins to student interns, teachers, and workplace supervisors.'}</p>
+          <p>${mode === 'edit' ? 'Revise notice content, priority level, and target audience.' : 'Publish official notices and bulletins to student interns, teacher advisers, teacher monitors, and workplace supervisors.'}</p>
         </div>
         <button type="button" class="user-modal-close-btn" data-admin-cancel-modal aria-label="Close modal">
           <i class="fa-solid fa-xmark"></i>
@@ -57,10 +58,11 @@ export const openAnnouncementForm = (mode = 'create', initialValues = {}) => {
               <label for="annAudience">Audience Scope <span class="required-star">*</span></label>
               <div class="user-input-icon-wrap">
                 <select id="annAudience" name="audience" class="user-input-field" required>
-                  <option value="Everyone" ${audience === 'Everyone' ? 'selected' : ''}>Everyone (All Portals)</option>
-                  <option value="Students" ${audience === 'Students' ? 'selected' : ''}>Student Interns Only</option>
-                  <option value="Teachers" ${audience === 'Teachers' ? 'selected' : ''}>Teacher Advisers Only</option>
-                  <option value="Supervisors" ${audience === 'Supervisors' ? 'selected' : ''}>Industry Supervisors Only</option>
+                  <option value="Everyone" ${audienceBucket === 'everyone' ? 'selected' : ''}>Everyone (All Portals)</option>
+                  <option value="Students" ${audienceBucket === 'student' ? 'selected' : ''}>Student Interns Only</option>
+                  <option value="Teachers" ${audienceBucket === 'teacher' ? 'selected' : ''}>Teacher Advisers Only</option>
+                  <option value="Teacher Monitors" ${audienceBucket === 'monitor' ? 'selected' : ''}>Teacher Monitors Only</option>
+                  <option value="Supervisors" ${audienceBucket === 'supervisor' ? 'selected' : ''}>Industry Supervisors Only</option>
                 </select>
                 <i class="fa-solid fa-users input-icon"></i>
               </div>
@@ -200,12 +202,21 @@ export const openAnnouncementForm = (mode = 'create', initialValues = {}) => {
             values.title,
             values.audience || 'Everyone',
             values.priority || 'General Notice',
-            new Date().toISOString().split('T')[0],
             values.status || 'Published',
-            'Edit'
+            new Date().toISOString().split('T')[0],
+            'Manage'
           ];
+          nextRow._id = initialValues.id || null;
+          nextRow._announcement = {
+            id: initialValues.id || null,
+            title: values.title,
+            audience: values.audience || 'Everyone',
+            priority: values.priority || 'General Notice',
+            status: values.status || 'Published',
+            message: values.message
+          };
           if (mode === 'edit') {
-            sectionData.table.rows = rows.map((row) => (String(row[0]) === String(initialValues.title || '') ? nextRow : row));
+            sectionData.table.rows = rows.map((row) => ((initialValues.id && String(row._id) === String(initialValues.id)) || String(row[0]) === String(initialValues.title || '') ? nextRow : row));
           } else {
             sectionData.table.rows = [nextRow, ...rows];
           }

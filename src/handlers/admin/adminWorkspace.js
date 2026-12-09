@@ -1,7 +1,7 @@
 import { openModal, closeModal } from '../../utils/security.js?v=20261208_v1';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../utils/icons.js';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261209_v3';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261209_v23';
 import { getAllUsers } from '../../storage/userStorage.js?v=20261206_v12';
 import { getAllPartners } from '../../storage/partnerStorage.js?v=20261208_v14';
 import { getAllTracks } from '../../storage/trackStorage.js';
@@ -10,7 +10,7 @@ import { getAllAcademicRecords, getCachedAcademicRecords } from '../../storage/a
 import { getAllTransfers } from '../../storage/transferStorage.js';
 import { getAllDtrRecords } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations } from '../../storage/evaluationStorage.js?v=20261207_v24';
-import { getAllAnnouncements } from '../../storage/announcementStorage.js?v=20261208_v14';
+import { getAllAnnouncements } from '../../storage/announcementStorage.js?v=20261209_v23';
 import { getSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v1';
 import { renderAdminSupervisorVerificationShell } from './adminSupervisorVerification.js?v=20261206_v15';
@@ -688,7 +688,7 @@ export function renderAdminWorkspace(currentUser, section) {
         <div>
           <p class="admin-eyebrow">Communication Center</p>
           <h3>System Announcements</h3>
-          <p>Create, edit, and publish announcements to students, teachers, and supervisors.</p>
+          <p>Create, edit, and publish announcements to students, teacher advisers, teacher monitors, and supervisors.</p>
         </div>
         <div class="admin-hero-badge">Announcements</div>
       </section>
@@ -704,7 +704,7 @@ export function renderAdminWorkspace(currentUser, section) {
         <section class="admin-panel-card">
           <div class="admin-panel-head"><strong>Publishing queue</strong><div class="admin-pill">Message center</div></div>
           <div class="admin-stack-list">
-            <article class="admin-stack-item"><div><strong>Create announcement</strong><p>Draft content for students, teachers, or supervisors.</p></div><span class="admin-badge admin-badge-success">Ready</span></article>
+            <article class="admin-stack-item"><div><strong>Create announcement</strong><p>Draft content for students, teacher advisers, teacher monitors, or supervisors.</p></div><span class="admin-badge admin-badge-success">Ready</span></article>
             <article class="admin-stack-item"><div><strong>Review and edit</strong><p>Update audience, priority, and publication status.</p></div><span class="admin-badge admin-badge-warning">Review</span></article>
           </div>
         </section>

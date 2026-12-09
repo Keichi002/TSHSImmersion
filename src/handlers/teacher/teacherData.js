@@ -7,7 +7,7 @@ import { createUser, deleteUser } from '../../storage/userStorage.js?v=20260921_
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
-import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements } from '../../storage/announcementStorage.js?v=20261208_v14';
+import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements } from '../../storage/announcementStorage.js?v=20261209_v23';
 import { addFlaggedAttendanceNotification, getFlaggedAttendanceCache } from '../../storage/flaggedAttendanceStorage.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260921_v2';
@@ -619,14 +619,13 @@ export function setTeacherNotificationReadState(ids, isRead = true) {
 
 export function getTeacherLiveNotifications() {
   const activeUser = (typeof window !== 'undefined' && (window.__teacherActiveUser || window.currentUser)) || null;
-  const activeRole = String(activeUser?.role || activeUser?.subRole || '').toLowerCase();
-  const isMonitor = activeRole === 'monitor';
+  const isMonitor = isMonitorRoleUser(activeUser);
   const prefs = getTeacherNotificationPreferences();
   const readIds = getTeacherReadNotificationIds();
   const items = [];
 
   if (isMonitor) {
-    const annNotifs = getAnnouncementNotificationsForRole('monitor');
+    const annNotifs = getAnnouncementNotificationsForRole('monitor', null, activeUser);
     annNotifs.forEach((an) => {
       an.unread = !readIds.has(an.id);
       items.push(an);
@@ -1144,10 +1143,35 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
     }
   }).catch(() => {});
 
-  // 7. Sync Sent Announcements for this Teacher from MySQL
+  // 7. Sync Sent Announcements & Inbox System Announcements for this Teacher/Monitor from MySQL
   const pSentAnnouncements = fetch(getApiEndpoint(`api/announcements.php?sent_by_me=1&author=${encodeURIComponent(teacherUser)}`)).then(r => r.json()).then(res => {
     if (res.success && Array.isArray(res.data)) {
       window.__teacherSentAnnouncements = res.data;
+    }
+  }).catch(() => {});
+
+  const pInboxAnnouncements = Promise.all([
+    getAllAnnouncements(resolvedTeacher).catch(() => null),
+    getInboxAnnouncements(resolvedTeacher).catch(() => null)
+  ]).then(([allAnns, inboxAnns]) => {
+    let changed = false;
+    if (Array.isArray(inboxAnns)) {
+      const nextRaw = JSON.stringify(inboxAnns);
+      if (window.__lastTeacherInboxAnnsJson !== nextRaw) {
+        window.__lastTeacherInboxAnnsJson = nextRaw;
+        changed = true;
+      }
+      window.__studentInboxAnnouncements = inboxAnns;
+    }
+    if (Array.isArray(allAnns)) {
+      const nextAllRaw = JSON.stringify(allAnns);
+      if (window.__lastTeacherAllAnnsJson !== nextAllRaw) {
+        window.__lastTeacherAllAnnsJson = nextAllRaw;
+        changed = true;
+      }
+    }
+    if (changed && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('teacher-data-updated'));
     }
   }).catch(() => {});
 
@@ -1168,7 +1192,7 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
     }
   }).catch(() => {});
 
-  return Promise.allSettled([pStudents, pDtr, pReports, pEvals, pTransfers, pFiles, pSentAnnouncements, pCustomActs]).finally(() => {
+  return Promise.allSettled([pStudents, pDtr, pReports, pEvals, pTransfers, pFiles, pSentAnnouncements, pInboxAnnouncements, pCustomActs]).finally(() => {
     isSyncingTeacherData = false;
   });
 }

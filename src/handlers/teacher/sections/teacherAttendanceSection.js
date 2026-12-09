@@ -7,7 +7,7 @@ import {
   getTeacherAdvisoryStudentNames,
   getTeacherAdvisoryStudentsWithAccounts,
   saveAttendanceRecord
-} from '../teacherData.js?v=20261208_v18';
+} from '../teacherData.js?v=20261209_v23';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 

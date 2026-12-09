@@ -6,7 +6,7 @@ import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261205_
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
-import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements, prepareAnnouncementImageFile } from '../../storage/announcementStorage.js?v=20261208_v14';
+import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements, prepareAnnouncementImageFile } from '../../storage/announcementStorage.js?v=20261209_v23';
 import { addFlaggedAttendanceNotification, getFlaggedAttendanceCache } from '../../storage/flaggedAttendanceStorage.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260921_v2';
@@ -42,9 +42,10 @@ import {
   getTeacherAdvisoryClearedInterns,
   getTeacherMonitoringStudentNames,
   isStudentAssignedToOtherMonitor,
-  getTeacherStudentRenderedHours
-} from './teacherData.js?v=20261208_v18';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261209_v1';
+  getTeacherStudentRenderedHours,
+  isMonitorRoleUser
+} from './teacherData.js?v=20261209_v23';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261209_v23';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261208_v14';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v1';
@@ -59,9 +60,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261208_v18';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261208_v18';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261208_v18';
+} from './actions/teacherStudentBulkDelete.js?v=20261209_v23';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261209_v23';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261209_v23';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,
@@ -598,12 +599,13 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
 
             <div class="teacher-dashboard-scroll" style="display: flex; flex-direction: column; gap: 10px;">
               ${(() => {
-                const announcements = getAnnouncementsForRole('teacher');
+                const isMonDash = isMonitorRoleUser(currentUser);
+                const announcements = getAnnouncementsForRole(isMonDash ? 'monitor' : 'teacher', null, currentUser);
                 if (!announcements.length) {
                   return `
                     <div style="padding: 16px; text-align: center; color: #94a3b8; font-size: 14.5px;">
                       <i class="fa-solid fa-bullhorn" style="font-size: 20px; color: #cbd5e1; margin-bottom: 6px; display: block;"></i>
-                      No announcements for teacher coordinators.
+                      ${isMonDash ? 'No announcements for teacher monitors.' : 'No announcements for teacher coordinators.'}
                     </div>
                   `;
                 }
@@ -3673,7 +3675,8 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
     }
 
     case 'Announcements': {
-      const posts = getAnnouncementsForRole('teacher');
+      const isMonAnn = isMonitorRoleUser(currentUser);
+      const posts = getAnnouncementsForRole(isMonAnn ? 'monitor' : 'teacher', null, currentUser);
       const sentPosts = Array.isArray(window.__teacherSentAnnouncements) ? window.__teacherSentAnnouncements : [];
       const urgentCount = posts.filter(p => String(p.priority || '').toLowerCase().includes('urgent')).length;
 
@@ -3783,7 +3786,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
               <div class="tah-empty-state">
                 <div class="tah-empty-icon"><i class="fa-solid fa-inbox"></i></div>
                 <h5 class="tah-empty-title">No system announcements yet</h5>
-                <p class="tah-empty-sub">School-wide updates and notices for teachers will appear here when published.</p>
+                <p class="tah-empty-sub">School-wide updates and notices for ${isMonAnn ? 'teacher monitors' : 'teachers'} will appear here when published.</p>
               </div>
             ` : `
               <div class="tah-notice-list">

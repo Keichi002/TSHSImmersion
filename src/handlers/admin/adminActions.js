@@ -8,20 +8,20 @@ import { getAllAcademicRecords, getAcademicRecordById, createAcademicRecord, upd
 import { getAllTransfers, getTransferById, createTransfer, updateTransfer, deleteTransfer, formatTransferStatus } from '../../storage/transferStorage.js';
 import { getAllDtrRecords, getDtrRecordById, createDtrRecord, updateDtrRecord, formatDtrStatus } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluation, computeSupervisorRating, computeTeacherRating, computeFinalGrade, formatEvaluationStatus, SUPERVISOR_COMPETENCIES, TEACHER_DOMAINS } from '../../storage/evaluationStorage.js?v=20261207_v24';
-import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20261208_v14';
+import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority, doesAnnouncementMatchRole } from '../../storage/announcementStorage.js?v=20261209_v23';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
-import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261209_v3';
+import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261209_v23';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261208_v6';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack,
   openAcademicStudentsModal, printAcademicAdvisoryList
-} from './adminModals.js?v=20261209_v3';
-import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261209_v3';
-import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261209_v3';
-import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261209_v3';
-import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261209_v3';
+} from './adminModals.js?v=20261209_v23';
+import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261209_v23';
+import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261209_v23';
+import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261209_v23';
+import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261209_v23';
 
 export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
   const workspace = document.getElementById('workspaceContent');
@@ -1873,9 +1873,10 @@ export async function ensureDatabaseReady(force = false) {
       };
       user.config.sections['System Announcements'].summaryCards = [
         { icon: 'announcements', label: 'Total Announcements', value: String(systemAnnouncements.length) },
-        { icon: 'students', label: 'Broadcast to Students', value: String(systemAnnouncements.filter(a => a.audience === 'Students' || a.audience === 'All').length) },
-        { icon: 'teachers', label: 'Broadcast to Teachers', value: String(systemAnnouncements.filter(a => a.audience === 'Teachers' || a.audience === 'All').length) },
-        { icon: 'factory', label: 'Broadcast to Supervisors', value: String(systemAnnouncements.filter(a => a.audience === 'Supervisors' || a.audience === 'All').length) }
+        { icon: 'students', label: 'Broadcast to Students', value: String(systemAnnouncements.filter(a => doesAnnouncementMatchRole(a, 'student')).length) },
+        { icon: 'teachers', label: 'Broadcast to Teacher Advisers', value: String(systemAnnouncements.filter(a => doesAnnouncementMatchRole(a, 'teacher')).length) },
+        { icon: 'monitoring', label: 'Broadcast to Teacher Monitors', value: String(systemAnnouncements.filter(a => doesAnnouncementMatchRole(a, 'monitor')).length) },
+        { icon: 'factory', label: 'Broadcast to Supervisors', value: String(systemAnnouncements.filter(a => doesAnnouncementMatchRole(a, 'supervisor')).length) }
       ];
     }
 

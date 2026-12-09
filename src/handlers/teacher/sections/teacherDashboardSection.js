@@ -1,13 +1,14 @@
 import { sanitizeHTML } from '../../../utils/security.js?v=20261208_v1';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260921_v2';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
-import { getAnnouncementsForRole } from '../../../storage/announcementStorage.js?v=20261208_v14';
+import { getAnnouncementsForRole } from '../../../storage/announcementStorage.js?v=20261209_v23';
 import {
   getAttendanceRecords,
   getStudentEvaluations,
   getTeacherAdvisoryStudentNames,
-  getTeacherStudentRenderedHours
-} from '../teacherData.js?v=20261208_v18';
+  getTeacherStudentRenderedHours,
+  isMonitorRoleUser
+} from '../teacherData.js?v=20261209_v23';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherExecutiveOverview(currentUser, sectionData) {
@@ -209,12 +210,13 @@ export function renderTeacherDashboard(currentUser, sectionData) {
 
         <div style="display: flex; flex-direction: column; gap: 10px;">
           ${(() => {
-            const announcements = getAnnouncementsForRole('teacher');
+            const isMon = isMonitorRoleUser(currentUser);
+            const announcements = getAnnouncementsForRole(isMon ? 'monitor' : 'teacher', null, currentUser);
             if (!announcements.length) {
               return `
                 <div style="padding: 16px; text-align: center; color: #94a3b8; font-size: 13px;">
                   <i class="fa-solid fa-bullhorn" style="font-size: 20px; color: #cbd5e1; margin-bottom: 6px; display: block;"></i>
-                  No announcements for teacher coordinators.
+                  ${isMon ? 'No announcements for teacher monitors.' : 'No announcements for teacher coordinators.'}
                 </div>
               `;
             }

@@ -170,13 +170,14 @@ export default {
     'System Announcements': {
       hero: {
         title: 'System Announcements',
-        subtitle: 'Create, edit, and publish announcements to students, teachers, and supervisors.',
+        subtitle: 'Create, edit, and publish announcements to students, teacher advisers, teacher monitors, and supervisors.',
         badge: 'Communication Center'
       },
       summaryCards: [
         { icon: 'announcements', label: 'Total Announcements', value: '0' },
         { icon: 'students', label: 'Broadcast to Students', value: '0' },
-        { icon: 'teachers', label: 'Broadcast to Teachers', value: '0' },
+        { icon: 'teachers', label: 'Broadcast to Teacher Advisers', value: '0' },
+        { icon: 'monitoring', label: 'Broadcast to Teacher Monitors', value: '0' },
         { icon: 'factory', label: 'Broadcast to Supervisors', value: '0' }
       ],
       table: {

@@ -20,6 +20,67 @@ export function findRawAnnouncementById(id) {
   return Array.isArray(all) ? (all.find((a) => a && String(a.id) === String(id)) || null) : null;
 }
 
+export function resolveAnnouncementEffectiveRole(roleOrUser, explicitSubRole = '') {
+  if (roleOrUser && typeof roleOrUser === 'object') {
+    const rawRole = String(roleOrUser.role || '').toLowerCase().trim();
+    const rawSub = String(roleOrUser.subRole || roleOrUser.sub_role || explicitSubRole || '').toLowerCase().trim();
+    if (['monitor', 'teacher_monitor', 'teacher monitor'].includes(rawRole) || rawSub === 'monitor') {
+      return 'monitor';
+    }
+    if (['teacher', 'adviser', 'teacher_adviser', 'teacher adviser', 'coordinator'].includes(rawRole)) {
+      return 'teacher';
+    }
+    return rawRole;
+  }
+  const r = String(roleOrUser || '').toLowerCase().trim();
+  const sr = String(explicitSubRole || '').toLowerCase().trim();
+  if (['monitor', 'teacher_monitor', 'teacher monitor'].includes(r) || sr === 'monitor') {
+    return 'monitor';
+  }
+  if (['teacher', 'adviser', 'teacher_adviser', 'teacher adviser', 'coordinator'].includes(r)) {
+    return 'teacher';
+  }
+  return r;
+}
+
+export function normalizeAnnouncementAudienceBucket(annOrAudience, targetValue = '') {
+  let raw = '';
+  if (annOrAudience && typeof annOrAudience === 'object') {
+    raw = String(annOrAudience.audience || annOrAudience.targetValue || annOrAudience.target_value || '').toLowerCase().trim();
+  } else {
+    raw = String(annOrAudience || targetValue || '').toLowerCase().trim();
+  }
+  if (['monitor', 'monitors', 'teacher monitor', 'teacher monitors', 'teacher_monitor', 'teacher_monitors', 'teacher monitors only'].includes(raw)) {
+    return 'monitor';
+  }
+  if (['teachers & monitors', 'teachers and monitors', 'all teachers and monitors'].includes(raw)) {
+    return 'teachers_and_monitors';
+  }
+  if (['teacher', 'teachers', 'adviser', 'advisers', 'teacher adviser', 'teacher advisers', 'teacher advisers only'].includes(raw)) {
+    return 'teacher';
+  }
+  if (['student', 'students', 'student intern', 'student interns', 'student interns only'].includes(raw)) {
+    return 'student';
+  }
+  if (['supervisor', 'supervisors', 'industry supervisor', 'industry supervisors', 'industry supervisors only'].includes(raw)) {
+    return 'supervisor';
+  }
+  return 'everyone';
+}
+
+export function doesAnnouncementMatchRole(ann, roleOrUser) {
+  const effRole = resolveAnnouncementEffectiveRole(roleOrUser);
+  if (!effRole) return false;
+  const bucket = normalizeAnnouncementAudienceBucket(ann);
+  if (bucket === 'everyone') return true;
+  if (bucket === 'student') return effRole === 'student';
+  if (bucket === 'monitor') return effRole === 'monitor';
+  if (bucket === 'teachers_and_monitors') return effRole === 'teacher' || effRole === 'monitor';
+  if (bucket === 'teacher') return effRole === 'teacher';
+  if (bucket === 'supervisor') return effRole === 'supervisor';
+  return false;
+}
+
 export function isTeacherAuthoredAnnouncement(ann) {
   if (!ann || typeof ann !== 'object') return false;
   const authorRole = String(ann.authorRole || ann.author_role || '').toLowerCase().trim();
@@ -45,7 +106,8 @@ function persistAnnouncementsFallback(announcements) {
 export async function getAllAnnouncements(currentUser = null) {
   try {
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
-      const roleHint = currentUser?.role || window.__capstoneCurrentUser?.role || '';
+      const actor = currentUser || window.__capstoneCurrentUser || window.currentUser || null;
+      const roleHint = resolveAnnouncementEffectiveRole(actor);
       const query = roleHint ? `?role=${encodeURIComponent(roleHint)}` : '';
       const json = await apiRequest(`api/announcements.php${query}`);
       if (json && json.success && Array.isArray(json.data)) {
@@ -198,20 +260,22 @@ export async function deleteAnnouncement(id, currentUser) {
 }
 
 export async function getInboxAnnouncements(currentUser) {
-  const uRole = String(currentUser?.role || '').toLowerCase().trim();
+  const uRole = resolveAnnouncementEffectiveRole(currentUser);
   if (uRole === 'admin') {
     return [];
   }
   try {
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
       const uName = currentUser?.username || '';
-      const json = await apiRequest(`api/announcements.php?my_inbox=1&username=${encodeURIComponent(uName)}&role=${encodeURIComponent(uRole)}`);
+      const subRole = String(currentUser?.subRole || currentUser?.sub_role || '').toLowerCase().trim();
+      const subParam = subRole ? `&sub_role=${encodeURIComponent(subRole)}` : '';
+      const json = await apiRequest(`api/announcements.php?my_inbox=1&username=${encodeURIComponent(uName)}&role=${encodeURIComponent(uRole)}${subParam}`);
       if (json && json.success && Array.isArray(json.data)) {
         return json.data;
       }
     }
   } catch (e) {}
-  return getAnnouncementsForRole(currentUser?.role || 'student');
+  return getAnnouncementsForRole(uRole || 'student', null, currentUser);
 }
 
 export async function getSentAnnouncements(currentUser) {
@@ -312,10 +376,13 @@ export function getAnnouncementPriorityMeta(priority) {
 }
 
 export function getAnnouncementsForRole(role, items = null, currentStudentUser = null) {
-  const normalizedRole = String(role || '').toLowerCase().trim();
+  const normalizedRole = resolveAnnouncementEffectiveRole(
+    role,
+    currentStudentUser?.subRole || currentStudentUser?.sub_role
+  );
   let all = Array.isArray(items) ? items : getAnnouncementsFallback();
 
-  if (!items && normalizedRole === 'student' && typeof window !== 'undefined' && Array.isArray(window.__studentInboxAnnouncements) && window.__studentInboxAnnouncements.length > 0) {
+  if (!items && normalizedRole !== 'admin' && typeof window !== 'undefined' && Array.isArray(window.__studentInboxAnnouncements) && window.__studentInboxAnnouncements.length > 0) {
     const byId = new Map();
     all.forEach((a) => {
       if (a && a.id != null) byId.set(String(a.id), a);
@@ -343,10 +410,12 @@ export function getAnnouncementsForRole(role, items = null, currentStudentUser =
     if (!isPublished) return false;
     if (normalizedRole === 'student' && a._inboxVerified) return true;
 
-    const authorRole = String(a.authorRole || a.author_role || '').toLowerCase();
-    const isTeacher = ['teacher', 'teacher_adviser', 'teacher_monitor', 'adviser', 'monitor'].includes(authorRole);
+    const isTeacher = isTeacherAuthoredAnnouncement(a);
 
-    if (isTeacher && normalizedRole === 'student') {
+    if (isTeacher) {
+      if (normalizedRole !== 'student') {
+        return false;
+      }
       // Teacher announcements are strictly scoped to the teacher's class section and managed students
       if (Array.isArray(a.recipients) && a.recipients.length > 0) {
         return a.recipients.some(r => {
@@ -370,30 +439,16 @@ export function getAnnouncementsForRole(role, items = null, currentStudentUser =
       return false;
     }
 
-    const audience = String(a.audience || 'Everyone').toLowerCase().trim();
-    if (audience === 'everyone' || audience === 'all' || audience.includes('all portal') || audience.includes('all users')) {
-      return true;
-    }
-
-    if (normalizedRole === 'student' && (audience.includes('student') || audience === 'students')) {
-      return true;
-    }
-
-    if (normalizedRole === 'teacher' && (audience.includes('teacher') || audience === 'teachers')) {
-      return true;
-    }
-
-    if (normalizedRole === 'supervisor' && (audience.includes('supervisor') || audience === 'supervisors')) {
-      return true;
-    }
-
-    return false;
+    return doesAnnouncementMatchRole(a, normalizedRole);
   });
 }
 
-export function getAnnouncementNotificationsForRole(role, items = null) {
-  const normalizedRole = String(role || '').toLowerCase().trim();
-  const roleItems = getAnnouncementsForRole(role, items);
+export function getAnnouncementNotificationsForRole(role, items = null, currentUserObj = null) {
+  const normalizedRole = resolveAnnouncementEffectiveRole(
+    role,
+    currentUserObj?.subRole || currentUserObj?.sub_role
+  );
+  const roleItems = getAnnouncementsForRole(normalizedRole, items, currentUserObj);
   const inboxItems = !items && normalizedRole !== 'admin' && typeof window !== 'undefined' && Array.isArray(window.__studentInboxAnnouncements)
     ? window.__studentInboxAnnouncements
     : [];
@@ -406,10 +461,14 @@ export function getAnnouncementNotificationsForRole(role, items = null) {
   inboxItems.forEach((a) => {
     if (a && a.id != null) {
       const existing = mergedMap.get(String(a.id)) || {};
-      mergedMap.set(String(a.id), { ...existing, ...a });
+      mergedMap.set(String(a.id), { ...existing, ...a, _inboxVerified: true });
     }
   });
-  const announcements = Array.from(mergedMap.values()).filter((a) => normalizedRole !== 'admin' || !isTeacherAuthoredAnnouncement(a));
+  const announcements = Array.from(mergedMap.values()).filter((a) => {
+    if (normalizedRole === 'admin') return !isTeacherAuthoredAnnouncement(a);
+    if (normalizedRole === 'student') return getAnnouncementsForRole('student', [a], currentUserObj).length > 0 || Boolean(a._inboxVerified);
+    return !isTeacherAuthoredAnnouncement(a) && doesAnnouncementMatchRole(a, normalizedRole);
+  });
 
   return announcements.map((a) => {
     const priority = String(a.priority || 'General Notice').toLowerCase();
