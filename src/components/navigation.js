@@ -448,6 +448,21 @@ export function syncSectionFromHash() {
   if (match && match !== ctx.getSection()) {
     navigateToSection(match);
   } else if (!match) {
+    const inPageTarget = typeof document !== 'undefined' ? document.getElementById(hash) : null;
+    const workspaceEl = typeof document !== 'undefined' ? document.getElementById('workspaceContent') : null;
+    if (inPageTarget && workspaceEl && workspaceEl.contains(inPageTarget)) {
+      const currentSec = ctx.getSection();
+      if (currentSec) {
+        try {
+          history.replaceState(null, '', `#${slugify(currentSec)}`);
+        } catch (e) {}
+      }
+      if (typeof inPageTarget.scrollIntoView === 'function') {
+        inPageTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      return;
+    }
+
     const fallbackSection = (currentUser.role === 'supervisor' && validSections.includes('Dashboard Overview')) ? 'Dashboard Overview' : 'Dashboard';
     const fallbackHash = `#${slugify(fallbackSection)}`;
     if (ctx.getSection() !== fallbackSection) {

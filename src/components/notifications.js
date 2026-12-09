@@ -12,7 +12,7 @@ import {
   resolveAnnouncementEffectiveRole
 } from '../storage/announcementStorage.js?v=20261209_v23';
 import { getFlaggedAttendanceForStudentCached, getFlaggedAttendanceCache } from '../storage/flaggedAttendanceStorage.js?v=20260922_v1';
-import { navigateToSection } from './navigation.js?v=20261209_v7';
+import { navigateToSection } from './navigation.js?v=20261209_v24';
 
 const $ = (id) => document.getElementById(id);
 const DEFAULT_NOTIFICATIONS = [];

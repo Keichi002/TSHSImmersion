@@ -17,7 +17,7 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261209_v23';
+} from './handlers/studentHandler.js?v=20261209_v24';
 
 import {
   handleTeacherAction,
@@ -53,7 +53,7 @@ import {
   buildSidebarBrand,
   renderNav,
   syncSectionFromHash
-} from './components/navigation.js?v=20261209_v7';
+} from './components/navigation.js?v=20261209_v24';
 
 import {
   initializeNotifications,
@@ -64,7 +64,7 @@ import {
   toggleNotificationDropdown,
   markAllNotificationsRead,
   setNotificationUser
-} from './components/notifications.js?v=20261209_v23';
+} from './components/notifications.js?v=20261209_v24';
 
 import {
   initProfileMenu,

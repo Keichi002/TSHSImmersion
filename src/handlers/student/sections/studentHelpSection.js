@@ -10,6 +10,20 @@ import { sanitizeHTML } from '../../../utils/security.js?v=20261208_v1';
  *  - How to write Daily Journals
  *  - Contact details of the Work Immersion Coordinator
  */
+export function scrollToHelpSection(targetId) {
+  if (typeof document === 'undefined' || !targetId) return false;
+  const target = document.getElementById(String(targetId));
+  if (!target) return false;
+  if (typeof target.scrollIntoView === 'function') {
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  return true;
+}
+
+if (typeof window !== 'undefined') {
+  window.scrollToHelpSection = scrollToHelpSection;
+}
+
 export function renderStudentHelp(ctx = {}) {
   const currentUser = ctx.currentUser || window.currentUser || {};
   const profile = currentUser.config?.sections?.Profile || {};
@@ -29,17 +43,17 @@ export function renderStudentHelp(ctx = {}) {
 
       <!-- Quick Navigation Pills -->
       <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px;">
-        <a href="#wi-overview" style="padding:7px 16px; background:#eff6ff; color:#1d4ed8; border-radius:999px; font-size:14.5px; font-weight:600; text-decoration:none; border:1px solid #bfdbfe;">Program Overview</a>
-        <a href="#wi-rules" style="padding:7px 16px; background:#f0fdf4; color:#15803d; border-radius:999px; font-size:14.5px; font-weight:600; text-decoration:none; border:1px solid #bbf7d0;">School Rules</a>
-        <a href="#wi-timein" style="padding:7px 16px; background:#fffbeb; color:#d97706; border-radius:999px; font-size:14.5px; font-weight:600; text-decoration:none; border:1px solid #fde68a;">Time-In / Time-Out</a>
-        <a href="#wi-journal" style="padding:7px 16px; background:#faf5ff; color:#7c3aed; border-radius:999px; font-size:14.5px; font-weight:600; text-decoration:none; border:1px solid #ddd6fe;">Daily Journal</a>
-        <a href="#wi-contact" style="padding:7px 16px; background:#fff1f2; color:#be123c; border-radius:999px; font-size:14.5px; font-weight:600; text-decoration:none; border:1px solid #fecdd3;">Contact Info</a>
+        <button type="button" data-help-target="wi-overview" onclick="window.scrollToHelpSection && window.scrollToHelpSection('wi-overview')" style="padding:7px 16px; background:#eff6ff; color:#1d4ed8; border-radius:999px; font-size:14.5px; font-weight:600; text-decoration:none; border:1px solid #bfdbfe; cursor:pointer; font-family:inherit;">Program Overview</button>
+        <button type="button" data-help-target="wi-rules" onclick="window.scrollToHelpSection && window.scrollToHelpSection('wi-rules')" style="padding:7px 16px; background:#f0fdf4; color:#15803d; border-radius:999px; font-size:14.5px; font-weight:600; text-decoration:none; border:1px solid #bbf7d0; cursor:pointer; font-family:inherit;">School Rules</button>
+        <button type="button" data-help-target="wi-timein" onclick="window.scrollToHelpSection && window.scrollToHelpSection('wi-timein')" style="padding:7px 16px; background:#fffbeb; color:#d97706; border-radius:999px; font-size:14.5px; font-weight:600; text-decoration:none; border:1px solid #fde68a; cursor:pointer; font-family:inherit;">Time-In / Time-Out</button>
+        <button type="button" data-help-target="wi-journal" onclick="window.scrollToHelpSection && window.scrollToHelpSection('wi-journal')" style="padding:7px 16px; background:#faf5ff; color:#7c3aed; border-radius:999px; font-size:14.5px; font-weight:600; text-decoration:none; border:1px solid #ddd6fe; cursor:pointer; font-family:inherit;">Daily Journal</button>
+        <button type="button" data-help-target="wi-contact" onclick="window.scrollToHelpSection && window.scrollToHelpSection('wi-contact')" style="padding:7px 16px; background:#fff1f2; color:#be123c; border-radius:999px; font-size:14.5px; font-weight:600; text-decoration:none; border:1px solid #fecdd3; cursor:pointer; font-family:inherit;">Contact Info</button>
       </div>
 
       <div style="display:flex; flex-direction:column; gap:20px;">
 
         <!-- 1. Program Overview -->
-        <section id="wi-overview" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:22px 26px; border-left:4px solid #2563eb;">
+        <section id="wi-overview" style="scroll-margin-top:84px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:22px 26px; border-left:4px solid #2563eb;">
           <div style="display:flex; align-items:center; gap:12px; margin-bottom:16px;">
             <div style="width:40px; height:40px; background:#eff6ff; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#2563eb; font-size:18px;">
               <i class="fa-solid fa-book-open"></i>
@@ -70,7 +84,7 @@ export function renderStudentHelp(ctx = {}) {
         </section>
 
         <!-- 2. School Rules -->
-        <section id="wi-rules" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:22px 26px; border-left:4px solid #10b981;">
+        <section id="wi-rules" style="scroll-margin-top:84px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:22px 26px; border-left:4px solid #10b981;">
           <div style="display:flex; align-items:center; gap:12px; margin-bottom:16px;">
             <div style="width:40px; height:40px; background:#f0fdf4; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#10b981; font-size:18px;">
               <i class="fa-solid fa-shield-halved"></i>
@@ -117,7 +131,7 @@ export function renderStudentHelp(ctx = {}) {
         </section>
 
         <!-- 3. How to Time-In / Time-Out -->
-        <section id="wi-timein" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:22px 26px; border-left:4px solid #f59e0b;">
+        <section id="wi-timein" style="scroll-margin-top:84px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:22px 26px; border-left:4px solid #f59e0b;">
           <div style="display:flex; align-items:center; gap:12px; margin-bottom:16px;">
             <div style="width:40px; height:40px; background:#fffbeb; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#d97706; font-size:18px;">
               <i class="fa-solid fa-clock"></i>
@@ -157,7 +171,7 @@ export function renderStudentHelp(ctx = {}) {
         </section>
 
         <!-- 4. How to Write Daily Journals -->
-        <section id="wi-journal" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:22px 26px; border-left:4px solid #7c3aed;">
+        <section id="wi-journal" style="scroll-margin-top:84px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:22px 26px; border-left:4px solid #7c3aed;">
           <div style="display:flex; align-items:center; gap:12px; margin-bottom:16px;">
             <div style="width:40px; height:40px; background:#faf5ff; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#7c3aed; font-size:18px;">
               <i class="fa-solid fa-book-open"></i>
@@ -209,7 +223,7 @@ export function renderStudentHelp(ctx = {}) {
         </section>
 
         <!-- 5. Contact Information -->
-        <section id="wi-contact" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:22px 26px; border-left:4px solid #ef4444;">
+        <section id="wi-contact" style="scroll-margin-top:84px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:22px 26px; border-left:4px solid #ef4444;">
           <div style="display:flex; align-items:center; gap:12px; margin-bottom:16px;">
             <div style="width:40px; height:40px; background:#fff1f2; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#ef4444; font-size:18px;">
               <i class="fa-solid fa-headset"></i>
