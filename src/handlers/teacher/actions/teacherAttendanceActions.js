@@ -35,7 +35,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261209_v45';
+} from '../teacherData.js?v=20261209_v46';
 
 export function initTeacherAttendanceActions() {
 // window.filterTeacherAttendanceTable, window.setTeacherAttendanceFilter, and

@@ -759,14 +759,14 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
   const isStrictMonitor = isMonitorRoleUser(resolvedTeacher);
   const teacherSection = String(resolvedTeacher?.sectionAssignment || resolvedTeacher?.section || resolvedTeacher?.advisorySection || '').trim().toLowerCase();
   const teacherTrack = String(resolvedTeacher?.track || resolvedTeacher?.strand || '').trim().toLowerCase();
-  const teacherQuery = `?teacher_username=${encodeURIComponent(teacherUser)}&teacher_id=${encodeURIComponent(teacherId)}&teacher_name=${encodeURIComponent(teacherName)}&actorUsername=${encodeURIComponent(teacherUser)}&actorRole=${encodeURIComponent(teacherRole)}&actorSubRole=${encodeURIComponent(teacherSubRole)}&actorId=${encodeURIComponent(teacherId)}`;
+  const teacherQuery = `?teacher_username=${encodeURIComponent(teacherUser)}&teacher_id=${encodeURIComponent(teacherId)}&teacher_name=${encodeURIComponent(teacherName)}&actorUsername=${encodeURIComponent(teacherUser)}&actorRole=${encodeURIComponent(teacherRole)}&actorSubRole=${encodeURIComponent(teacherSubRole)}&actorId=${encodeURIComponent(teacherId)}&_t=${now}`;
 
   for (const name of DUMMY_NAMES) {
     delete studentProfiles[name];
   }
 
   // 1. Sync Assigned Students from MySQL for this Teacher / Monitor
-  const pStudents = fetch(getApiEndpoint(`api/students.php${teacherQuery}`)).then(r => r.json()).then(res => {
+  const pStudents = fetch(getApiEndpoint(`api/students.php${teacherQuery}`), { cache: 'no-store', credentials: 'include' }).then(r => r.json()).then(res => {
     if (res.success && Array.isArray(res.data)) {
       let changed = false;
       const dbNames = new Set(res.data.map(s => (s.full_name || s.fullName || '').trim().toLowerCase()).filter(Boolean));

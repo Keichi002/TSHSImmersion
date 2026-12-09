@@ -37,7 +37,7 @@ import {
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames,
   isMonitorRoleUser
-} from '../teacherData.js?v=20261209_v45';
+} from '../teacherData.js?v=20261209_v46';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -48,16 +48,16 @@ import {
 import {
   collectCheckedStudents,
   openTeacherBulkDeleteStudentsModal,
-} from './teacherStudentBulkDelete.js?v=20261209_v45';
+} from './teacherStudentBulkDelete.js?v=20261209_v46';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261209_v45';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261209_v46';
 import {
   showBulkDeployStudentsModal,
   normalizeCompanyMatchKey,
   parseCompanyAssignmentsList,
   syncMonitorSelectForCompany
-} from './teacherStudentBulkDeploy.js?v=20261209_v45';
+} from './teacherStudentBulkDeploy.js?v=20261209_v46';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {
@@ -823,11 +823,14 @@ window.processBulkStudentImport = async function() {
     return;
   }
 
-  const teacherUser = window.__teacherActiveUser?.username || window.__capstoneCurrentUser?.username || 'teacher1';
-  const teacherId = window.__teacherActiveUser?.id || window.__capstoneCurrentUser?.id || 2;
-  const teacherName = window.__teacherActiveUser?.displayName || window.__teacherActiveUser?.fullName || window.__capstoneCurrentUser?.displayName || window.__capstoneCurrentUser?.fullName || 'Mrs. Maria dela Cruz';
-  const teacherRole = (window.__teacherActiveUser?.role || window.__capstoneCurrentUser?.role || 'teacher').toString().toLowerCase();
-  const actorQuery = `actorUsername=${encodeURIComponent(teacherUser)}&actorRole=${encodeURIComponent(teacherRole)}&actorId=${encodeURIComponent(teacherId)}`;
+  let sessionUser = {};
+  try { sessionUser = JSON.parse(sessionStorage.getItem('user') || '{}') || {}; } catch (e) {}
+  const activeTeacher = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || sessionUser || {};
+  const teacherUser = String(activeTeacher.username || '').trim();
+  const teacherId = Number(activeTeacher.id || activeTeacher.userId || activeTeacher.dbId || 0);
+  const teacherName = String(activeTeacher.displayName || activeTeacher.fullName || activeTeacher.full_name || '').trim();
+  const teacherRole = String(activeTeacher.role || 'teacher').toLowerCase();
+  const actorQuery = `actorUsername=${encodeURIComponent(teacherUser)}&actorRole=${encodeURIComponent(teacherRole)}&actorId=${encodeURIComponent(teacherId)}&_t=${Date.now()}`;
 
   const formData = new FormData();
   formData.append('file', file);
@@ -848,6 +851,7 @@ window.processBulkStudentImport = async function() {
     try {
       const response = await fetch(getApiEndpoint(`api/roster-import.php?preview=1&${actorQuery}`), {
         method: 'POST',
+        credentials: 'include',
         body: formData
       });
 
@@ -944,6 +948,7 @@ window.processBulkStudentImport = async function() {
   try {
     const response = await fetch(getApiEndpoint(`api/roster-import.php?${actorQuery}`), {
       method: 'POST',
+      credentials: 'include',
       body: formData
     });
 
@@ -951,28 +956,32 @@ window.processBulkStudentImport = async function() {
 
     if (json && json.success) {
       const d = json.data || {};
-      const importedList = (Array.isArray(d.importedRows) && d.importedRows.length > 0)
-        ? d.importedRows
-        : (Array.isArray(window.__teacherBulkPreviewRows) ? window.__teacherBulkPreviewRows : []);
+      const importedList = Array.isArray(d.importedRows) ? d.importedRows : [];
       if (importedList.length > 0) {
-        cacheImportedRosterStudents(importedList, teacherUser, { username: teacherUser, id: teacherId, displayName: teacherName }); window.dispatchEvent(new CustomEvent('teacher-data-updated')); if (typeof window.renderWorkspace === 'function') { window.renderWorkspace(); }
+        cacheImportedRosterStudents(importedList, teacherUser, { username: teacherUser, id: teacherId, displayName: teacherName });
+        window.dispatchEvent(new CustomEvent('teacher-data-updated'));
+        if (typeof window.renderWorkspace === 'function') {
+          window.renderWorkspace();
+        }
       }
       window.__teacherBulkPreviewRows = [];
-      const summaryMsg = `Successfully imported: ${d.added || 0} added, ${d.updated || 0} updated, ${d.skipped || 0} skipped.`;
-      showToast(summaryMsg, 'success');
+      window.__teacherBulkPreviewMode = false;
+      const firstSkipReason = Array.isArray(d.skippedRows) && d.skippedRows[0]?.reason ? ` (${d.skippedRows[0].reason})` : '';
+      const summaryMsg = `Successfully imported: ${d.added || 0} added, ${d.updated || 0} updated, ${d.skipped || 0} skipped.${firstSkipReason}`;
+      showToast(summaryMsg, (d.added > 0 || d.updated > 0) ? 'success' : 'warning');
 
       if (resultDiv) {
         resultDiv.style.display = 'block';
-        resultDiv.style.background = '#f0fdf4';
-        resultDiv.style.border = '1px solid #bbf7d0';
-        resultDiv.style.color = '#166534';
-        resultDiv.innerHTML = `<i class="fa-solid fa-circle-check"></i> <strong>Import Complete:</strong> ${summaryMsg}`;
+        resultDiv.style.background = (d.added > 0 || d.updated > 0) ? '#f0fdf4' : '#fffbeb';
+        resultDiv.style.border = (d.added > 0 || d.updated > 0) ? '1px solid #bbf7d0' : '1px solid #fde68a';
+        resultDiv.style.color = (d.added > 0 || d.updated > 0) ? '#166534' : '#92400e';
+        resultDiv.innerHTML = `<i class="fa-solid fa-circle-check"></i> <strong>Import Complete:</strong> ${sanitizeHTML(summaryMsg)}`;
       }
 
       setTimeout(async () => {
         closeModal();
         try {
-          await syncTeacherDataFromDatabase(window.__teacherActiveUser || window.__capstoneCurrentUser, true);
+          await syncTeacherDataFromDatabase(activeTeacher, true);
         } catch (e) {}
         window.dispatchEvent(new CustomEvent('teacher-data-updated'));
         if (typeof window.renderWorkspace === 'function') {
