@@ -2,7 +2,7 @@ import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generate
 import { studentProfiles } from '../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../storage/fileStorage.js?v=20260921_v2';
-import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261209_v44';
+import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261209_v45';
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
@@ -44,9 +44,9 @@ import {
   isStudentAssignedToOtherMonitor,
   getTeacherStudentRenderedHours,
   isMonitorRoleUser
-} from './teacherData.js?v=20261209_v44';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261209_v44';
-import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261208_v14';
+} from './teacherData.js?v=20261209_v45';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261209_v45';
+import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261209_v45';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v36';
 import {
@@ -60,9 +60,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261209_v44';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261209_v44';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261209_v44';
+} from './actions/teacherStudentBulkDelete.js?v=20261209_v45';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261209_v45';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261209_v45';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,
@@ -2677,22 +2677,26 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         }).catch(() => {});
       }
 
+      const curUserId = String(currentUser?.id || currentUser?.dbId || '');
       if (
         typeof window !== 'undefined' &&
         (!window.__teacherMoaState ||
           window.__teacherMoaState.username !== curUsername ||
+          window.__teacherMoaState.userId !== curUserId ||
           window.__teacherMoaState.role !== curRole ||
           (!window.__teacherMoaState.loading &&
             (!window.__teacherMoaState.syncedAt || (nowMs - window.__teacherMoaState.syncedAt) > 10000)))
       ) {
         const isFirstLoad = !window.__teacherMoaState ||
           window.__teacherMoaState.username !== curUsername ||
+          window.__teacherMoaState.userId !== curUserId ||
           window.__teacherMoaState.role !== curRole;
         const prevState = isFirstLoad ? null : window.__teacherMoaState;
         window.__teacherMoaState = prevState
           ? { ...prevState, loading: true }
           : {
               username: curUsername,
+              userId: curUserId,
               role: curRole,
               loading: true,
               loaded: false,
@@ -2716,6 +2720,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           .then((data) => {
             window.__teacherMoaState = {
               username: curUsername,
+              userId: curUserId,
               role: curRole,
               loading: false,
               loaded: true,
@@ -11186,6 +11191,7 @@ window.refreshTeacherMoaData = async function() {
     if (moaData) {
       window.__teacherMoaState = {
         username: String(user?.username || ''),
+        userId: String(user?.id || user?.dbId || ''),
         role: String(user?.role || ''),
         loading: false,
         loaded: true,

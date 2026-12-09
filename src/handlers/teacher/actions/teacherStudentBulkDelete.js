@@ -2,8 +2,8 @@ import { openModal, closeModal, sanitizeHTML, showToast } from '../../../utils/s
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../../storage/connectivityMonitor.js?v=20260921_v2';
-import { syncTeacherDataFromDatabase } from '../teacherData.js?v=20261209_v44';
-import { purgeLocalStudentCaches } from '../../../utils/studentBulkCleanup.js?v=20261209_v44';
+import { syncTeacherDataFromDatabase } from '../teacherData.js?v=20261209_v45';
+import { purgeLocalStudentCaches } from '../../../utils/studentBulkCleanup.js?v=20261209_v45';
 
 export function collectCheckedStudents(selector) {
   if (typeof document === 'undefined') return [];

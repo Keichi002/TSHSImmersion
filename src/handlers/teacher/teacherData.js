@@ -3,7 +3,7 @@ import { openModal, closeModal, sanitizeHTML, showToast, confirmAction } from '.
 import { studentProfiles } from '../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../storage/fileStorage.js?v=20260921_v2';
-import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261209_v44';
+import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261209_v45';
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
@@ -1196,19 +1196,24 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
     }
   }).catch(() => {});
 
-    // 8. Sync Custom Teacher Activities from MySQL
-  const actQs = new URLSearchParams({ include_hidden: '1' });
+    // 8. Sync Custom Teacher Activities from MySQL (scoped per teacher username + ID)
+  const actQs = new URLSearchParams({ include_hidden: '1', _t: String(Date.now()) });
   if (teacherUser) actQs.set('actorUsername', teacherUser);
   if (resolvedTeacher?.role) actQs.set('actorRole', resolvedTeacher.role);
   if (teacherId) actQs.set('actorId', String(teacherId));
-  const pCustomActs = fetch(getApiEndpoint(`api/teacher-activities.php?${actQs.toString()}`)).then(r => r.json()).then(res => {
+  const scopedActKey = (teacherUser || teacherId)
+    ? `teacher_custom_activities_list_${String(teacherUser || 'user').trim().toLowerCase()}_${String(teacherId || 0).trim()}`
+    : '';
+  try { localStorage.removeItem('teacher_custom_activities_list'); } catch (e) {}
+  const pCustomActs = fetch(getApiEndpoint(`api/teacher-activities.php?${actQs.toString()}`), { credentials: 'include' }).then(r => r.json()).then(res => {
+    if (!scopedActKey) return;
     if (res && res.success && Array.isArray(res.data?.activities)) {
       try {
-        localStorage.setItem('teacher_custom_activities_list', JSON.stringify(res.data.activities));
+        localStorage.setItem(scopedActKey, JSON.stringify(res.data.activities));
       } catch (e) {}
-    } else {
+    } else if (res && res.success) {
       try {
-        localStorage.setItem('teacher_custom_activities_list', JSON.stringify([]));
+        localStorage.setItem(scopedActKey, JSON.stringify([]));
       } catch (e) {}
     }
   }).catch(() => {});

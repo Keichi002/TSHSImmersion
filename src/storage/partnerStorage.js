@@ -218,6 +218,9 @@ export async function deletePartner(id, currentUser) {
     });
     if (json && json.success) {
       invalidatePartnersCache();
+      if (typeof window !== 'undefined') {
+        window.__teacherMoaState = null;
+      }
       const partners = getPartners().filter((p) => String(p.id) !== String(id));
       persistPartners(partners);
       return true;

@@ -2,8 +2,8 @@ import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generate
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../../storage/fileStorage.js?v=20260921_v2';
-import { createUser, deleteUser } from '../../../storage/userStorage.js?v=20261209_v44';
-import { purgeLocalStudentCaches } from '../../../utils/studentBulkCleanup.js?v=20261209_v44';
+import { createUser, deleteUser } from '../../../storage/userStorage.js?v=20261209_v45';
+import { purgeLocalStudentCaches } from '../../../utils/studentBulkCleanup.js?v=20261209_v45';
 import { validateTeacherStudentPayload } from '../../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260921_v2';
@@ -37,7 +37,7 @@ import {
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames,
   isMonitorRoleUser
-} from '../teacherData.js?v=20261209_v44';
+} from '../teacherData.js?v=20261209_v45';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -48,16 +48,16 @@ import {
 import {
   collectCheckedStudents,
   openTeacherBulkDeleteStudentsModal,
-} from './teacherStudentBulkDelete.js?v=20261209_v44';
+} from './teacherStudentBulkDelete.js?v=20261209_v45';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261209_v44';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261209_v45';
 import {
   showBulkDeployStudentsModal,
   normalizeCompanyMatchKey,
   parseCompanyAssignmentsList,
   syncMonitorSelectForCompany
-} from './teacherStudentBulkDeploy.js?v=20261209_v44';
+} from './teacherStudentBulkDeploy.js?v=20261209_v45';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {

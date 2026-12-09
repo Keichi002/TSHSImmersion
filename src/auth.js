@@ -1,6 +1,6 @@
 import { ensureSchemaVersion } from './storage/localStore.js?v=20261207_v1';
 import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
-import { purgeLocalStudentCaches } from './utils/studentBulkCleanup.js?v=20261209_v44';
+import { purgeLocalStudentCaches } from './utils/studentBulkCleanup.js?v=20261209_v45';
 
 (function () {
   ensureSchemaVersion();

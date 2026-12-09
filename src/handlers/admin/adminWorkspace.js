@@ -1,9 +1,9 @@
 import { openModal, closeModal } from '../../utils/security.js?v=20261209_v32';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../utils/icons.js';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261209_v44';
-import { getAllUsers } from '../../storage/userStorage.js?v=20261209_v44';
-import { getAllPartners } from '../../storage/partnerStorage.js?v=20261208_v14';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261209_v45';
+import { getAllUsers } from '../../storage/userStorage.js?v=20261209_v45';
+import { getAllPartners } from '../../storage/partnerStorage.js?v=20261209_v45';
 import { getAllTracks } from '../../storage/trackStorage.js';
 import { getAllAuditLogs } from '../../storage/auditStorage.js';
 import { getAllAcademicRecords, getCachedAcademicRecords } from '../../storage/academicStorage.js?v=20261208_v4';
