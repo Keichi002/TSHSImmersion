@@ -81,10 +81,7 @@ function getStudentPortfolioExportLockMissing(portfolioData = {}, user = null) {
   if (!hasEval) {
     missing.push('Performance Evaluation (Supervisor & Teacher grade)');
   }
-  const refText = String(portfolioData?.reflection?.text || window.__studentReflectionDraft || window.__studentReflectionText || '').trim();
-  if (refText.length < 50) {
-    missing.push('Student Reflection Essay');
-  }
+
   return missing;
 }
 

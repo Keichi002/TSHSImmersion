@@ -2507,8 +2507,7 @@ export async function exportDigitalPortfolio() {
     const fg = Number(portfolioData?.finalGrade?.final_grade ?? window.studentLiveEvaluation?.finalGrade ?? 0) || 0;
     const eg = String(portfolioData?.summary?.evaluationGrade || '').trim().toLowerCase();
     if (!(fg > 0 || (eg !== '' && eg !== 'pending'))) missing.push('Performance Evaluation');
-    const ref = String(portfolioData?.reflection?.text || window.__studentReflectionDraft || window.__studentReflectionText || '').trim();
-    if (ref.length < 50) missing.push('Student Reflection Essay');
+
     if (missing.length > 0) {
       if (printWindow && !printWindow.closed) printWindow.close();
       showToast(`Portfolio export is locked until all requirements are completed: ${missing.join(', ')}.`, 'warning');

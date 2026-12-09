@@ -17,7 +17,7 @@ import { formatDate, formatTime, round } from '../studentHelpers.js?v=20261209_v
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261209_v32';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { generatePortfolioPdf, generateDtrPdf, generateOfficialPortfolioHtml } from '../../../storage/portfolioStorage.js?v=20261208_v3';
-import '../actions/studentPortfolioActions.js?v=20261209_v39';
+import '../actions/studentPortfolioActions.js?v=20261209_v42';
 
 const DEPED_ACTIVITIES_MAP = {
   1: 'The Worker',
@@ -458,7 +458,7 @@ function renderOverviewTab(data, currentUser) {
             <span style="font-size:13px; text-transform:uppercase; color:#64748b; font-weight:700; letter-spacing:0.4px;">Readiness Audit</span>
             <span class="student-badge ${completeness.percent >= 100 ? 'student-badge-success' : 'student-badge-primary'}">${completeness.percent || 0}%</span>
           </div>
-          <div style="font-size:22px; font-weight:800; color:#0f172a; margin-bottom:6px;">${completeness.completedCount || 0} of 5 Pillars</div>
+          <div style="font-size:22px; font-weight:800; color:#0f172a; margin-bottom:6px;">${Math.min(4, completeness.completedCount || 0)} of 4 Pillars</div>
           <p style="margin:0 0 8px 0; font-size:13.5px; color:#64748b;">Requirements satisfied for graduation clearance.</p>
           <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px; color:#2563eb; font-weight:600;">
             <span>Generate &amp; Download PDF</span>
@@ -1036,14 +1036,13 @@ function renderReflectionTab(data) {
 function renderChecklistTab(data) {
   const completeness = data.completeness || {};
   const pillars = completeness.pillars || {};
-  const completedCount = completeness.completedCount !== undefined ? completeness.completedCount : 0;
-  const percent = completeness.percent !== undefined ? completeness.percent : Math.round((completedCount / 5) * 100);
-
   const p1 = pillars.docs || { status: 'APPROVED', complete: true };
   const p2 = pillars.attendance || { status: '80/80 HOURS', complete: true };
   const p3 = pillars.journals || { status: '10 VERIFIED', complete: true };
   const p4 = pillars.evaluation || { status: '94.5%', complete: true };
-  const p5 = pillars.reflection || { status: 'READY', complete: true };
+  const p5 = pillars.reflection || { status: 'OPTIONAL', complete: false };
+  const completedCount = (p1.complete ? 1 : 0) + (p2.complete ? 1 : 0) + (p3.complete ? 1 : 0) + (p4.complete ? 1 : 0);
+  const percent = Math.round((completedCount / 4) * 100);
 
   return `
     <div style="display:flex; flex-direction:column; gap:20px;">
@@ -1056,7 +1055,7 @@ function renderChecklistTab(data) {
               Portfolio Completeness Audit
             </h4>
             <p style="margin:4px 0 0 0; font-size:15px; color:#93c5fd;">
-              ${completedCount} of 5 core immersion pillars completed
+              ${completedCount} of 4 core immersion pillars completed
             </p>
           </div>
           <div style="font-size:36px; font-weight:900; color:#f97316;">
@@ -1256,7 +1255,8 @@ function renderGenerateTab(data) {
   const completeness = data.completeness || {};
   const pillars = completeness.pillars || {};
 
-  const isComplete = completeness.canDownloadPdf || (completeness.percent >= 100);
+  const coreDone = Boolean(pillars.docs?.complete) && Boolean(pillars.attendance?.complete) && Boolean(pillars.journals?.complete) && Boolean(pillars.evaluation?.complete);
+  const isComplete = coreDone || completeness.canDownloadPdf;
   const studentName = profile.fullName || '';
   const lrn = profile.lrn || 'N/A';
   const strand = profile.strand || profile.track || 'N/A';
@@ -1269,7 +1269,7 @@ function renderGenerateTab(data) {
   if (!pillars.attendance?.complete) missingItems.push({ label: 'Attendance Target (80 Hours required)', action: () => window.switchStudentPortfolioTab('dtr') });
   if (!pillars.journals?.complete) missingItems.push({ label: 'Accomplishment Reports (10 Days recorded required)', action: () => window.switchStudentPortfolioTab('accomplishments') });
   if (!pillars.evaluation?.complete) missingItems.push({ label: 'Performance Evaluation (Teacher & Supervisor evaluation required)', action: () => window.switchStudentPortfolioTab('checklist') });
-  if (!pillars.reflection?.complete) missingItems.push({ label: 'Reflection Essay (Minimum 100 words required)', action: () => window.switchStudentPortfolioTab('reflection') });
+
 
   return `
     <div style="display:flex; flex-direction:column; gap:20px;">
@@ -1317,7 +1317,7 @@ function renderGenerateTab(data) {
               <i class="fa-solid fa-triangle-exclamation text-amber-600"></i> Portfolio Completeness Incomplete (${completeness.percent || 0}%)
             </div>
             <p style="margin:0 0 12px 0; font-size:14.5px; color:#78350f;">
-              Official DepEd Portfolio PDF compilation unlocks only after all 5 pillars reach 100% completion. Please complete the following requirements:
+              Official DepEd Portfolio PDF compilation unlocks only after all 4 core immersion pillars reach 100% completion. Please complete the following requirements:
             </p>
             <ul style="margin:0; padding-left:20px; font-size:14px; color:#92400e; line-height:1.6;">
               ${missingItems.map(item => `<li><strong>${sanitizeHTML(item.label)}</strong></li>`).join('')}
@@ -1326,7 +1326,7 @@ function renderGenerateTab(data) {
         ` : `
           <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:10px; padding:16px 20px; margin-bottom:24px;">
             <div style="display:flex; align-items:center; gap:8px; font-weight:800; font-size:15.5px; color:#166534;">
-              <i class="fa-solid fa-circle-check text-green-600"></i> All 5 Core Immersion Pillars 100% Certified!
+              <i class="fa-solid fa-circle-check text-green-600"></i> All 4 Core Immersion Pillars 100% Certified!
             </div>
             <p style="margin:4px 0 0 0; font-size:14.5px; color:#15803d;">
               Your portfolio is complete and approved for graduation clearance. You can generate and download your official PDF copy below.
@@ -1338,7 +1338,7 @@ function renderGenerateTab(data) {
           <button type="button" 
                   class="btn" 
                   id="btnDownloadOfficialPortfolioPdf"
-                  ${isComplete ? 'onclick="window.downloadOfficialPortfolioPdf(this)"' : 'disabled aria-disabled="true" title="Complete all 5 core immersion pillars to unlock"'}
+                  ${isComplete ? 'onclick="window.downloadOfficialPortfolioPdf(this)"' : 'disabled aria-disabled="true" title="Complete all 4 core immersion pillars to unlock"'}
                   style="background:${isComplete ? '#1e3a5f' : '#94a3b8'}; color:#ffffff; padding:11px 22px; font-size:15.5px; font-weight:700; border-radius:8px; border:none; cursor:${isComplete ? 'pointer' : 'not-allowed'}; opacity:${isComplete ? '1' : '0.65'}; display:inline-flex; align-items:center; gap:8px;">
             <i class="fa-solid ${isComplete ? 'fa-file-arrow-down' : 'fa-lock'}"></i> Download Official DepEd Portfolio (PDF)
           </button>
@@ -1346,7 +1346,7 @@ function renderGenerateTab(data) {
           <button type="button" 
                   class="btn btn-outline" 
                   id="btnPrintExportFullPortfolio"
-                  ${isComplete ? 'onclick="window.exportDigitalPortfolio()"' : 'disabled aria-disabled="true" title="Complete all 5 core immersion pillars to unlock"'}
+                  ${isComplete ? 'onclick="window.exportDigitalPortfolio()"' : 'disabled aria-disabled="true" title="Complete all 4 core immersion pillars to unlock"'}
                   style="padding:11px 22px; font-size:15.5px; font-weight:700; border-radius:8px; cursor:${isComplete ? 'pointer' : 'not-allowed'}; opacity:${isComplete ? '1' : '0.65'}; display:inline-flex; align-items:center; gap:8px;">
             <i class="fa-solid ${isComplete ? 'fa-print' : 'fa-lock'}"></i> Print / Export Full Portfolio Record
           </button>
@@ -1846,7 +1846,7 @@ window.downloadOfficialPortfolioPdf = async function(triggerBtn = null) {
     return window.__downloadOfficialPortfolioPdfAction(triggerBtn);
   }
   try {
-    await import('../actions/studentPortfolioActions.js?v=20261209_v39');
+    await import('../actions/studentPortfolioActions.js?v=20261209_v42');
     if (typeof window.downloadOfficialPortfolioPdf === 'function') {
       return window.downloadOfficialPortfolioPdf(triggerBtn);
     }
@@ -1985,8 +1985,7 @@ export async function exportDigitalPortfolio() {
     const fg = Number(portfolioData?.finalGrade?.final_grade ?? window.studentLiveEvaluation?.finalGrade ?? 0) || 0;
     const eg = String(portfolioData?.summary?.evaluationGrade || '').trim().toLowerCase();
     if (!(fg > 0 || (eg !== '' && eg !== 'pending'))) missing.push('Performance Evaluation');
-    const ref = String(portfolioData?.reflection?.text || window.__studentReflectionDraft || window.__studentReflectionText || '').trim();
-    if (ref.length < 50) missing.push('Student Reflection Essay');
+
     if (missing.length > 0) {
       if (printWindow && !printWindow.closed) printWindow.close();
       showToast(`Portfolio export is locked until all requirements are completed: ${missing.join(', ')}.`, 'warning');
