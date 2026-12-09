@@ -18,7 +18,7 @@ import {
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack,
   openAcademicStudentsModal, printAcademicAdvisoryList
 } from './adminModals.js?v=20261209_v29';
-import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261209_v29';
+import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261209_v30';
 import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261209_v29';
 import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261209_v29';
 import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261209_v29';

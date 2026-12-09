@@ -1136,6 +1136,7 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
       genPassBtn.addEventListener('click', () => {
         const generatedPassword = generateComplexPassword();
         passInput.value = generatedPassword;
+        passInput.dataset.userEdited = '1';
         passInput.type = 'text';
         if (togglePassBtn) togglePassBtn.innerHTML = '<i class="fa-solid fa-eye-slash"></i>';
         showToast(`Generated password: ${generatedPassword}`, 'info');

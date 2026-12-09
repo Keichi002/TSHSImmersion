@@ -44,15 +44,15 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
     if (e && e.preventDefault) e.preventDefault();
     if (e && e.stopPropagation) e.stopPropagation();
 
-    var usernameInput = document.getElementById('username');
-    var passwordInput = document.getElementById('password') || document.getElementById('pin');
-    var loginMessage = document.getElementById('loginMessage');
     var loginForm = document.getElementById('loginForm');
+    var usernameInput = (loginForm && (loginForm.querySelector('#username') || loginForm.querySelector('input[name="username"]'))) || document.getElementById('username');
+    var passwordInput = (loginForm && (loginForm.querySelector('#password') || loginForm.querySelector('#pin') || loginForm.querySelector('input[name="password"]'))) || document.getElementById('password') || document.getElementById('pin');
+    var loginMessage = document.getElementById('loginMessage');
     var loginBtn = loginForm ? loginForm.querySelector('button[type="submit"]') : null;
     var originalBtnHTML = loginBtn ? loginBtn.innerHTML : 'Sign In';
 
-    var username = String(usernameInput && usernameInput.value ? usernameInput.value : '').trim();
-    var password = String(passwordInput && passwordInput.value ? passwordInput.value : '');
+    var username = String(usernameInput && usernameInput.value ? usernameInput.value : '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+    var password = String(passwordInput && passwordInput.value ? passwordInput.value : '').replace(/[\u200B-\u200D\uFEFF]/g, '');
 
     if (!validUsername(username)) {
       if (loginMessage) {
