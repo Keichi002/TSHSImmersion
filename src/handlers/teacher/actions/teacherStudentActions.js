@@ -2,8 +2,8 @@ import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generate
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../../storage/fileStorage.js?v=20260921_v2';
-import { createUser, deleteUser } from '../../../storage/userStorage.js?v=20261209_v44';
-import { purgeLocalStudentCaches } from '../../../utils/studentBulkCleanup.js?v=20261209_v44';
+import { createUser, deleteUser } from '../../../storage/userStorage.js?v=20261209_v33';
+import { purgeLocalStudentCaches } from '../../../utils/studentBulkCleanup.js';
 import { validateTeacherStudentPayload } from '../../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260921_v2';
@@ -37,7 +37,7 @@ import {
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames,
   isMonitorRoleUser
-} from '../teacherData.js?v=20261209_v44';
+} from '../teacherData.js?v=20261209_v38';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -48,16 +48,16 @@ import {
 import {
   collectCheckedStudents,
   openTeacherBulkDeleteStudentsModal,
-} from './teacherStudentBulkDelete.js?v=20261209_v44';
+} from './teacherStudentBulkDelete.js?v=20261209_v38';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261209_v44';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261209_v38';
 import {
   showBulkDeployStudentsModal,
   normalizeCompanyMatchKey,
   parseCompanyAssignmentsList,
   syncMonitorSelectForCompany
-} from './teacherStudentBulkDeploy.js?v=20261209_v44';
+} from './teacherStudentBulkDeploy.js?v=20261209_v38';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {
@@ -2822,260 +2822,6 @@ window.submitTeacherCompanyAssignment = async function(studentId, studentName) {
     if (submitBtn) {
       submitBtn.disabled = false;
       submitBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Confirm Placement';
-    }
-  }
-};
-
-window.openTeacherReassignAdviserModal = async function(explicitNames = null) {
-  let activeTeacher = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || null;
-  if (!activeTeacher) {
-    try { activeTeacher = JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (e) { activeTeacher = {}; }
-  }
-  if (isMonitorRoleUser(activeTeacher)) {
-    showToast('Only teacher advisers can reassign students to another adviser.', 'warning');
-    return;
-  }
-
-  let targetNames = [];
-  if (Array.isArray(explicitNames)) {
-    targetNames = explicitNames.map(n => String(n || '').trim()).filter(Boolean);
-  } else if (typeof explicitNames === 'string' && explicitNames.trim()) {
-    targetNames = [explicitNames.trim()];
-  } else if (typeof document !== 'undefined') {
-    const checked = Array.from(document.querySelectorAll('#teacherMasterRosterTableBody .teacher-master-student-cb:checked, input.teacher-master-student-cb:checked, input.teacher-student-checkbox:checked'));
-    targetNames = Array.from(new Set(checked.map(cb => String(cb.getAttribute('data-student-name') || cb.value || '').trim()).filter(Boolean)));
-  }
-
-  if (!targetNames.length) {
-    showToast('Please select at least one student to reassign.', 'warning');
-    return;
-  }
-
-  const selfId = Number(activeTeacher?.id || activeTeacher?.userId || activeTeacher?.dbId || 0);
-  const selfUser = String(activeTeacher?.username || '').trim().toLowerCase();
-  const selfName = String(activeTeacher?.displayName || activeTeacher?.fullName || activeTeacher?.full_name || '').trim().toLowerCase();
-
-  let advisers = [];
-  try {
-    const authQs = `actorUsername=${encodeURIComponent(activeTeacher?.username || '')}&actorRole=${encodeURIComponent(activeTeacher?.role || 'teacher')}`;
-    const res = await fetch(getApiEndpoint(`api/users.php?role=teacher,adviser&status=active&${authQs}`), { credentials: 'include' });
-    const json = await res.json().catch(() => null);
-    if (json && json.success && Array.isArray(json.data)) {
-      advisers = json.data;
-    }
-  } catch (e) {}
-
-  if (!advisers.length) {
-    try {
-      const cached = JSON.parse(localStorage.getItem('capstone_users') || '[]');
-      if (Array.isArray(cached)) advisers = cached;
-    } catch (e) {}
-  }
-
-  const eligibleAdvisers = advisers.filter((u) => {
-    if (!u || typeof u !== 'object') return false;
-    const role = String(u.role || '').trim().toLowerCase();
-    const subRole = String(u.subRole || u.sub_role || '').trim().toLowerCase();
-    const st = String(u.status || 'active').trim().toLowerCase();
-    if (st !== 'active') return false;
-    if (!['teacher', 'adviser', 'teacher_adviser', 'teacher adviser'].includes(role) || subRole === 'monitor') return false;
-    const uid = Number(u.id || u.userId || 0);
-    const uname = String(u.username || '').trim().toLowerCase();
-    const fname = String(u.fullName || u.full_name || '').trim().toLowerCase();
-    if ((selfId > 0 && uid === selfId) || (selfUser && uname === selfUser) || (!selfId && !selfUser && selfName && fname === selfName)) {
-      return false;
-    }
-    return true;
-  });
-
-  const payloadStudents = targetNames.map((name) => {
-    const entry = studentProfiles[name] || {};
-    const prof = entry.profile || {};
-    return {
-      id: prof.id || prof.studentId || 0,
-      userId: prof.userId || 0,
-      fullName: prof.fullName || name,
-      lrn: prof.lrn || '',
-      username: entry.portalAccount?.username || prof.portalUsername || ''
-    };
-  });
-  window.__pendingReassignAdviserStudents = payloadStudents;
-
-  const isSingle = payloadStudents.length === 1;
-  const studentListHtml = isSingle
-    ? `<div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
-        <div>
-          <strong style="font-size:15px; color:#0f172a; display:block;">${sanitizeHTML(payloadStudents[0].fullName)}</strong>
-          <span style="font-size:13px; color:#64748b;">${payloadStudents[0].lrn ? `LRN: ${sanitizeHTML(payloadStudents[0].lrn)}` : 'Student Intern'}</span>
-        </div>
-        <span class="teacher-badge info" style="font-size:12px;">1 Student</span>
-      </div>`
-    : `<div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <strong style="font-size:14px; color:#0f172a;">Selected Students</strong>
-          <span class="teacher-badge info" style="font-size:12px;">${payloadStudents.length} Students</span>
-        </div>
-        <div style="max-height:140px; overflow-y:auto; display:flex; flex-direction:column; gap:4px; font-size:13.5px; color:#334155;">
-          ${payloadStudents.map((s, idx) => `<div>${idx + 1}. <strong>${sanitizeHTML(s.fullName)}</strong>${s.lrn ? ` <span style="color:#64748b;">(${sanitizeHTML(s.lrn)})</span>` : ''}</div>`).join('')}
-        </div>
-      </div>`;
-
-  const optionsHtml = eligibleAdvisers.length
-    ? eligibleAdvisers.map((adv) => {
-        const advName = adv.fullName || adv.full_name || adv.username || 'Teacher Adviser';
-        const metaParts = [adv.track || adv.strand || '', adv.sectionAssignment || adv.section || ''].filter(Boolean);
-        const label = metaParts.length ? `${advName} (${metaParts.join(' - ')})` : `${advName} (@${adv.username})`;
-        return `<option value="${Number(adv.id) || ''}" data-username="${sanitizeHTML(adv.username || '')}" data-name="${sanitizeHTML(advName)}">${sanitizeHTML(label)}</option>`;
-      }).join('')
-    : '';
-
-  openModal(isSingle ? `Reassign Adviser — ${payloadStudents[0].fullName}` : `Reassign ${payloadStudents.length} Students to Another Adviser`, `
-    <form id="teacherReassignAdviserForm" onsubmit="window.submitTeacherReassignAdviser(event)" style="display:flex; flex-direction:column; gap:16px; padding:4px 2px;">
-      <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px 14px; display:flex; align-items:flex-start; gap:10px;">
-        <i class="fa-solid fa-people-arrows" style="color:#2563eb; font-size:18px; margin-top:2px;"></i>
-        <p style="margin:0; font-size:13.5px; color:#1e3a8a; line-height:1.45;">
-          Transferring ${isSingle ? 'this student' : 'these students'} moves their roster entry, submitted documents, and DTR records to the newly selected Teacher Adviser. Once all students are reassigned, an administrator can safely delete an adviser account if needed.
-        </p>
-      </div>
-
-      ${studentListHtml}
-
-      <div style="display:flex; flex-direction:column; gap:6px;">
-        <label for="teacherReassignAdviserSelect" style="font-size:14px; font-weight:700; color:#1e293b;">
-          New Teacher Adviser <span style="color:#dc2626;">*</span>
-        </label>
-        <select id="teacherReassignAdviserSelect" class="form-input" required ${eligibleAdvisers.length ? '' : 'disabled'} style="padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:14.5px;">
-          ${eligibleAdvisers.length
-            ? `<option value="" disabled selected>-- Select Target Teacher Adviser --</option>${optionsHtml}`
-            : '<option value="" disabled selected>-- No other active Teacher Advisers available --</option>'}
-        </select>
-        ${!eligibleAdvisers.length ? '<span style="font-size:12.5px; color:#dc2626;">Ask an administrator to create or activate another Teacher Adviser account first.</span>' : ''}
-      </div>
-
-      <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:10px; border-top:1px solid #e2e8f0;">
-        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-        <button type="submit" id="teacherConfirmReassignAdviserBtn" class="btn btn-primary" ${eligibleAdvisers.length ? '' : 'disabled'} style="display:inline-flex; align-items:center; gap:6px; font-weight:700;">
-          <i class="fa-solid fa-people-arrows"></i> Confirm Reassignment
-        </button>
-      </div>
-    </form>
-  `);
-};
-
-window.submitTeacherReassignAdviser = async function(event) {
-  if (event && event.preventDefault) event.preventDefault();
-  const selectEl = document.getElementById('teacherReassignAdviserSelect');
-  const submitBtn = document.getElementById('teacherConfirmReassignAdviserBtn');
-  const students = Array.isArray(window.__pendingReassignAdviserStudents) ? window.__pendingReassignAdviserStudents : [];
-  if (!selectEl || !selectEl.value || !students.length) {
-    showToast('Please select a target Teacher Adviser.', 'warning');
-    return;
-  }
-
-  const chosenOpt = selectEl.options[selectEl.selectedIndex];
-  const targetAdviserId = Number(selectEl.value) || 0;
-  const targetAdviserUsername = chosenOpt?.getAttribute('data-username') || '';
-  const targetAdviserName = chosenOpt?.getAttribute('data-name') || chosenOpt?.textContent || 'New Adviser';
-
-  let activeTeacher = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || null;
-  if (!activeTeacher) {
-    try { activeTeacher = JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (e) { activeTeacher = {}; }
-  }
-
-  if (submitBtn) {
-    submitBtn.disabled = true;
-    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Reassigning...';
-  }
-
-  try {
-    const res = await fetch(getApiEndpoint('api/students.php'), {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'reassign_adviser',
-        students,
-        targetAdviserId,
-        targetAdviserUsername,
-        actorUsername: activeTeacher?.username || '',
-        actorRole: activeTeacher?.role || 'teacher',
-        actorId: activeTeacher?.id || activeTeacher?.userId || null
-      })
-    });
-    const json = await res.json().catch(() => null);
-    if (!res.ok || !json || !json.success) {
-      throw new Error(json?.error || `Failed to reassign adviser (HTTP ${res.status}).`);
-    }
-
-    const movedNamesLower = new Set(students.map(s => String(s.fullName || '').trim().toLowerCase()).filter(Boolean));
-    for (const key of Object.keys(studentProfiles)) {
-      if (movedNamesLower.has(String(key || '').trim().toLowerCase())) {
-        delete studentProfiles[key];
-      }
-    }
-
-    const teacherUserKey = String(activeTeacher?.username || '').trim().toLowerCase();
-    if (teacherUserKey) {
-      try {
-        const cacheKey = `capstone_teacher_synced_students_${teacherUserKey}`;
-        const cachedObj = JSON.parse(localStorage.getItem(cacheKey) || '{}');
-        if (cachedObj && typeof cachedObj === 'object') {
-          for (const k of Object.keys(cachedObj)) {
-            if (movedNamesLower.has(String(k || '').trim().toLowerCase())) {
-              delete cachedObj[k];
-            }
-          }
-          localStorage.setItem(cacheKey, JSON.stringify(cachedObj));
-        }
-      } catch (e) {}
-    }
-
-    try {
-      const cachedUsers = JSON.parse(localStorage.getItem('capstone_users') || '[]');
-      if (Array.isArray(cachedUsers)) {
-        let changed = false;
-        const newSec = json.data?.targetAdviser?.section || '';
-        cachedUsers.forEach((u) => {
-          const fn = String(u.fullName || u.full_name || '').trim().toLowerCase();
-          if (movedNamesLower.has(fn)) {
-            u.teacherId = targetAdviserId;
-            u.teacher_id = targetAdviserId;
-            u.teacherUsername = targetAdviserUsername;
-            u.teacher_username = targetAdviserUsername;
-            u.teacherName = targetAdviserName;
-            u.teacher_name = targetAdviserName;
-            if (newSec) {
-              u.section = newSec;
-              u.sectionAssignment = newSec;
-            }
-            changed = true;
-          }
-        });
-        if (changed) localStorage.setItem('capstone_users', JSON.stringify(cachedUsers));
-      }
-    } catch (e) {}
-
-    window.__pendingReassignAdviserStudents = [];
-    const count = Number(json.data?.reassignedCount || students.length);
-    showToast(`${count} student${count === 1 ? '' : 's'} reassigned to ${targetAdviserName}.`, 'success');
-    closeModal();
-
-    if (typeof window.clearTeacherMasterStudentSelection === 'function') {
-      window.clearTeacherMasterStudentSelection();
-    }
-    window.dispatchEvent(new CustomEvent('teacher-data-updated'));
-    if (typeof syncTeacherDataFromDatabase === 'function') {
-      await syncTeacherDataFromDatabase(activeTeacher, true).catch(() => {});
-    }
-    if (typeof window.renderWorkspace === 'function') {
-      window.renderWorkspace();
-    }
-  } catch (err) {
-    console.error('Error reassigning adviser:', err);
-    showToast(err.message || 'Unable to reassign adviser.', 'error');
-    if (submitBtn) {
-      submitBtn.disabled = false;
-      submitBtn.innerHTML = '<i class="fa-solid fa-people-arrows"></i> Confirm Reassignment';
     }
   }
 };

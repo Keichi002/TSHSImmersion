@@ -1,6 +1,5 @@
 import { ensureSchemaVersion } from './storage/localStore.js?v=20261207_v1';
 import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
-import { purgeLocalStudentCaches } from './utils/studentBulkCleanup.js?v=20261209_v44';
 
 (function () {
   ensureSchemaVersion();
@@ -164,25 +163,6 @@ import { purgeLocalStudentCaches } from './utils/studentBulkCleanup.js?v=2026120
       loginMessage.textContent = 'Login successful!';
       loginMessage.className = 'message text-green-600';
     }
-
-    try {
-      if (user && user.username && user.id != null) {
-        var ownerKey = 'capstone_account_owner_id_' + String(user.username).trim().toLowerCase();
-        var prevOwnerId = localStorage.getItem(ownerKey);
-        var currentOwnerId = String(user.id).trim();
-        if (prevOwnerId && prevOwnerId !== currentOwnerId) {
-          purgeLocalStudentCaches([{
-            id: user.id,
-            userId: user.id,
-            username: user.username,
-            email: user.email || '',
-            name: user.fullName || '',
-            fullName: user.fullName || ''
-          }], null, '', { keepInUsersList: true });
-        }
-        localStorage.setItem(ownerKey, currentOwnerId);
-      }
-    } catch (e) {}
 
     setSessionUser(user);
 

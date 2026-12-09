@@ -131,32 +131,11 @@ export function resetStudentState() {
   window.__studentLiveProfile = null;
   window.__studentFaceInfoCache = null;
   window.__studentReflectionText = null;
-  window.studentFiles = [];
-  window.studentReports = [];
 }
 
 export function loadStudentState(currentUser) {
   const user = currentUser || window.currentUser;
   if (!user || !user.username) return;
-
-  try {
-    if (user.id != null) {
-      const ownerKey = getStudentStorageKey(user.username, 'ownerId');
-      const prevOwner = localStorage.getItem(ownerKey);
-      const currOwner = String(user.id).trim();
-      if (prevOwner && prevOwner !== currOwner) {
-        const prefix = `student_${String(user.username).toLowerCase()}_`;
-        for (let i = localStorage.length - 1; i >= 0; i--) {
-          const k = localStorage.key(i);
-          if (k && k.toLowerCase().startsWith(prefix)) {
-            localStorage.removeItem(k);
-          }
-        }
-        resetStudentState();
-      }
-      localStorage.setItem(ownerKey, currOwner);
-    }
-  } catch (e) {}
 
   const rawReports = JSON.parse(localStorage.getItem(getStudentStorageKey(user.username, 'reports')) || '[]');
   studentState.reports = Array.isArray(rawReports)
@@ -190,11 +169,7 @@ export function loadStudentState(currentUser) {
   if (savedFiles) {
     try {
       window.studentFiles = JSON.parse(savedFiles);
-    } catch (e) {
-      window.studentFiles = [];
-    }
-  } else {
-    window.studentFiles = [];
+    } catch (e) {}
   }
 }
 

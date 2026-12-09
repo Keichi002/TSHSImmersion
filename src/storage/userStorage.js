@@ -1,6 +1,6 @@
 import { apiRequest } from './apiClient.js?v=20261107_v7';
 import { load, save, seedIfEmpty, nextId, findById, findByUsername } from './localStore.js';
-import { purgeLocalStudentCaches } from '../utils/studentBulkCleanup.js?v=20261209_v44';
+import { purgeLocalStudentCaches } from '../utils/studentBulkCleanup.js';
 import { generateComplexPassword } from '../utils/security.js?v=20261209_v32';
 
 const SEED_USERS = [];
@@ -230,17 +230,6 @@ export async function createUser(data = {}, currentUser) {
       body: JSON.stringify(payload)
     });
     if (json && json.success && json.data) {
-      try {
-        purgeLocalStudentCaches([{
-          id: json.data.id,
-          userId: json.data.id,
-          username: json.data.username || payload.username,
-          email: json.data.email || payload.email,
-          name: json.data.fullName || json.data.full_name || payload.fullName,
-          fullName: json.data.fullName || json.data.full_name || payload.fullName,
-          lrn: json.data.lrn || payload.lrn || ''
-        }], null, '', { keepInUsersList: true });
-      } catch (e) {}
       invalidateUsersCache();
       const users = getUsers();
       users.unshift(json.data);
@@ -420,24 +409,15 @@ export async function deleteUser(id, currentUser) {
   const actorUsername = actor?.username || 'admin';
   const actorRole = actor?.role || 'admin';
 
-  const json = await apiRequest(`api/users.php?username=${encodeURIComponent(id)}&id=${encodeURIComponent(id)}&actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}`, {
-    method: 'DELETE',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: id, id, actorUsername, actorRole })
-  });
-  if (json && json.success === false) {
-    const err = new Error(json.error || json.message || 'Unable to delete account.');
-    if (json.code) err.code = json.code;
-    throw err;
+  try {
+    await apiRequest(`api/users.php?username=${encodeURIComponent(id)}&id=${encodeURIComponent(id)}&actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: id, id, actorUsername, actorRole })
+    });
+  } catch (e) {
+    // Continue even if database 404s (e.g. user was only local or already deleted)
   }
-
-  const existingUsersBeforeDelete = [...(Array.isArray(cachedUsersSnapshot) ? cachedUsersSnapshot : []), ...getUsers()];
-  const matchedUsers = existingUsersBeforeDelete.filter((user) =>
-    String(user?.id ?? '').toLowerCase().trim() === targetStr ||
-    String(user?.username || '').toLowerCase().trim() === targetStr ||
-    String(user?.fullName || user?.full_name || '').toLowerCase().trim() === targetStr ||
-    String(user?.email || '').toLowerCase().trim() === targetStr
-  );
 
   invalidateUsersCache();
   const users = getUsers().filter((user) =>
@@ -448,51 +428,28 @@ export async function deleteUser(id, currentUser) {
   );
   persistUsers(users);
 
-  const purgeItems = [
-    { id, userId: id, username: String(id), name: String(id) },
-    ...matchedUsers.map(u => ({
-      id: u.id,
-      userId: u.id,
-      username: u.username || '',
-      email: u.email || '',
-      name: u.fullName || u.full_name || '',
-      fullName: u.fullName || u.full_name || '',
-      lrn: u.lrn || ''
-    }))
-  ];
-  const targetMatchers = new Set([
-    targetStr,
-    ...matchedUsers.flatMap(u => [
-      String(u.id ?? '').toLowerCase().trim(),
-      String(u.username || '').toLowerCase().trim(),
-      String(u.fullName || u.full_name || '').toLowerCase().trim(),
-      String(u.email || '').toLowerCase().trim()
-    ])
-  ].filter(Boolean));
-
   try {
-    purgeLocalStudentCaches(purgeItems);
+    purgeLocalStudentCaches([{ id, userId: id, username: String(id), name: String(id) }]);
   } catch (e) {}
 
   try {
     if (typeof localStorage !== 'undefined') {
-      for (const acadKey of ['academic', 'capstone_local_academic']) {
-        const rawAcad = localStorage.getItem(acadKey);
-        if (!rawAcad) continue;
+      const rawAcad = localStorage.getItem('academic');
+      if (rawAcad) {
         try {
           const acadList = JSON.parse(rawAcad);
           if (Array.isArray(acadList)) {
             let acadChanged = false;
             const updatedAcad = acadList.map(r => {
               const tName = String(r?.teacherName || '').toLowerCase().trim();
-              if (tName && (targetMatchers.has(tName) || [...targetMatchers].some(m => m.length >= 3 && tName.includes(m)))) {
+              if (tName && (tName === targetStr || tName.includes(targetStr))) {
                 acadChanged = true;
                 return { ...r, teacherName: '' };
               }
               return r;
             });
             if (acadChanged) {
-              localStorage.setItem(acadKey, JSON.stringify(updatedAcad));
+              localStorage.setItem('academic', JSON.stringify(updatedAcad));
             }
           }
         } catch (e) {}
@@ -506,8 +463,7 @@ export async function deleteUser(id, currentUser) {
             let changed = false;
             for (const [name, data] of Object.entries(stored)) {
               const uName = String(data?.portalAccount?.username || '').toLowerCase();
-              const normName = name.toLowerCase().trim();
-              if (targetMatchers.has(normName) || (uName && targetMatchers.has(uName)) || targetStr.includes('trainee') || normName.includes('trainee')) {
+              if (name.toLowerCase() === targetStr || uName === targetStr || targetStr.includes('trainee') || name.toLowerCase().includes('trainee')) {
                 delete stored[name];
                 changed = true;
               }

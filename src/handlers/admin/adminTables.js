@@ -1,6 +1,6 @@
 import { apiRequest, getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { openModal, closeModal, generateComplexPassword, validateComplexPassword, openAppPrompt } from '../../utils/security.js?v=20261209_v32';
-import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus, invalidateUsersCache } from '../../storage/userStorage.js?v=20261209_v44';
+import { getAllUsers, getUserById, createUser, updateUser, deleteUser, formatRole, formatStatus, invalidateUsersCache } from '../../storage/userStorage.js?v=20261209_v33';
 import { getAllPartners, getPartnerById, createPartner, updatePartner, formatMoaStatus, normalizeMoaStatusCode, isPartnerMoaExpired } from '../../storage/partnerStorage.js?v=20261208_v14';
 import { getAllTracks, getTrackById, createTrack } from '../../storage/trackStorage.js';
 import { getAllAuditLogs, getAuditLogById, logAction, formatAuditTime, formatAuditStatus } from '../../storage/auditStorage.js';
@@ -13,7 +13,7 @@ import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../.
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../utils/icons.js';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261208_v6';
-import { purgeLocalStudentCaches } from '../../utils/studentBulkCleanup.js?v=20261209_v44';
+import { purgeLocalStudentCaches } from '../../utils/studentBulkCleanup.js';
 import { BRIDGE_EVENTS, emitBridgeEvent } from '../../storage/connectivityBridge.js?v=20261209_v29';
 import {
   collectSchoolYearOptions,
@@ -625,30 +625,6 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
           <thead><tr>${entityType === 'user' ? `<th style="width: 44px; text-align: center;"><input type="checkbox" onchange="window.adminToggleSelectAllUsers('${tableId}', this.checked)" title="Select all users" /></th>` : ''}${(entityType === 'academic' ? ['Strand / Section', 'Strand full name / Teacher', 'School year', 'Required hours', 'Students', 'Status', 'Action'] : (entityType === 'user' ? ['USER INFORMATION', 'ROLE', 'EMAIL', 'USERNAME', 'STATUS', 'ACTION'] : columns)).map(col => `<th>${escapeHtml(col)}</th>`).join('')}</tr></thead>
           <tbody id="${tableId}">
             ${entityType === 'academic' ? (() => {
-              let activeAdviserKeys = null;
-              try {
-                const rawCachedUsers = typeof localStorage !== 'undefined' ? localStorage.getItem('capstone_users') : null;
-                if (rawCachedUsers) {
-                  const parsedUsers = JSON.parse(rawCachedUsers);
-                  if (Array.isArray(parsedUsers) && parsedUsers.length > 0) {
-                    const keySet = new Set();
-                    parsedUsers.forEach((u) => {
-                      if (!u) return;
-                      const r = String(u.role || '').trim().toLowerCase();
-                      const sr = String(u.subRole || u.sub_role || '').trim().toLowerCase();
-                      const st = String(u.status || 'active').trim().toLowerCase();
-                      if (st === 'active' && ['teacher', 'adviser', 'teacher_adviser'].includes(r) && sr !== 'monitor') {
-                        const fn = String(u.fullName || u.full_name || '').trim().toLowerCase();
-                        const un = String(u.username || '').trim().toLowerCase();
-                        if (fn) keySet.add(fn);
-                        if (un) keySet.add(un);
-                      }
-                    });
-                    activeAdviserKeys = keySet;
-                  }
-                }
-              } catch (e) {}
-
               const strandMap = new Map();
               rows.forEach((r, rIdx) => {
                 const acad = r._academic || {};
@@ -658,10 +634,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
                 const sy = String(acad.schoolYear || r[3] || '2026-2027').trim();
                 const hrs = parseInt(acad.requiredHours || r[4] || 80, 10);
                 const st = String(acad.status || r[5] || 'active').trim();
-                let teacher = String(acad.teacherName || '').trim();
-                if (teacher && activeAdviserKeys && !activeAdviserKeys.has(teacher.toLowerCase())) {
-                  teacher = '';
-                }
+                const teacher = String(acad.teacherName || '').trim();
                 const stCount = parseInt(acad.studentCount || 0, 10);
                 const id = acad.id || r._id || (rIdx + 1);
 
@@ -747,9 +720,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
                       </td>
                       <td>
                         <span class="teacher-label">Teacher:</span>
-                        ${s.teacherName
-                          ? `<strong>${escapeHtml(s.teacherName)}</strong>`
-                          : `<span style="color:#94a3b8; font-style:italic;">Unassigned</span>`}
+                        <strong>${escapeHtml(s.teacherName || 'Unassigned')}</strong>
                       </td>
                       <td><span class="acad-meta-text">${escapeHtml(s.schoolYear)}</span></td>
                       <td><span class="acad-hours-badge"><i class="fa-regular fa-clock"></i> ${s.requiredHours}h</span></td>

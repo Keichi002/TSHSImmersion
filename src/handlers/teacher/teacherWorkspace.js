@@ -2,7 +2,7 @@ import { openModal, closeModal, sanitizeHTML, showToast, confirmAction, generate
 import { studentProfiles } from '../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../storage/fileStorage.js?v=20260921_v2';
-import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261209_v44';
+import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261209_v33';
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
@@ -44,8 +44,8 @@ import {
   isStudentAssignedToOtherMonitor,
   getTeacherStudentRenderedHours,
   isMonitorRoleUser
-} from './teacherData.js?v=20261209_v44';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261209_v44';
+} from './teacherData.js?v=20261209_v38';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261209_v38';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261208_v14';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v36';
@@ -60,9 +60,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261209_v44';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261209_v44';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261209_v44';
+} from './actions/teacherStudentBulkDelete.js?v=20261209_v38';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261209_v38';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261209_v38';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,
@@ -848,13 +848,6 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                 <span id="teacherMasterSelectedCounter">0 student(s) selected</span>
                 <button type="button" id="btnTeacherMasterClearSelection" onclick="window.clearTeacherMasterStudentSelection()" style="display:none; background:transparent; border:none; color:#2563eb; font-size:13.5px; font-weight:600; cursor:pointer; text-decoration:underline; padding:0;">Clear</button>
               </div>
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                ${!isMonitorRoleUser(currentUser) ? `
-                  <button type="button" class="btn btn-small btn-primary" onclick="window.openTeacherReassignAdviserModal && window.openTeacherReassignAdviserModal()" style="display:inline-flex; align-items:center; gap:6px; font-size:13px; padding:5px 12px; font-weight:600;">
-                    <i class="fa-solid fa-people-arrows"></i> Reassign Adviser
-                  </button>
-                ` : ''}
-              </div>
             </div>
 
             <!-- Master Roster Table -->
@@ -1139,15 +1132,6 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         }
         // Once deployed (reallyDeployed === true): both Add Account and Deploy Student disappear from the menu
 
-        if (!isMonitorRoleUser(currentUser)) {
-          menuHtml += `
-            <button type="button" class="teacher-dropdown-item" data-action="reassign-adviser" role="menuitem">
-              <i class="fa-solid fa-people-arrows teacher-dropdown-icon" aria-hidden="true"></i>
-              <span>Reassign Adviser</span>
-            </button>
-          `;
-        }
-
         menuHtml += `
           <div class="teacher-dropdown-divider" role="separator"></div>
           <button type="button" class="teacher-dropdown-item danger" data-action="delete" role="menuitem">
@@ -1254,11 +1238,6 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           case 'account':
             if (typeof window.createStudentAccount === 'function') {
               window.createStudentAccount(studentName);
-            }
-            break;
-          case 'reassign-adviser':
-            if (typeof window.openTeacherReassignAdviserModal === 'function') {
-              window.openTeacherReassignAdviserModal([studentName]);
             }
             break;
           case 'delete':

@@ -1,30 +1,22 @@
 /**
- * Remove deleted/recreated user accounts from in-memory profiles and cached localStorage/sessionStorage collections.
+ * Remove deleted student accounts from in-memory profiles and cached localStorage collections.
  */
-export function purgeLocalStudentCaches(items = [], studentProfilesMap = null, teacherUsername = '', options = {}) {
+export function purgeLocalStudentCaches(items = [], studentProfilesMap = null, teacherUsername = '') {
   const list = Array.isArray(items) ? items : [];
-  const keepInUsersList = Boolean(options && options.keepInUsersList);
   const namesSet = new Set(list.map(x => String(x?.name || x?.fullName || x?.full_name || '').trim().toLowerCase()).filter(Boolean));
-  const usernamesSet = new Set(
-    list
-      .flatMap(x => [x?.username, x?.email])
-      .map(v => String(v || '').trim().toLowerCase())
-      .filter(Boolean)
-  );
+  const usernamesSet = new Set(list.map(x => String(x?.username || '').trim().toLowerCase()).filter(Boolean));
   const idsSet = new Set(list.flatMap(x => [x?.userId, x?.id, x?.profileId]).map(v => String(v || '').trim()).filter(Boolean));
   const lrnsSet = new Set(list.map(x => String(x?.lrn || '').trim()).filter(Boolean));
 
   const matchesStudentRecord = (nameKey, obj = {}) => {
     const cleanKey = String(nameKey || '').trim().toLowerCase();
-    const uName = String(obj?.username || obj?.studentUsername || obj?.student_username || obj?.portalAccount?.username || '').trim().toLowerCase();
-    const email = String(obj?.email || obj?.profile?.email || '').trim().toLowerCase();
-    const fName = String(obj?.fullName || obj?.full_name || obj?.studentName || obj?.student_name || obj?.name || '').trim().toLowerCase();
-    const uid = String(obj?.userId ?? obj?.user_id ?? obj?.studentId ?? obj?.student_id ?? obj?.id ?? '').trim();
+    const uName = String(obj?.username || obj?.portalAccount?.username || '').trim().toLowerCase();
+    const fName = String(obj?.fullName || obj?.full_name || obj?.name || '').trim().toLowerCase();
+    const uid = String(obj?.userId ?? obj?.user_id ?? obj?.id ?? '').trim();
     const lrn = String(obj?.lrn || obj?.profile?.lrn || '').trim();
     return (cleanKey && (namesSet.has(cleanKey) || usernamesSet.has(cleanKey)))
       || (fName && namesSet.has(fName))
       || (uName && usernamesSet.has(uName))
-      || (email && usernamesSet.has(email))
       || (uid && idsSet.has(uid))
       || (lrn && lrnsSet.has(lrn));
   };
@@ -47,77 +39,13 @@ export function purgeLocalStudentCaches(items = [], studentProfilesMap = null, t
 
   if (typeof localStorage === 'undefined') return;
 
-  if (!keepInUsersList) {
-    try {
-      const rawUsers = localStorage.getItem('capstone_users');
-      if (rawUsers) {
-        const usersArr = JSON.parse(rawUsers);
-        if (Array.isArray(usersArr)) {
-          const filtered = usersArr.filter(u => !matchesStudentRecord('', u));
-          localStorage.setItem('capstone_users', JSON.stringify(filtered));
-        }
-      }
-    } catch (e) {}
-  }
-
-  // Remove per-user localStorage/sessionStorage keys (reports, attendance, files, profiles, artifacts, notifications, themes)
   try {
-    const exactSuffixPrefixes = [
-      'capstone_student_profile_',
-      'capstone_student_artifacts_',
-      'capstone_student_info_sheet_',
-      'capstone_teacher_profile_',
-      'capstone_teacher_files_',
-      'capstone_teacher_synced_students_',
-      'capstone_teacher_roster_',
-      'capstone_supervisor_profile_',
-      'capstone_read_notifs_',
-      'capstone_theme_',
-      'capstone_theme_config_'
-    ];
-
-    if (usernamesSet.size > 0 && typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
-      const keysToRemove = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (!key) continue;
-        const lowerKey = key.toLowerCase();
-        let shouldRemove = false;
-        for (const u of usernamesSet) {
-          if (lowerKey.startsWith(`student_${u}_`)) {
-            shouldRemove = true;
-            break;
-          }
-          for (const pref of exactSuffixPrefixes) {
-            if (lowerKey === `${pref}${u}`) {
-              shouldRemove = true;
-              break;
-            }
-          }
-          if (shouldRemove) break;
-        }
-        if (shouldRemove) keysToRemove.push(key);
-      }
-      for (const k of keysToRemove) {
-        try { localStorage.removeItem(k); } catch (e) {}
-      }
-    }
-
-    if (typeof sessionStorage !== 'undefined' && usernamesSet.size > 0 && typeof sessionStorage.length === 'number' && typeof sessionStorage.key === 'function') {
-      const sKeysToRemove = [];
-      for (let i = 0; i < sessionStorage.length; i++) {
-        const key = sessionStorage.key(i);
-        if (!key) continue;
-        const lowerKey = key.toLowerCase();
-        for (const u of usernamesSet) {
-          if (lowerKey === `capstone_active_section_${u}` || lowerKey.startsWith(`student_${u}_`)) {
-            sKeysToRemove.push(key);
-            break;
-          }
-        }
-      }
-      for (const k of sKeysToRemove) {
-        try { sessionStorage.removeItem(k); } catch (e) {}
+    const rawUsers = localStorage.getItem('capstone_users');
+    if (rawUsers) {
+      const usersArr = JSON.parse(rawUsers);
+      if (Array.isArray(usersArr)) {
+        const filtered = usersArr.filter(u => !matchesStudentRecord('', u));
+        localStorage.setItem('capstone_users', JSON.stringify(filtered));
       }
     }
   } catch (e) {}
@@ -125,33 +53,15 @@ export function purgeLocalStudentCaches(items = [], studentProfilesMap = null, t
   try {
     const syncedKeys = [];
     const rosterKeys = [];
-    const arrayCacheKeys = [];
-    const objectOrArrayCacheKeys = [];
     if (teacherUsername) {
       syncedKeys.push(`capstone_teacher_synced_students_${teacherUsername}`);
       rosterKeys.push(`capstone_teacher_roster_${teacherUsername}`);
-    }
-    if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+    } else if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
         if (!key) continue;
-        if (!teacherUsername && key.startsWith('capstone_teacher_synced_students_')) syncedKeys.push(key);
-        else if (!teacherUsername && key.startsWith('capstone_teacher_roster_')) rosterKeys.push(key);
-        else if (
-          key === 'capstone_attendance_records' ||
-          key.startsWith('capstone_attendance_records_') ||
-          key === 'capstone_teacher_journals' ||
-          key.startsWith('capstone_teacher_journals_') ||
-          key === 'capstone_transfer_requests'
-        ) {
-          arrayCacheKeys.push(key);
-        } else if (
-          key === 'capstone_teacher_evaluations' ||
-          key === 'capstone_supervisor_evaluations' ||
-          key.startsWith('capstone_teacher_files_')
-        ) {
-          objectOrArrayCacheKeys.push(key);
-        }
+        if (key.startsWith('capstone_teacher_synced_students_')) syncedKeys.push(key);
+        else if (key.startsWith('capstone_teacher_roster_')) rosterKeys.push(key);
       }
     }
 
@@ -175,41 +85,6 @@ export function purgeLocalStudentCaches(items = [], studentProfilesMap = null, t
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
         localStorage.setItem(key, JSON.stringify(parsed.filter(r => !matchesStudentRecord('', r))));
-      }
-    }
-
-    for (const key of arrayCacheKeys) {
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        const filtered = parsed.filter(r => !matchesStudentRecord('', r));
-        if (filtered.length !== parsed.length) {
-          localStorage.setItem(key, JSON.stringify(filtered));
-        }
-      }
-    }
-
-    for (const key of objectOrArrayCacheKeys) {
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        const filtered = parsed.filter(r => !matchesStudentRecord('', r));
-        if (filtered.length !== parsed.length) {
-          localStorage.setItem(key, JSON.stringify(filtered));
-        }
-      } else if (parsed && typeof parsed === 'object') {
-        let changed = false;
-        for (const k of Object.keys(parsed)) {
-          if (matchesStudentRecord(k, parsed[k])) {
-            delete parsed[k];
-            changed = true;
-          }
-        }
-        if (changed) {
-          localStorage.setItem(key, JSON.stringify(parsed));
-        }
       }
     }
   } catch (e) {}

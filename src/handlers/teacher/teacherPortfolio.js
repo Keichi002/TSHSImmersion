@@ -25,7 +25,7 @@ import {
   getTeacherAdvisoryStudentsWithAccounts,
   getTeacherAdvisoryClearedInterns,
   getTeacherStudentRenderedHours
-} from './teacherData.js?v=20261209_v44';
+} from './teacherData.js?v=20261209_v38';
 import { BRIDGE_EVENTS, emitBridgeEvent } from '../../storage/connectivityBridge.js?v=20261209_v29';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 
@@ -210,7 +210,7 @@ export function saveStudentCustomActivitySubmission(studentName, activityId, sub
     const list = getCustomTeacherActivities();
     const act = list.find(a => Number(a.id) === Number(activityId));
     if (act) {
-      const advisoryNames = getTeacherAdvisoryStudentNames();
+      const advisoryNames = getTeacherAdvisoryClearedInterns();
       let subCount = 0;
       let appCount = 0;
       advisoryNames.forEach(name => {
@@ -919,8 +919,7 @@ window.handleCustActTargetChange = function(targetType) {
 };
 
 window.openCreateTeacherActivityModal = function() {
-  const activeTeacher = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || null;
-  const advisoryStudents = [...getTeacherAdvisoryStudentNames(activeTeacher)].sort((a, b) => a.localeCompare(b));
+  const advisoryStudents = getTeacherAdvisoryClearedInterns();
 
   openModal('Create New Teacher Activity', `
     <form id="createCustomActForm" class="teacher-form space-y-4" style="padding:6px; max-width:680px;" onsubmit="event.preventDefault(); window.submitTeacherCustomActivity();">
@@ -1045,8 +1044,7 @@ window.openEditTeacherActivityModal = function(activityId) {
     return;
   }
 
-  const activeTeacher = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || null;
-  const advisoryStudents = [...getTeacherAdvisoryStudentNames(activeTeacher)].sort((a, b) => a.localeCompare(b));
+  const advisoryStudents = getTeacherAdvisoryClearedInterns();
   const targetType = act.targetType || act.target_type || 'all';
   const targetVal = String(act.targetValue || act.target_value || '');
   const selectedNormList = targetVal.split(',').map(s => s.trim().toLowerCase());
@@ -1396,8 +1394,7 @@ window.viewTeacherActivitySubmissions = function(activityId) {
       })
       .catch(() => {});
   }
-  const activeTeacher = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || null;
-  const allAdvisoryStudents = [...getTeacherAdvisoryStudentNames(activeTeacher)].sort((a, b) => a.localeCompare(b));
+  const allAdvisoryStudents = getTeacherAdvisoryClearedInterns();
 
   const targetType = item.targetType || item.target_type || 'all';
   const targetVal = String(item.targetValue || item.target_value || '');
@@ -1543,8 +1540,7 @@ window.bulkApproveActivitySubmissions = function(activityId) {
   const act = list.find(a => Number(a.id) === Number(activityId));
   if (!act) return;
 
-  const activeTeacher = window.__teacherActiveUser || window.__capstoneCurrentUser || window.currentUser || null;
-  const advisoryStudents = getTeacherAdvisoryStudentNames(activeTeacher);
+  const advisoryStudents = getTeacherAdvisoryClearedInterns();
   let count = 0;
 
   advisoryStudents.forEach(name => {
@@ -1778,7 +1774,7 @@ window.filterTeacherActivityBank = function() {
 
 export function renderTeacherActivityBankSection(currentUser, sectionData = {}) {
   const customActivities = getCustomTeacherActivities();
-  const advisoryStudents = getTeacherAdvisoryStudentNames(currentUser);
+  const advisoryStudents = getTeacherAdvisoryClearedInterns(currentUser);
 
   const totalActs = customActivities.length;
   const activeActs = customActivities.filter(a => a.status === 'active').length;
