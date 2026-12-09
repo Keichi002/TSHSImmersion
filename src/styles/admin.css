@@ -453,11 +453,17 @@
   -webkit-appearance: none;
   appearance: none;
 }
+.admin-form input:not([type="file"]):not([type="checkbox"]):not([type="radio"]) {
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: normal;
+}
 .admin-form select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
-  padding-right: 32px;
+  padding: 0 32px 0 12px;
+  line-height: normal;
   cursor: pointer;
 }
 .admin-form input:hover,
@@ -553,39 +559,72 @@
 .admin-table-wrap::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
-.admin-toolbar input[type="text"],
+.admin-toolbar > input[type="text"],
+.admin-toolbar > input[type="date"],
 .admin-toolbar select,
-.teacher-toolbar input[type="text"],
+.teacher-toolbar > input[type="text"],
+.teacher-toolbar > input[type="date"],
 .teacher-toolbar select,
-.student-toolbar input[type="text"],
-.student-toolbar select {
+.student-toolbar > input[type="text"],
+.student-toolbar > input[type="date"],
+.student-toolbar select,
+.supervisor-toolbar > input[type="text"],
+.supervisor-toolbar > input[type="date"],
+.supervisor-toolbar select,
+.journal-toolbar > input[type="text"],
+.journal-toolbar > input[type="date"],
+.journal-toolbar select,
+.toolbar-search input,
+.supervisor-search-box input {
   height: 38px;
-  padding: 7px 12px;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 12px;
+  padding-right: 12px;
   border: 1px solid #d1d5db;
   border-radius: 6px;
   font-family: inherit;
   font-size: 13px;
+  line-height: normal;
   color: var(--c-text, #0f172a);
   background: var(--c-surface, #ffffff);
   transition: all 0.15s ease;
   box-sizing: border-box;
 }
-.admin-toolbar input[type="text"],
-.teacher-toolbar input[type="text"],
-.student-toolbar input[type="text"] {
+.admin-toolbar > input[type="text"],
+.teacher-toolbar > input[type="text"],
+.student-toolbar > input[type="text"],
+.supervisor-toolbar > input[type="text"],
+.journal-toolbar > input[type="text"] {
   min-width: 180px;
   flex: 1;
+  width: auto;
+}
+.toolbar-search input,
+.supervisor-search-box input {
+  width: 100%;
+  padding-left: 34px;
+}
+.journal-toolbar > input[type="date"] {
+  flex: 0 1 175px;
+  min-width: 150px;
+  width: auto;
 }
 .admin-toolbar select,
 .teacher-toolbar select,
-.student-toolbar select {
-  min-width: 120px;
+.student-toolbar select,
+.supervisor-toolbar select,
+.journal-toolbar select {
+  width: auto;
+  min-width: 130px;
+  height: 38px;
   -webkit-appearance: none;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
-  padding-right: 28px;
+  padding: 0 28px 0 12px;
+  line-height: normal;
   cursor: pointer;
 }
 .admin-toolbar input[type="text"]:focus,
@@ -593,7 +632,12 @@
 .teacher-toolbar input[type="text"]:focus,
 .teacher-toolbar select:focus,
 .student-toolbar input[type="text"]:focus,
-.student-toolbar select:focus {
+.student-toolbar select:focus,
+.supervisor-toolbar input[type="text"]:focus,
+.supervisor-toolbar select:focus,
+.journal-toolbar input[type="text"]:focus,
+.journal-toolbar input[type="date"]:focus,
+.journal-toolbar select:focus {
   outline: none;
   border-color: #1e3a5f;
   box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
@@ -1731,6 +1775,11 @@ td:has(.teacher-actions-inline) {
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
+.announcement-modal-wrapper .form-select {
+  height: 42px;
+  padding: 0 12px;
+  line-height: normal;
+}
 .announcement-modal-wrapper .form-input:focus,
 .announcement-modal-wrapper .form-select:focus,
 .announcement-modal-wrapper textarea:focus {
@@ -2674,6 +2723,7 @@ td:has(.teacher-actions-inline) {
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 500;
+  line-height: normal;
   color: var(--c-text, #0f172a);
   transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
   -webkit-appearance: none;

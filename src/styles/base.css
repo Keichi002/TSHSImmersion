@@ -638,3 +638,24 @@ textarea.form-input {
   font-size: 13.5px;
   font-weight: 700;
 }
+
+/* Global vertical centering for single-select dropdowns and fixed-height filter controls */
+select:not([multiple]):not([size]) {
+  line-height: normal;
+  vertical-align: middle;
+}
+
+select.form-input:not([multiple]):not([size]),
+select.form-select:not([multiple]):not([size]) {
+  height: 42px;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: normal;
+}
+
+select[style*="height"]:not([multiple]):not([size]),
+input[style*="height"]:not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="reset"]) {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  line-height: normal !important;
+}

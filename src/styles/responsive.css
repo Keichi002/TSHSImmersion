@@ -961,11 +961,18 @@
   input[type='number'].form-input,
   input[type='date'].form-input,
   input[type='time'].form-input,
-  select.form-input,
   textarea.form-input {
     min-height: 44px;
     font-size: 15px !important;
     padding: 10px 12px !important;
+  }
+
+  select.form-input:not([multiple]):not([size]) {
+    min-height: 44px;
+    height: 44px;
+    font-size: 15px !important;
+    padding: 0 28px 0 12px !important;
+    line-height: normal !important;
   }
 
   .btn {
@@ -2008,11 +2015,17 @@
     min-height: 30px;
   }
   .form-input,
-  select.form-input,
   textarea.form-input {
     font-size: 13.5px;
     padding: 8px 10px;
     min-height: 40px;
+  }
+  select.form-input:not([multiple]):not([size]) {
+    font-size: 13.5px;
+    padding: 0 26px 0 10px !important;
+    min-height: 40px;
+    height: 40px;
+    line-height: normal !important;
   }
   .hero-card,
   .student-hero-card,
@@ -2884,7 +2897,8 @@ body {
   .student-toolbar,
   .teacher-toolbar,
   .supervisor-toolbar,
-  .admin-toolbar {
+  .admin-toolbar,
+  .journal-toolbar {
     display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
@@ -2894,23 +2908,60 @@ body {
 
   .student-toolbar > .form-input,
   .student-toolbar > input,
-  .student-toolbar > select,
   .teacher-toolbar > .form-input,
   .teacher-toolbar > input,
-  .teacher-toolbar > select,
   .supervisor-toolbar > .form-input,
   .supervisor-toolbar > input,
-  .supervisor-toolbar > select,
   .admin-toolbar > .form-input,
   .admin-toolbar > input,
-  .admin-toolbar > select {
+  .journal-toolbar > .form-input,
+  .journal-toolbar > input {
     flex: 0 0 auto !important;
     width: 100% !important;
     min-width: 0 !important;
     height: 42px !important;
     min-height: 42px !important;
     max-height: 46px !important;
-    padding: 8px 12px !important;
+    padding: 0 12px !important;
+    line-height: normal !important;
+    box-sizing: border-box !important;
+  }
+
+  .student-toolbar > select,
+  .student-toolbar > select.form-input,
+  .teacher-toolbar > select,
+  .teacher-toolbar > select.form-input,
+  .supervisor-toolbar > select,
+  .supervisor-toolbar > select.form-input,
+  .admin-toolbar > select,
+  .admin-toolbar > select.form-input,
+  .journal-toolbar > select,
+  .journal-toolbar > select.form-input {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 46px !important;
+    padding: 0 30px 0 12px !important;
+    line-height: normal !important;
+    box-sizing: border-box !important;
+  }
+
+  .toolbar-search,
+  .supervisor-toolbar .supervisor-search-box {
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .toolbar-search input,
+  .supervisor-toolbar .supervisor-search-box input {
+    width: 100% !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    padding: 0 12px 0 34px !important;
+    line-height: normal !important;
     box-sizing: border-box !important;
   }
 
