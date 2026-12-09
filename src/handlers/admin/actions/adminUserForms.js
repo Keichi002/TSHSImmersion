@@ -1415,8 +1415,9 @@ const openEditUserModal = async (initialValues = {}) => {
   const fullName = initialValues.fullName || '';
   const email = initialValues.email || '';
   const rawRole = String(initialValues.role || '').toLowerCase();
+  const rawSubRole = String(initialValues.subRole || initialValues.sub_role || '').toLowerCase();
   const normRole = rawRole.includes('admin') ? 'admin' :
-                   (rawRole.includes('monitor') ? 'monitor' :
+                   ((rawRole.includes('monitor') || rawSubRole === 'monitor') ? 'monitor' :
                    (rawRole.includes('teacher') || rawRole.includes('adviser') ? 'teacher' :
                    (rawRole.includes('supervisor') ? 'supervisor' : (rawRole || 'student'))));
   const role = normRole.charAt(0).toUpperCase() + normRole.slice(1);
@@ -1479,7 +1480,7 @@ const openEditUserModal = async (initialValues = {}) => {
         </div>
         <div class="user-modal-header-text">
           <h4>Edit User Account</h4>
-          <p>Modify user details, assign system roles, and manage credentials.</p>
+          <p>Modify user details, assignments, and manage credentials.</p>
         </div>
         <button type="button" class="user-modal-close-btn" data-admin-cancel-modal aria-label="Close modal">
           <i class="fa-solid fa-xmark"></i>
@@ -1579,34 +1580,6 @@ const openEditUserModal = async (initialValues = {}) => {
           </div>
         </div>
 
-        <!-- 3. Role & Account Status -->
-        <div class="user-form-section">
-          <div class="user-form-section-title">
-            <i class="fa-solid fa-shield-halved"></i> Role &amp; Access Permissions
-          </div>
-          <div class="user-form-grid">
-            <div class="user-field-group">
-              <label for="editUserRole">Portal Role</label>
-              <select id="editUserRole" name="role" class="user-input-field" style="width:100%; padding:10px 14px; border-radius:8px; border:1px solid #cbd5e1; font-size:15px; font-weight:600; color:#1e293b; background:#ffffff;">
-                <option value="Student" ${role.toLowerCase() === 'student' ? 'selected' : ''}>Student Intern</option>
-                <option value="Teacher" ${role.toLowerCase() === 'teacher' ? 'selected' : ''}>Teacher Adviser</option>
-                <option value="Monitor" ${role.toLowerCase() === 'monitor' ? 'selected' : ''}>Teacher Monitor</option>
-                <option value="Supervisor" ${role.toLowerCase() === 'supervisor' ? 'selected' : ''}>Industry Supervisor</option>
-                ${role.toLowerCase() === 'admin' ? '<option value="Admin" selected>Institutional Administrator (Locked)</option>' : ''}
-              </select>
-            </div>
-
-            <div class="user-field-group">
-              <label for="editUserStatus">Account Status</label>
-              <select id="editUserStatus" name="status" class="user-input-field" style="width:100%; padding:10px 14px; border-radius:8px; border:1px solid #cbd5e1; font-size:15px; font-weight:600; color:#1e293b; background:#ffffff;">
-                <option value="Active" ${status.toLowerCase() === 'active' ? 'selected' : ''}>Active (Full Access)</option>
-                <option value="Pending" ${status.toLowerCase() === 'pending' ? 'selected' : ''}>Pending (Awaiting Verification)</option>
-                <option value="Inactive" ${status.toLowerCase() === 'inactive' ? 'selected' : ''}>Inactive (Disabled)</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
         <!-- Dynamic Role Assignment Field: Supervisor Company -->
         <div id="editSupervisorCompanyWrap" class="user-form-section" style="${role.toLowerCase() === 'supervisor' ? '' : 'display:none;'}">
           <div class="user-form-section-title">
@@ -1701,7 +1674,6 @@ const openEditUserModal = async (initialValues = {}) => {
 
   openInteractiveModal(`Edit User — ${fullName}`, content, () => {
     const form = document.getElementById('adminEditUserForm');
-    const roleSelect = document.getElementById('editUserRole');
     const passInput = document.getElementById('editUserPassword');
     const togglePassBtn = document.getElementById('btnEditTogglePassword');
     const genPassBtn = document.getElementById('btnEditGenPassword');
@@ -1730,36 +1702,6 @@ const openEditUserModal = async (initialValues = {}) => {
     if (editLastNameInput) editLastNameInput.addEventListener('input', updateLiveTitle);
     if (editMiddleNameInput) editMiddleNameInput.addEventListener('input', updateLiveTitle);
     if (editSuffixInput) editSuffixInput.addEventListener('input', updateLiveTitle);
-
-    if (roleSelect && role.toLowerCase() === 'admin') {
-      roleSelect.disabled = true;
-      roleSelect.title = 'The primary administrator account role cannot be changed.';
-    }
-
-    if (roleSelect) {
-      roleSelect.addEventListener('change', () => {
-        const val = roleSelect.value.toLowerCase();
-        const isTeacherAdviser = ['teacher', 'adviser'].includes(val);
-        const isMoaMonitorRole = ['teacher', 'adviser', 'monitor'].includes(val);
-        if (editSupWrap) editSupWrap.style.display = val === 'supervisor' ? 'block' : 'none';
-        if (editTeachWrap) editTeachWrap.style.display = isTeacherAdviser ? 'block' : 'none';
-        if (editMonCompWrap) editMonCompWrap.style.display = isMoaMonitorRole ? 'block' : 'none';
-        setCompanyChecklistRequired('editMon', val === 'monitor');
-        if (!isTeacherAdviser) {
-          const trackSelect = document.getElementById('editUserTrackAssignment');
-          const sectionSelect = document.getElementById('editUserSectionAssignment');
-          if (trackSelect) trackSelect.value = '';
-          if (sectionSelect) sectionSelect.value = '';
-        }
-        if (!isMoaMonitorRole) {
-          clearCompanyChecklistWidget('editMon');
-        }
-        if (val !== 'supervisor' && val !== 'student') {
-          const companySelect = document.getElementById('editUserCompanyAssignment');
-          if (companySelect) companySelect.value = '';
-        }
-      });
-    }
 
     setupTeacherTrackStrandCascading({
       trackStrandSelect: document.getElementById('editUserTrackAssignment'),
@@ -1853,8 +1795,8 @@ const openEditUserModal = async (initialValues = {}) => {
       const cleanEditSuffix = (editSuffix === 'None' ? '' : editSuffix);
       const computedFullName = [editFirst, editMiddle, editLast, cleanEditSuffix].filter(Boolean).join(' ');
 
-      const nextStatusLower = String(values.status || status || 'active').trim().toLowerCase();
-      const isDeactivatingAccount = ['inactive', 'disabled', 'suspended'].includes(nextStatusLower);
+      const preservedStatus = String(status || 'active').trim().toLowerCase();
+      const isDeactivatingAccount = false;
 
       const errors = [];
       if (!isDeactivatingAccount) {
@@ -1881,7 +1823,7 @@ const openEditUserModal = async (initialValues = {}) => {
       }
       const emailVal = String(values.email || '').trim().toLowerCase();
 
-      const roleLower = role.toLowerCase() === 'admin' ? 'admin' : String(values.role || role || '').toLowerCase();
+      const roleLower = normRole;
       if (!isDeactivatingAccount) {
         if (['teacher', 'adviser'].includes(roleLower) && values.sectionAssignment) {
           if (isTeacherSectionOccupied(occupiedSections, values.track, values.sectionAssignment)) {
@@ -2041,7 +1983,7 @@ const openEditUserModal = async (initialValues = {}) => {
           username: targetUsername,
           email: values.email.trim(),
           role: roleLower,
-          status: values.status || 'active',
+          status: preservedStatus,
           companyAssignment: resolvedCompanyAssignment,
           companyAssignments: isMoaMonitorRole ? selectedMonitorCompanies : undefined,
           sectionAssignment: isTeacherAdviser ? (values.sectionAssignment || '') : '',
@@ -2064,14 +2006,6 @@ const openEditUserModal = async (initialValues = {}) => {
           }, currentUser);
         }
 
-        if (values.status && values.status !== initialValues.status) {
-          emitBridgeEvent(values.status.toLowerCase() === 'active' ? BRIDGE_EVENTS.USER_ACTIVATED : BRIDGE_EVENTS.USER_DEACTIVATED, {
-            username: targetUsername,
-            role: roleLower,
-            status: values.status
-          }, currentUser);
-        }
-
 
         if (typeof window !== 'undefined' && typeof window.bumpAdminSyncToken === 'function') {
           window.bumpAdminSyncToken();
@@ -2085,7 +2019,7 @@ const openEditUserModal = async (initialValues = {}) => {
             : (resolvedRoleCode === 'teacher' || resolvedRoleCode === 'adviser')
             ? 'Teacher Adviser'
             : (resolvedRoleCode.charAt(0).toUpperCase() + resolvedRoleCode.slice(1));
-          const resolvedStatusCode = String(savedRecord?.status || values.status || 'active').trim().toLowerCase();
+          const resolvedStatusCode = String(savedRecord?.status || preservedStatus || 'active').trim().toLowerCase();
           const nextRow = [
             savedRecord?.fullName || computedFullName,
             formattedRoleLabel,
