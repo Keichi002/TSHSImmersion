@@ -91,6 +91,7 @@ export async function checkStudentInfoSheetStatus(user = null) {
       const isComplete = Boolean(result?.success && result?.data?.exists);
       window.__studentInfoSheetComplete = isComplete;
       window.__studentInfoSheetData = result?.data?.sheet || null;
+      window.__studentInfoSheetPrefill = result?.data?.prefill || null;
       if (username) {
         sessionStorage.setItem(`__studentInfoSheetComplete_${username}`, isComplete ? 'true' : 'false');
       }
@@ -113,37 +114,125 @@ export async function openStudentInfoSheetModal(targetSection = null) {
   const activeUser = window.currentUser || {};
   const currentUsername = String(activeUser.username || '').trim().toLowerCase();
 
-  if (activeUser.role === 'student' && !window.__studentInfoSheetData) {
+  if (activeUser.role === 'student' && (!window.__studentInfoSheetData || !window.__studentInfoSheetPrefill)) {
     await checkStudentInfoSheetStatus(activeUser);
   }
 
   const profile = activeUser.config?.sections?.Profile || {};
+  const liveProf = window.__studentLiveProfile || {};
+  let localProf = {};
+  try {
+    if (activeUser.username) {
+      localProf = JSON.parse(localStorage.getItem(`capstone_student_profile_${activeUser.username}`) || '{}') || {};
+    }
+  } catch (e) {}
+  const prefill = window.__studentInfoSheetPrefill || {};
   const sheet = window.__studentInfoSheetData || {};
 
-  const nameVal = sheet.name || profile.fullName || activeUser.displayName || '';
-  const dobVal = sheet.date_of_birth || profile.dob || '';
-  const ageVal = sheet.age || profile.age || '';
-  const sexVal = sheet.sex || profile.sex || '';
-  const civilVal = sheet.civil_status || profile.civil_status || '';
-  const pobVal = sheet.place_of_birth || profile.place_of_birth || '';
-  const fatherVal = sheet.father_name || '';
-  const motherVal = sheet.mother_name || '';
-  const guardianVal = sheet.guardian_name || profile.guardian || '';
-  const addressVal = sheet.permanent_address || profile.address || '';
-  const emailVal = sheet.email_address || profile.email || activeUser.email || '';
-  const phoneVal = sheet.cellphone_number || (profile.contact && !profile.contact.includes('@') ? profile.contact : '');
-  const religionVal = sheet.religion || '';
-  const allergiesVal = sheet.allergies || '';
-  const hobbiesVal = sheet.hobbies || '';
-  const extracurricularVal = sheet.extracurricular_activities || '';
-  const selfDescVal = sheet.self_description_word || '';
-  const memorableSubVal = sheet.memorable_subject || '';
-  const careerPathVal = sheet.career_path || '';
-  const lifePhilosophyVal = sheet.life_philosophy || '';
-  const abroadPlansVal = sheet.abroad_plans || '';
-  const dreamsAmbitionsVal = sheet.dreams_ambitions || '';
-  const ambitionPlanVal = sheet.ambition_plan || '';
-  const immersionExpectationsVal = sheet.immersion_expectations || '';
+  const cleanSisVal = (v) => {
+    const s = String(v ?? '').trim();
+    if (!s) return '';
+    if (['not provided', 'not set', 'n/a', 'na', 'none', 'null', '-', '—', 'unassigned', 'not assigned'].includes(s.toLowerCase())) {
+      return '';
+    }
+    return s;
+  };
+
+  const firstClean = (...vals) => {
+    for (const v of vals) {
+      const c = cleanSisVal(v);
+      if (c) return c;
+    }
+    return '';
+  };
+
+  const joinParts = (f, m, l, s) => {
+    const parts = [cleanSisVal(f), cleanSisVal(m), cleanSisVal(l), cleanSisVal(s === 'None' ? '' : s)].filter(Boolean);
+    return parts.join(' ');
+  };
+
+  const pickFullestName = (...candidates) => {
+    let best = '';
+    let bestScore = -1;
+    for (const raw of candidates) {
+      const c = cleanSisVal(raw);
+      if (!c || c.includes('@')) continue;
+      if (currentUsername && c.toLowerCase() === currentUsername) continue;
+      const words = c.split(/\s+/).filter(Boolean);
+      const score = words.length * 100 + c.length;
+      if (score > bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    }
+    return best || firstClean(...candidates);
+  };
+
+  const normalizeSexVal = (raw) => {
+    const s = cleanSisVal(raw).toLowerCase();
+    if (s === 'm' || s === 'male') return 'Male';
+    if (s === 'f' || s === 'female') return 'Female';
+    return '';
+  };
+
+  const normalizeCivilVal = (raw) => {
+    const s = cleanSisVal(raw).toLowerCase();
+    if (s === 'single') return 'Single';
+    if (s === 'married') return 'Married';
+    if (s === 'widowed') return 'Widowed';
+    if (s === 'separated') return 'Separated';
+    return '';
+  };
+
+  const computeAgeFromDobVal = (dobStr) => {
+    const clean = cleanSisVal(dobStr);
+    if (!clean) return '';
+    const parsed = new Date(clean);
+    if (isNaN(parsed.getTime())) return '';
+    const today = new Date();
+    let age = today.getFullYear() - parsed.getFullYear();
+    const mDiff = today.getMonth() - parsed.getMonth();
+    if (mDiff < 0 || (mDiff === 0 && today.getDate() < parsed.getDate())) age -= 1;
+    return (age >= 10 && age <= 99) ? String(age) : '';
+  };
+
+  const nameVal = pickFullestName(
+    sheet.name,
+    prefill.name,
+    joinParts(liveProf.first_name || liveProf.firstName, liveProf.middle_name || liveProf.middleName, liveProf.last_name || liveProf.lastName, liveProf.suffix),
+    liveProf.full_name || liveProf.fullName,
+    joinParts(activeUser.firstName || activeUser.first_name, activeUser.middleName || activeUser.middle_name, activeUser.lastName || activeUser.last_name, activeUser.suffix),
+    activeUser.fullName || activeUser.full_name,
+    joinParts(profile.firstName, profile.middleName, profile.lastName, profile.suffix),
+    profile.fullName || profile.name,
+    joinParts(localProf.firstName, localProf.middleName, localProf.lastName, localProf.suffix),
+    localProf.fullName || localProf.name,
+    activeUser.displayName
+  );
+  const dobVal = firstClean(sheet.date_of_birth, prefill.date_of_birth, liveProf.dob, profile.dob, localProf.dob, activeUser.dob);
+  const ageVal = firstClean(sheet.age, prefill.age, liveProf.age, profile.age, localProf.age, activeUser.age, computeAgeFromDobVal(dobVal));
+  const sexVal = normalizeSexVal(firstClean(sheet.sex, prefill.sex, liveProf.gender, liveProf.sex, profile.sex, profile.gender, localProf.sex, localProf.gender, activeUser.gender, activeUser.sex));
+  const civilVal = normalizeCivilVal(firstClean(sheet.civil_status, prefill.civil_status, liveProf.civil_status, profile.civil_status, localProf.civil_status, activeUser.civil_status));
+  const pobVal = firstClean(sheet.place_of_birth, prefill.place_of_birth, liveProf.place_of_birth, profile.place_of_birth, localProf.place_of_birth, activeUser.place_of_birth);
+  const fatherVal = firstClean(sheet.father_name);
+  const motherVal = firstClean(sheet.mother_name);
+  const guardianVal = firstClean(sheet.guardian_name, prefill.guardian_name, liveProf.guardian, profile.guardian, localProf.guardian, activeUser.guardian);
+  const addressVal = firstClean(sheet.permanent_address, prefill.permanent_address, liveProf.address, profile.address, localProf.address, activeUser.address);
+  const emailVal = firstClean(sheet.email_address, prefill.email_address, liveProf.email, profile.email, localProf.email, activeUser.email);
+  const rawPhoneCand = firstClean(sheet.cellphone_number, prefill.cellphone_number, liveProf.contact_number, liveProf.contact, profile.contact, profile.phone, localProf.phone, localProf.contact, activeUser.contactNumber, activeUser.contact_number, activeUser.contact);
+  const phoneVal = (rawPhoneCand && !rawPhoneCand.includes('@')) ? rawPhoneCand : '';
+  const religionVal = firstClean(sheet.religion);
+  const allergiesVal = firstClean(sheet.allergies);
+  const hobbiesVal = firstClean(sheet.hobbies);
+  const extracurricularVal = firstClean(sheet.extracurricular_activities);
+  const selfDescVal = firstClean(sheet.self_description_word);
+  const memorableSubVal = firstClean(sheet.memorable_subject);
+  const careerPathVal = firstClean(sheet.career_path);
+  const lifePhilosophyVal = firstClean(sheet.life_philosophy);
+  const abroadPlansVal = firstClean(sheet.abroad_plans);
+  const dreamsAmbitionsVal = firstClean(sheet.dreams_ambitions);
+  const ambitionPlanVal = firstClean(sheet.ambition_plan);
+  const immersionExpectationsVal = firstClean(sheet.immersion_expectations);
 
   const isAlreadySubmitted = Boolean(window.__studentInfoSheetComplete);
 
@@ -536,6 +625,16 @@ export async function openStudentInfoSheetModal(targetSection = null) {
 
       function updateInput() {
         input.value = `${MONTHS[selMonth]} ${selDay}, ${selYear}`;
+        const ageInput = document.getElementById('sis_age');
+        if (ageInput) {
+          const today = new Date();
+          let computedAge = today.getFullYear() - selYear;
+          const mDiff = today.getMonth() - selMonth;
+          if (mDiff < 0 || (mDiff === 0 && today.getDate() < selDay)) computedAge -= 1;
+          if (computedAge >= 10 && computedAge <= 99) {
+            ageInput.value = String(computedAge);
+          }
+        }
       }
 
       function scrollToValues(smooth = false) {
