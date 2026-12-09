@@ -1645,7 +1645,7 @@ window.openPortfolioCompletenessModal = async function() {
 if (typeof window.downloadOfficialPortfolioPdf !== 'function') {
   window.downloadOfficialPortfolioPdf = async function(triggerBtn = null) {
     try {
-      await import('./actions/studentPortfolioActions.js?v=20261209_v29');
+      await import('./actions/studentPortfolioActions.js?v=20261209_v39');
       if (typeof window.downloadOfficialPortfolioPdf === 'function') {
         return window.downloadOfficialPortfolioPdf(triggerBtn);
       }

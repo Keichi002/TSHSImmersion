@@ -57,6 +57,37 @@ let studentAttendanceSort = studentState.attendanceSort;
 let studentAttendancePage = studentState.attendancePage;
 let studentModuleViews = studentState.moduleViews;
 
+function getStudentPortfolioExportLockMissing(portfolioData = {}, user = null) {
+  const missing = [];
+  const files = window.studentFiles || [];
+  if (typeof window.areAllRequirementsApproved === 'function' && !window.areAllRequirementsApproved(files)) {
+    missing.push('Compliance Documents (8/8 approved)');
+  }
+  const totalHours = Number(portfolioData?.attendance?.totalHours ?? portfolioData?.summary?.hoursCompleted ?? 0) || 0;
+  if (totalHours < 80) {
+    missing.push(`Attendance & 80h Target (${Math.round(totalHours * 10) / 10}/80h)`);
+  }
+  const journalCount = Math.max(
+    Number(portfolioData?.accomplishments?.daysRecorded || 0),
+    Array.isArray(portfolioData?.accomplishments?.reports) ? portfolioData.accomplishments.reports.length : 0,
+    Array.isArray(window.studentReports) ? window.studentReports.filter(r => !['returned', 'draft'].includes(String(r.status || '').toLowerCase().trim())).length : 0
+  );
+  if (journalCount < 10) {
+    missing.push(`Daily Learning Journals (${journalCount}/10 entries)`);
+  }
+  const finalGradeNum = Number(portfolioData?.finalGrade?.final_grade ?? window.studentLiveEvaluation?.finalGrade ?? 0) || 0;
+  const evalGradeLabel = String(portfolioData?.summary?.evaluationGrade || '').trim().toLowerCase();
+  const hasEval = finalGradeNum > 0 || (evalGradeLabel !== '' && evalGradeLabel !== 'pending');
+  if (!hasEval) {
+    missing.push('Performance Evaluation (Supervisor & Teacher grade)');
+  }
+  const refText = String(portfolioData?.reflection?.text || window.__studentReflectionDraft || window.__studentReflectionText || '').trim();
+  if (refText.length < 50) {
+    missing.push('Student Reflection Essay');
+  }
+  return missing;
+}
+
 export async function exportDigitalPortfolio() {
   const user = (typeof getUser === 'function' ? getUser() : null) ||
                window.currentUser ||
@@ -140,6 +171,13 @@ export async function exportDigitalPortfolio() {
     }
   } catch (e) {
     console.warn('Could not refresh portfolio data from server, using local cache', e);
+  }
+
+  const missingReqs = getStudentPortfolioExportLockMissing(portfolioData, user);
+  if (missingReqs.length > 0) {
+    if (printWindow && !printWindow.closed) printWindow.close();
+    showToast(`Portfolio export is locked until all requirements are completed: ${missingReqs.join(', ')}.`, 'warning');
+    return;
   }
 
   const htmlGen = typeof generateOfficialPortfolioHtml === 'function'
@@ -776,10 +814,13 @@ window.downloadOfficialPortfolioPdf = async function(triggerBtn = null) {
     const portfolioData = json.data;
     window.__studentPortfolioData = portfolioData;
 
-    const totalHours = Number(portfolioData.attendance?.totalHours ?? portfolioData.summary?.hoursCompleted ?? 0) || 0;
-    const isCompletedHours = totalHours >= 80.0;
-
-    // Portfolio download unlocked for student immersion portfolio access
+    if (role === 'student') {
+      const missingReqs = getStudentPortfolioExportLockMissing(portfolioData, user);
+      if (missingReqs.length > 0) {
+        showToast(`Official DepEd Portfolio PDF is locked until all requirements are completed: ${missingReqs.join(', ')}.`, 'warning');
+        return;
+      }
+    }
 
     showToast('Generating Official Tagoloan SHS DepEd Portfolio PDF & embedding uploaded documents...', 'info');
 

@@ -17,7 +17,7 @@ import { formatDate, formatTime, round } from '../studentHelpers.js?v=20261209_v
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261209_v32';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { generatePortfolioPdf, generateDtrPdf, generateOfficialPortfolioHtml } from '../../../storage/portfolioStorage.js?v=20261208_v3';
-import '../actions/studentPortfolioActions.js?v=20261209_v38';
+import '../actions/studentPortfolioActions.js?v=20261209_v39';
 
 const DEPED_ACTIVITIES_MAP = {
   1: 'The Worker',
@@ -1368,16 +1368,17 @@ function renderGenerateTab(data) {
           <button type="button" 
                   class="btn" 
                   id="btnDownloadOfficialPortfolioPdf"
-                  onclick="window.downloadOfficialPortfolioPdf(this)" 
-                  style="background:#1e3a5f; color:#ffffff; padding:11px 22px; font-size:15.5px; font-weight:700; border-radius:8px; border:none; cursor:pointer; display:inline-flex; align-items:center; gap:8px;">
-            <i class="fa-solid fa-file-arrow-down"></i> Download Official DepEd Portfolio (PDF)
+                  ${isComplete ? 'onclick="window.downloadOfficialPortfolioPdf(this)"' : 'disabled aria-disabled="true" title="Complete all 5 core immersion pillars to unlock"'}
+                  style="background:${isComplete ? '#1e3a5f' : '#94a3b8'}; color:#ffffff; padding:11px 22px; font-size:15.5px; font-weight:700; border-radius:8px; border:none; cursor:${isComplete ? 'pointer' : 'not-allowed'}; opacity:${isComplete ? '1' : '0.65'}; display:inline-flex; align-items:center; gap:8px;">
+            <i class="fa-solid ${isComplete ? 'fa-file-arrow-down' : 'fa-lock'}"></i> Download Official DepEd Portfolio (PDF)
           </button>
           
           <button type="button" 
                   class="btn btn-outline" 
-                  onclick="window.exportDigitalPortfolio()" 
-                  style="padding:11px 22px; font-size:15.5px; font-weight:700; border-radius:8px; display:inline-flex; align-items:center; gap:8px;">
-            <i class="fa-solid fa-print"></i> Print / Export Full Portfolio Record
+                  id="btnPrintExportFullPortfolio"
+                  ${isComplete ? 'onclick="window.exportDigitalPortfolio()"' : 'disabled aria-disabled="true" title="Complete all 5 core immersion pillars to unlock"'}
+                  style="padding:11px 22px; font-size:15.5px; font-weight:700; border-radius:8px; cursor:${isComplete ? 'pointer' : 'not-allowed'}; opacity:${isComplete ? '1' : '0.65'}; display:inline-flex; align-items:center; gap:8px;">
+            <i class="fa-solid ${isComplete ? 'fa-print' : 'fa-lock'}"></i> Print / Export Full Portfolio Record
           </button>
         </div>
 
@@ -1875,7 +1876,7 @@ window.downloadOfficialPortfolioPdf = async function(triggerBtn = null) {
     return window.__downloadOfficialPortfolioPdfAction(triggerBtn);
   }
   try {
-    await import('../actions/studentPortfolioActions.js?v=20261209_v29');
+    await import('../actions/studentPortfolioActions.js?v=20261209_v39');
     if (typeof window.downloadOfficialPortfolioPdf === 'function') {
       return window.downloadOfficialPortfolioPdf(triggerBtn);
     }
@@ -1996,6 +1997,31 @@ export async function exportDigitalPortfolio() {
     }
   } catch (e) {
     console.warn('Could not refresh portfolio data from server, using local cache', e);
+  }
+
+  {
+    const missing = [];
+    if (typeof window.areAllRequirementsApproved === 'function' && !window.areAllRequirementsApproved(window.studentFiles || [])) {
+      missing.push('Compliance Documents (8/8 approved)');
+    }
+    const hrs = Number(portfolioData?.attendance?.totalHours ?? portfolioData?.summary?.hoursCompleted ?? 0) || 0;
+    if (hrs < 80) missing.push(`Attendance & 80h Target (${Math.round(hrs * 10) / 10}/80h)`);
+    const jCount = Math.max(
+      Number(portfolioData?.accomplishments?.daysRecorded || 0),
+      Array.isArray(portfolioData?.accomplishments?.reports) ? portfolioData.accomplishments.reports.length : 0,
+      Array.isArray(window.studentReports) ? window.studentReports.filter(r => !['returned', 'draft'].includes(String(r.status || '').toLowerCase().trim())).length : 0
+    );
+    if (jCount < 10) missing.push(`Daily Learning Journals (${jCount}/10 entries)`);
+    const fg = Number(portfolioData?.finalGrade?.final_grade ?? window.studentLiveEvaluation?.finalGrade ?? 0) || 0;
+    const eg = String(portfolioData?.summary?.evaluationGrade || '').trim().toLowerCase();
+    if (!(fg > 0 || (eg !== '' && eg !== 'pending'))) missing.push('Performance Evaluation');
+    const ref = String(portfolioData?.reflection?.text || window.__studentReflectionDraft || window.__studentReflectionText || '').trim();
+    if (ref.length < 50) missing.push('Student Reflection Essay');
+    if (missing.length > 0) {
+      if (printWindow && !printWindow.closed) printWindow.close();
+      showToast(`Portfolio export is locked until all requirements are completed: ${missing.join(', ')}.`, 'warning');
+      return;
+    }
   }
 
   const htmlGen = typeof generateOfficialPortfolioHtml === 'function'

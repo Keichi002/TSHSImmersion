@@ -2491,6 +2491,31 @@ export async function exportDigitalPortfolio() {
     console.warn('Could not refresh portfolio data from server, using local cache', e);
   }
 
+  {
+    const missing = [];
+    if (typeof window.areAllRequirementsApproved === 'function' && !window.areAllRequirementsApproved(window.studentFiles || [])) {
+      missing.push('Compliance Documents (8/8 approved)');
+    }
+    const hrs = Number(portfolioData?.attendance?.totalHours ?? portfolioData?.summary?.hoursCompleted ?? 0) || 0;
+    if (hrs < 80) missing.push(`Attendance & 80h Target (${Math.round(hrs * 10) / 10}/80h)`);
+    const jCount = Math.max(
+      Number(portfolioData?.accomplishments?.daysRecorded || 0),
+      Array.isArray(portfolioData?.accomplishments?.reports) ? portfolioData.accomplishments.reports.length : 0,
+      Array.isArray(window.studentReports) ? window.studentReports.filter(r => !['returned', 'draft'].includes(String(r.status || '').toLowerCase().trim())).length : 0
+    );
+    if (jCount < 10) missing.push(`Daily Learning Journals (${jCount}/10 entries)`);
+    const fg = Number(portfolioData?.finalGrade?.final_grade ?? window.studentLiveEvaluation?.finalGrade ?? 0) || 0;
+    const eg = String(portfolioData?.summary?.evaluationGrade || '').trim().toLowerCase();
+    if (!(fg > 0 || (eg !== '' && eg !== 'pending'))) missing.push('Performance Evaluation');
+    const ref = String(portfolioData?.reflection?.text || window.__studentReflectionDraft || window.__studentReflectionText || '').trim();
+    if (ref.length < 50) missing.push('Student Reflection Essay');
+    if (missing.length > 0) {
+      if (printWindow && !printWindow.closed) printWindow.close();
+      showToast(`Portfolio export is locked until all requirements are completed: ${missing.join(', ')}.`, 'warning');
+      return;
+    }
+  }
+
   const htmlGen = typeof generateOfficialPortfolioHtml === 'function'
     ? generateOfficialPortfolioHtml
     : (typeof window.generateOfficialPortfolioHtml === 'function' ? window.generateOfficialPortfolioHtml : null);

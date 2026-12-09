@@ -25,9 +25,9 @@ import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
 import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAttendanceStorage.js?v=20260922_v1';
-import '../actions/studentPortfolioActions.js?v=20261209_v38';
+import '../actions/studentPortfolioActions.js?v=20261209_v39';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
-import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261209_v36';
+import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261209_v39';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
 
@@ -63,6 +63,23 @@ export function renderStudentProgress(ctx = {}) {
   let html = '';
       const files = window.studentFiles || [];
       const progress = getStudentProgressMetrics(files, studentAttendanceRecords, studentReports);
+      const hdrDocSummary = getDocumentSummary(files);
+      const hdrApprovedDocs = hdrDocSummary.filter(d => d.status === 'approved').length;
+      const hdrTotalDocs = hdrDocSummary.length || 8;
+      const hdrLivePortfolio = window.__studentPortfolioData || {};
+      const hdrHours = Math.max(
+        Number(progress.completedHours || 0),
+        Number(hdrLivePortfolio?.attendance?.totalHours || 0),
+        Number(hdrLivePortfolio?.summary?.hoursCompleted || 0)
+      );
+      const hdrJournals = Math.max(
+        studentReports.filter(r => !['returned', 'draft'].includes(String(r.status || '').toLowerCase().trim())).length,
+        Number(hdrLivePortfolio?.accomplishments?.daysRecorded || 0)
+      );
+      const hdrEvalGrade = window.studentLiveEvaluation?.finalGrade ?? hdrLivePortfolio?.finalGrade?.final_grade ?? null;
+      const hdrHasEval = hdrEvalGrade !== null && hdrEvalGrade !== undefined && Number(hdrEvalGrade) > 0;
+      const hdrRefText = String(window.__studentReflectionDraft || window.__studentReflectionText || hdrLivePortfolio?.reflection?.text || '').trim();
+      const hdrPortfolioUnlocked = hdrApprovedDocs >= hdrTotalDocs && hdrTotalDocs > 0 && hdrHours >= 80 && hdrJournals >= 10 && hdrHasEval && hdrRefText.length >= 50;
       html += `
         <div class="module-shell">
           <section class="module-page-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
@@ -72,8 +89,8 @@ export function renderStudentProgress(ctx = {}) {
               <p class="muted">Your official DepEd Senior High School portfolio showcasing pre-immersion compliance, attendance, journals, evaluations, and reflection.</p>
             </div>
             <div style="display:flex; align-items:center; gap:10px;">
-              <button id="headerBtnDownloadOfficialPortfolio" class="btn btn-primary" type="button" onclick="window.downloadOfficialPortfolioPdf(this)" style="padding:9px 18px; font-size:14.5px; font-weight:700; display:inline-flex; align-items:center; gap:7px; box-shadow:0 2px 6px rgba(0,0,0,0.12);">
-                  <i class="fa-solid fa-file-arrow-down"></i> Download Official DepEd Portfolio (PDF)
+              <button id="headerBtnDownloadOfficialPortfolio" class="btn ${hdrPortfolioUnlocked ? 'btn-primary' : 'btn-secondary'}" type="button" ${hdrPortfolioUnlocked ? 'onclick="window.downloadOfficialPortfolioPdf(this)"' : 'disabled aria-disabled="true" title="Complete all 5 portfolio requirements to unlock download"'} style="padding:9px 18px; font-size:14.5px; font-weight:700; display:inline-flex; align-items:center; gap:7px; box-shadow:0 2px 6px rgba(0,0,0,0.12); ${hdrPortfolioUnlocked ? '' : 'opacity:0.6; cursor:not-allowed;'}">
+                  <i class="fa-solid ${hdrPortfolioUnlocked ? 'fa-file-arrow-down' : 'fa-lock'}"></i> ${hdrPortfolioUnlocked ? 'Download Official DepEd Portfolio (PDF)' : 'Portfolio Locked'}
                 </button>
             </div>
           </section>
@@ -2184,11 +2201,20 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
         `;
       }
 
-      const verifiedJournals = studentReports.filter(r => String(r.status || '').toLowerCase() === 'approved').length;
+      const livePortfolioTop = window.__studentPortfolioData || {};
+      const verifiedJournals = Math.max(
+        studentReports.filter(r => !['returned', 'draft'].includes(String(r.status || '').toLowerCase().trim())).length,
+        Number(livePortfolioTop?.accomplishments?.daysRecorded || 0)
+      );
       const profileInfo = currentUser.config?.sections?.Profile || {};
       const portfolioView = studentModuleViews['Digital Portfolio'] || 'overview';
-      const liveEval = window.studentLiveEvaluation || {};
-      const reflectionText = window.__studentReflectionDraft || window.__studentReflectionText || '';
+      const liveEval = {
+        ...(window.studentLiveEvaluation || {}),
+        ...((window.studentLiveEvaluation?.finalGrade == null && livePortfolioTop?.finalGrade?.final_grade != null)
+          ? { finalGrade: Number(livePortfolioTop.finalGrade.final_grade) }
+          : {})
+      };
+      const reflectionText = window.__studentReflectionDraft || window.__studentReflectionText || livePortfolioTop?.reflection?.text || '';
 
       const portfolioUserKey = currentUser?.username || '';
       const hasCachedPortfolio = Boolean(
@@ -2223,14 +2249,26 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
         }, 10);
       }
 
+      const effectiveRenderedHours = Math.max(
+        Number(progress.completedHours || 0),
+        Number(livePortfolioTop?.attendance?.totalHours || 0),
+        Number(livePortfolioTop?.summary?.hoursCompleted || 0)
+      );
       const isDocsComplete = approvedRequirements >= totalRequirements && totalRequirements > 0;
-      const isAttendanceComplete = progress.completedHours >= 80;
+      const isAttendanceComplete = effectiveRenderedHours >= 80;
       const isJournalsComplete = verifiedJournals >= 10;
-      const isEvalComplete = liveEval.finalGrade !== undefined && liveEval.finalGrade !== null;
+      const isEvalComplete = liveEval.finalGrade !== undefined && liveEval.finalGrade !== null && Number(liveEval.finalGrade) > 0;
       const isReflectionComplete = !!reflectionText && reflectionText.trim().length >= 50;
 
       const completedPillarsCount = (isDocsComplete ? 1 : 0) + (isAttendanceComplete ? 1 : 0) + (isJournalsComplete ? 1 : 0) + (isEvalComplete ? 1 : 0) + (isReflectionComplete ? 1 : 0);
       const readinessPct = Math.round((completedPillarsCount / 5) * 100);
+      const isPortfolioFullyComplete = completedPillarsCount === 5;
+      const missingPortfolioRequirements = [];
+      if (!isDocsComplete) missingPortfolioRequirements.push(`Compliance Documents (${approvedRequirements}/${totalRequirements} Approved)`);
+      if (!isAttendanceComplete) missingPortfolioRequirements.push(`Attendance & 80h Target (${effectiveRenderedHours}/80 Hours)`);
+      if (!isJournalsComplete) missingPortfolioRequirements.push(`Daily Learning Journals (${verifiedJournals}/10 Entries)`);
+      if (!isEvalComplete) missingPortfolioRequirements.push('Performance Evaluation (Supervisor 60% & Teacher 40% Grade Pending)');
+      if (!isReflectionComplete) missingPortfolioRequirements.push('Student Reflection Essay (Minimum 50 characters required after 80h)');
 
       const workplacePhotos = studentReports
         .filter(r => r.attachments && r.attachments.length > 0)
@@ -2265,13 +2303,15 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
                         ${isAttendanceComplete ? '80-Hour Work Immersion Completed!' : 'Work Immersion In Progress'}
                       </h4>
                       <p style="margin:0; font-size:14.5px; color:#64748b;">
-                        Your official DepEd Work Immersion Portfolio (with your immersion records and teacher-assigned Activity Bank tasks) is available for download.
+                        ${isPortfolioFullyComplete
+                          ? 'All 5 core immersion pillars are complete. Your official DepEd Work Immersion Portfolio is ready for download.'
+                          : `Complete all 5 core immersion pillars (${completedPillarsCount}/5 completed) to unlock your Official DepEd Portfolio download.`}
                       </p>
                     </div>
                   </div>
                   <div style="display:flex; gap:10px; flex-wrap:wrap;">
-                    <button class="btn btn-primary" type="button" onclick="window.downloadOfficialPortfolioPdf(this)" style="padding:9px 18px; font-size:14.5px; font-weight:700; display:inline-flex; align-items:center; gap:7px;">
-                      <i class="fa-solid fa-file-arrow-down"></i> Download Official DepEd Portfolio (PDF)
+                    <button class="btn ${isPortfolioFullyComplete ? 'btn-primary' : 'btn-secondary'}" type="button" ${isPortfolioFullyComplete ? 'onclick="window.downloadOfficialPortfolioPdf(this)"' : 'disabled aria-disabled="true" title="Complete all 5 core immersion pillars to unlock download"'} style="padding:9px 18px; font-size:14.5px; font-weight:700; display:inline-flex; align-items:center; gap:7px; ${isPortfolioFullyComplete ? '' : 'opacity:0.6; cursor:not-allowed;'}">
+                      <i class="fa-solid ${isPortfolioFullyComplete ? 'fa-file-arrow-down' : 'fa-lock'}"></i> ${isPortfolioFullyComplete ? 'Download Official DepEd Portfolio (PDF)' : 'Download Official DepEd Portfolio (Locked)'}
                     </button>
                     <button class="btn btn-outline" type="button" onclick="window.changeStudentModuleView('Digital Portfolio', 'generate')" style="padding:9px 16px; font-size:14.5px; font-weight:600;">
                       <i class="fa-solid fa-gear mr-1"></i> Compilation Details
@@ -2806,7 +2846,7 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
                     <span class="badge ${isDocsComplete ? 'badge-success' : 'badge-warning'}">${approvedRequirements}/${totalRequirements} Approved</span>
                   </div>
                   <p style="font-size:14px; color:#475569; margin:0 0 10px 0;">All ${totalRequirements} mandatory pre-immersion documents approved by teacher coordinator.</p>
-                  ${!isDocsComplete ? `<button class="btn btn-secondary btn-small" type="button" onclick="window.changeStudentModuleView('Requirements &amp; Documents', 'uploads')" style="font-size:13.5px; padding:4px 10px;">Upload Pending Docs</button>` : '<span style="font-size:13.5px; color:#059669; font-weight:600;"><i class="fa-solid fa-check mr-1"></i> All ${totalRequirements} Verified</span>'}
+                  ${!isDocsComplete ? `<button class="btn btn-secondary btn-small" type="button" onclick="window.changeStudentModuleView('Requirements &amp; Documents', 'uploads')" style="font-size:13.5px; padding:4px 10px;">Upload Pending Docs</button>` : `<span style="font-size:13.5px; color:#059669; font-weight:600;"><i class="fa-solid fa-check mr-1"></i> All ${totalRequirements} Verified</span>`}
                 </div>
 
                 <!-- Pillar II -->
@@ -2845,7 +2885,9 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
                     <span class="badge ${isEvalComplete ? 'badge-success' : 'badge-warning'}">${isEvalComplete ? `${Number(liveEval.finalGrade).toFixed(2)}%` : 'Pending'}</span>
                   </div>
                   <p style="font-size:14px; color:#475569; margin:0 0 10px 0;">Supervisor 60% Evaluation and Teacher 40% Evaluation recorded.</p>
-                  <button class="btn btn-secondary btn-small" type="button" onclick="window.changeStudentModuleView('Evaluations', 'overall')" style="font-size:13.5px; padding:4px 10px;">View Grades</button>
+                  ${isEvalComplete
+                    ? '<span style="font-size:13.5px; color:#059669; font-weight:600;"><i class="fa-solid fa-check mr-1"></i> Evaluation Recorded</span>'
+                    : '<span style="font-size:13.5px; color:#b45309; font-weight:600;"><i class="fa-regular fa-clock mr-1"></i> Awaiting Evaluation</span>'}
                 </div>
 
                 <!-- Pillar V -->
@@ -2914,12 +2956,35 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
                   </div>
                 </div>
 
+                ${!isPortfolioFullyComplete ? `
+                  <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:16px 18px; margin-bottom:18px;">
+                    <div style="display:flex; align-items:center; gap:8px; font-weight:700; font-size:14.5px; color:#92400e; margin-bottom:6px;">
+                      <i class="fa-solid fa-lock"></i> Portfolio Export Locked (${completedPillarsCount} of 5 Pillars Completed &bull; ${readinessPct}%)
+                    </div>
+                    <p style="margin:0 0 8px 0; font-size:13.5px; color:#78350f;">
+                      Complete all work immersion requirements below to unlock <strong>Download Official DepEd Portfolio (PDF)</strong> and <strong>Print / Export Full Portfolio Record</strong>:
+                    </p>
+                    <ul style="margin:0; padding-left:20px; font-size:13.5px; color:#92400e; line-height:1.55;">
+                      ${missingPortfolioRequirements.map(item => `<li><strong>${sanitizeHTML(item)}</strong></li>`).join('')}
+                    </ul>
+                  </div>
+                ` : `
+                  <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:10px; padding:14px 18px; margin-bottom:18px;">
+                    <div style="display:flex; align-items:center; gap:8px; font-weight:700; font-size:14.5px; color:#166534;">
+                      <i class="fa-solid fa-circle-check"></i> All 5 Core Immersion Pillars Completed (100%)
+                    </div>
+                    <p style="margin:4px 0 0 0; font-size:13.5px; color:#15803d;">
+                      Your Official DepEd Portfolio PDF and Printable Record are now unlocked and ready for export.
+                    </p>
+                  </div>
+                `}
+
                 <div style="display:flex; gap:12px; flex-wrap:wrap;">
-                  <button id="btnDownloadOfficialPortfolioPdf" class="btn btn-primary" type="button" onclick="window.downloadOfficialPortfolioPdf(this)" style="padding:10px 20px; font-size:15.5px; font-weight:600; display:flex; align-items:center; gap:8px;">
-                    <i class="fa-solid fa-file-arrow-down"></i> Download Official DepEd Portfolio (PDF)
+                  <button id="btnDownloadOfficialPortfolioPdf" class="btn ${isPortfolioFullyComplete ? 'btn-primary' : 'btn-secondary'}" type="button" ${isPortfolioFullyComplete ? 'onclick="window.downloadOfficialPortfolioPdf(this)"' : 'disabled aria-disabled="true" title="Complete all 5 core immersion pillars to unlock"'} style="padding:10px 20px; font-size:15.5px; font-weight:600; display:flex; align-items:center; gap:8px; ${isPortfolioFullyComplete ? '' : 'opacity:0.6; cursor:not-allowed;'}">
+                    <i class="fa-solid ${isPortfolioFullyComplete ? 'fa-file-arrow-down' : 'fa-lock'}"></i> Download Official DepEd Portfolio (PDF)
                   </button>
-                  <button class="btn btn-secondary" type="button" onclick="window.exportDigitalPortfolio()" style="padding:10px 20px; font-size:15.5px; font-weight:600; display:flex; align-items:center; gap:8px;">
-                    <i class="fa-solid fa-print"></i> Print / Export Full Portfolio Record
+                  <button id="btnPrintExportFullPortfolio" class="btn btn-secondary" type="button" ${isPortfolioFullyComplete ? 'onclick="window.exportDigitalPortfolio()"' : 'disabled aria-disabled="true" title="Complete all 5 core immersion pillars to unlock"'} style="padding:10px 20px; font-size:15.5px; font-weight:600; display:flex; align-items:center; gap:8px; ${isPortfolioFullyComplete ? '' : 'opacity:0.6; cursor:not-allowed;'}">
+                    <i class="fa-solid ${isPortfolioFullyComplete ? 'fa-print' : 'fa-lock'}"></i> Print / Export Full Portfolio Record
                   </button>
                 </div>
               </div>
