@@ -196,6 +196,50 @@ export async function openStudentInfoSheetModal(targetSection = null) {
     return (age >= 10 && age <= 99) ? String(age) : '';
   };
 
+  const parseSisNameParts = (rawFull) => {
+    const clean = cleanSisVal(rawFull);
+    if (!clean) return { firstName: '', middleName: '', lastName: '', suffix: '' };
+    const suffixList = ['jr', 'sr', 'ii', 'iii', 'iv', 'v', 'vi'];
+    let firstName = '';
+    let middleName = '';
+    let lastName = '';
+    let suffix = '';
+    if (clean.includes(',')) {
+      const [lastPart, restRaw = ''] = clean.split(',', 2);
+      lastName = lastPart.trim();
+      const rest = restRaw.trim().split(/\s+/).filter(Boolean);
+      if (rest.length > 1 && suffixList.includes(rest[rest.length - 1].toLowerCase().replace(/\.$/, ''))) {
+        suffix = rest.pop();
+      }
+      if (rest.length === 1) {
+        firstName = rest[0];
+      } else if (rest.length >= 2) {
+        middleName = rest.pop();
+        firstName = rest.join(' ');
+      }
+    } else {
+      const parts = clean.split(/\s+/).filter(Boolean);
+      if (parts.length > 1 && suffixList.includes(parts[parts.length - 1].toLowerCase().replace(/\.$/, ''))) {
+        suffix = parts.pop();
+      }
+      if (parts.length === 1) {
+        firstName = parts[0];
+      } else if (parts.length === 2) {
+        firstName = parts[0];
+        lastName = parts[1];
+      } else if (parts.length === 3) {
+        firstName = parts[0];
+        middleName = parts[1];
+        lastName = parts[2];
+      } else if (parts.length > 3) {
+        firstName = parts.slice(0, parts.length - 2).join(' ');
+        middleName = parts[parts.length - 2];
+        lastName = parts[parts.length - 1];
+      }
+    }
+    return { firstName, middleName, lastName, suffix };
+  };
+
   const nameVal = pickFullestName(
     sheet.name,
     prefill.name,
@@ -209,6 +253,53 @@ export async function openStudentInfoSheetModal(targetSection = null) {
     localProf.fullName || localProf.name,
     activeUser.displayName
   );
+  const parsedFallbackName = parseSisNameParts(nameVal);
+  const firstNameVal = firstClean(
+    prefill.first_name,
+    liveProf.first_name,
+    liveProf.firstName,
+    activeUser.firstName,
+    activeUser.first_name,
+    profile.firstName,
+    localProf.firstName,
+    parsedFallbackName.firstName
+  );
+  const middleNameVal = firstClean(
+    prefill.middle_name,
+    liveProf.middle_name,
+    liveProf.middleName,
+    activeUser.middleName,
+    activeUser.middle_name,
+    profile.middleName,
+    localProf.middleName,
+    parsedFallbackName.middleName
+  );
+  const lastNameVal = firstClean(
+    prefill.last_name,
+    liveProf.last_name,
+    liveProf.lastName,
+    activeUser.lastName,
+    activeUser.last_name,
+    profile.lastName,
+    localProf.lastName,
+    parsedFallbackName.lastName
+  );
+  const suffixVal = firstClean(
+    prefill.suffix,
+    liveProf.suffix,
+    activeUser.suffix,
+    profile.suffix,
+    localProf.suffix,
+    parsedFallbackName.suffix
+  );
+
+  const expectedRegisteredName = {
+    firstName: firstClean(prefill.registered_first_name, prefill.first_name, firstNameVal),
+    middleName: firstClean(prefill.registered_middle_name, prefill.middle_name, middleNameVal),
+    lastName: firstClean(prefill.registered_last_name, prefill.last_name, lastNameVal),
+    suffix: firstClean(prefill.registered_suffix, prefill.suffix, suffixVal),
+    fullName: firstClean(prefill.registered_full_name, prefill.name, nameVal)
+  };
   const dobVal = firstClean(sheet.date_of_birth, prefill.date_of_birth, liveProf.dob, profile.dob, localProf.dob, activeUser.dob);
   const ageVal = firstClean(sheet.age, prefill.age, liveProf.age, profile.age, localProf.age, activeUser.age, computeAgeFromDobVal(dobVal));
   const sexVal = normalizeSexVal(firstClean(sheet.sex, prefill.sex, liveProf.gender, liveProf.sex, profile.sex, profile.gender, localProf.sex, localProf.gender, activeUser.gender, activeUser.sex));
@@ -259,13 +350,43 @@ export async function openStudentInfoSheetModal(targetSection = null) {
         </h4>
 
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:14px;">
-          <!-- 1. Name -->
-          <div style="grid-column: 1 / -1;">
-            <label style="font-size:14px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
-              Name <span style="color:#ef4444;">*</span>
+          <!-- 1. Separated Student Name Fields (Verified against registered account) -->
+          <div>
+            <label for="sis_first_name" style="font-size:14px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+              First Name <span style="color:#ef4444;">*</span>
             </label>
-            <input type="text" id="sis_name" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\s\.\-\',()]*" title="Letters and spaces only (no numbers allowed)" value="${sanitizeHTML(nameVal)}" placeholder="Last Name, First Name, Middle Name" required style="width:100%;" />
+            <input type="text" id="sis_first_name" name="first_name" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\s\.\-\']*" title="Letters and spaces only (no numbers allowed)" value="${sanitizeHTML(firstNameVal)}" placeholder="First Name" required style="width:100%;" />
           </div>
+
+          <div>
+            <label for="sis_last_name" style="font-size:14px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+              Last Name <span style="color:#ef4444;">*</span>
+            </label>
+            <input type="text" id="sis_last_name" name="last_name" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\s\.\-\']*" title="Letters and spaces only (no numbers allowed)" value="${sanitizeHTML(lastNameVal)}" placeholder="Last Name" required style="width:100%;" />
+          </div>
+
+          <div>
+            <label for="sis_middle_name" style="font-size:14px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+              Middle Name <span style="font-weight:400; color:#64748b;">(Optional)</span>
+            </label>
+            <input type="text" id="sis_middle_name" name="middle_name" class="form-input" data-type="name" pattern="[A-Za-zÀ-ÿ\s\.\-\']*" title="Letters and spaces only (no numbers allowed)" value="${sanitizeHTML(middleNameVal)}" placeholder="Middle Name" style="width:100%;" />
+          </div>
+
+          <div>
+            <label for="sis_suffix" style="font-size:14px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">
+              Suffix <span style="font-weight:400; color:#64748b;">(Optional)</span>
+            </label>
+            <input type="text" id="sis_suffix" name="suffix" list="sisSuffixOptions" class="form-input" pattern="[A-Za-z0-9\.\s]*" value="${sanitizeHTML(suffixVal)}" placeholder="e.g. Jr., III" style="width:100%;" />
+            <datalist id="sisSuffixOptions">
+              <option value="Jr."></option>
+              <option value="Sr."></option>
+              <option value="II"></option>
+              <option value="III"></option>
+              <option value="IV"></option>
+            </datalist>
+          </div>
+
+          <div id="sis_name_mismatch_msg" style="grid-column: 1 / -1; display:none; padding:10px 12px; border-radius:8px; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; font-size:13.5px; font-weight:600;"></div>
 
           <!-- 2. Date of Birth (Interactive Wheel Drum Picker) -->
           <div style="position: relative;" id="sis_dob_container">
@@ -806,19 +927,145 @@ export async function openStudentInfoSheetModal(targetSection = null) {
 
     initWheelDatePicker();
 
-    
-    
-    
+    const normNamePart = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/\.+$/, '');
+    const validateRegisteredStudentName = () => {
+      const fEl = document.getElementById('sis_first_name');
+      const mEl = document.getElementById('sis_middle_name');
+      const lEl = document.getElementById('sis_last_name');
+      const sEl = document.getElementById('sis_suffix');
+      const errBox = document.getElementById('sis_name_mismatch_msg');
+
+      const fVal = fEl?.value?.trim() || '';
+      const mVal = mEl?.value?.trim() || '';
+      const lVal = lEl?.value?.trim() || '';
+      const sRaw = sEl?.value?.trim() || '';
+      const sVal = sRaw.toLowerCase() === 'none' ? '' : sRaw;
+      const combined = [fVal, mVal, lVal, sVal].filter(Boolean).join(' ');
+
+      const expFirst = normNamePart(expectedRegisteredName.firstName);
+      const expMiddle = normNamePart(expectedRegisteredName.middleName);
+      const expLast = normNamePart(expectedRegisteredName.lastName);
+      const expSuffix = normNamePart(expectedRegisteredName.suffix);
+      const expFull = normNamePart(expectedRegisteredName.fullName);
+
+      let errMsg = '';
+      let firstBad = false;
+      let lastBad = false;
+      let midBad = false;
+      let sufBad = false;
+
+      if (!fVal || !lVal) {
+        errMsg = 'Both First Name and Last Name are required.';
+        firstBad = !fVal;
+        lastBad = !lVal;
+      } else if (/[0-9]/.test(fVal) || /[0-9]/.test(lVal) || (mVal && /[0-9]/.test(mVal))) {
+        errMsg = 'Student name cannot contain numbers. Letters only.';
+        firstBad = /[0-9]/.test(fVal);
+        lastBad = /[0-9]/.test(lVal);
+        midBad = Boolean(mVal && /[0-9]/.test(mVal));
+      } else if (expFull && expFull !== 'guest') {
+        const gotFirst = normNamePart(fVal);
+        const gotMiddle = normNamePart(mVal);
+        const gotLast = normNamePart(lVal);
+        const gotSuffix = normNamePart(sVal);
+        const gotFull = normNamePart(combined);
+
+        let matches = false;
+        if (expFirst && expLast) {
+          const firstOk = gotFirst === expFirst;
+          const lastOk = gotLast === expLast;
+          let midOk = true;
+          if (expMiddle && gotMiddle) {
+            midOk = gotMiddle === expMiddle
+              || (gotMiddle.length === 1 && expMiddle.startsWith(gotMiddle))
+              || (expMiddle.length === 1 && gotMiddle.startsWith(expMiddle));
+          }
+          let sufOk = true;
+          if (expSuffix && gotSuffix) {
+            sufOk = gotSuffix === expSuffix;
+          }
+          matches = (firstOk && lastOk && midOk && sufOk) || (gotFull === expFull);
+          if (!matches) {
+            firstBad = !firstOk;
+            lastBad = !lastOk;
+            midBad = !midOk;
+            sufBad = !sufOk;
+          }
+        } else {
+          matches = gotFull === expFull;
+          if (!matches) {
+            firstBad = true;
+            lastBad = true;
+          }
+        }
+
+        if (!matches) {
+          const displayExp = expectedRegisteredName.fullName || [expectedRegisteredName.firstName, expectedRegisteredName.middleName, expectedRegisteredName.lastName, expectedRegisteredName.suffix].filter(Boolean).join(' ');
+          errMsg = `Entered name does not match your registered account name (${displayExp}). You must enter your own registered first and last name to proceed.`;
+        }
+      }
+
+      if (fEl) fEl.style.borderColor = firstBad ? '#ef4444' : '';
+      if (lEl) lEl.style.borderColor = lastBad ? '#ef4444' : '';
+      if (mEl) mEl.style.borderColor = midBad ? '#ef4444' : '';
+      if (sEl) sEl.style.borderColor = sufBad ? '#ef4444' : '';
+      if (errBox) {
+        if (errMsg) {
+          errBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="margin-right:6px;"></i>${sanitizeHTML(errMsg)}`;
+          errBox.style.display = 'block';
+        } else {
+          errBox.textContent = '';
+          errBox.style.display = 'none';
+        }
+      }
+
+      return {
+        valid: !errMsg,
+        error: errMsg,
+        firstName: fVal,
+        middleName: mVal,
+        lastName: lVal,
+        suffix: sVal,
+        fullName: combined,
+        focusEl: firstBad ? fEl : (lastBad ? lEl : (midBad ? mEl : (sufBad ? sEl : fEl)))
+      };
+    };
+
+    ['sis_first_name', 'sis_last_name', 'sis_middle_name', 'sis_suffix'].forEach((fieldId) => {
+      document.getElementById(fieldId)?.addEventListener('input', () => {
+        validateRegisteredStudentName();
+      });
+    });
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const submitBtn = document.getElementById('sisSubmitBtn');
+      const resetSubmitBtn = () => {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit Information Sheet';
+        }
+      };
+
+      const nameCheck = validateRegisteredStudentName();
+      if (!nameCheck.valid) {
+        showToast(nameCheck.error, 'warning');
+        nameCheck.focusEl?.focus();
+        resetSubmitBtn();
+        return;
+      }
+
       if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...';
       }
 
       const payload = {
-        name: document.getElementById('sis_name')?.value?.trim(),
+        first_name: nameCheck.firstName,
+        middle_name: nameCheck.middleName,
+        last_name: nameCheck.lastName,
+        suffix: nameCheck.suffix,
+        name: nameCheck.fullName,
         date_of_birth: document.getElementById('sis_date_of_birth')?.value?.trim(),
         age: document.getElementById('sis_age')?.value?.trim(),
         sex: document.getElementById('sis_sex')?.value?.trim(),
@@ -844,30 +1091,9 @@ export async function openStudentInfoSheetModal(targetSection = null) {
         immersion_expectations: document.getElementById('sis_immersion_expectations')?.value?.trim()
       };
 
-      if (!payload.name) {
-        showToast('Please enter your full Name.', 'warning');
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit Information Sheet';
-        }
-        return;
-      }
-
-      if (/[0-9]/.test(payload.name)) {
-        showToast('Student name cannot contain numbers. Letters only.', 'warning');
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit Information Sheet';
-        }
-        return;
-      }
-
       if (payload.cellphone_number && /[a-zA-Z]/.test(payload.cellphone_number)) {
         showToast('Cellphone number cannot contain letters. Numbers only.', 'warning');
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit Information Sheet';
-        }
+        resetSubmitBtn();
         return;
       }
 
