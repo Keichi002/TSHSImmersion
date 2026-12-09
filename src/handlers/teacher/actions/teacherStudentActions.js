@@ -35,7 +35,8 @@ import {
   setTeacherNotificationReadState,
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
-  getTeacherAdvisoryStudentNames
+  getTeacherAdvisoryStudentNames,
+  isMonitorRoleUser
 } from '../teacherData.js?v=20261209_v23';
 import {
   BRIDGE_EVENTS,
@@ -2109,6 +2110,11 @@ window.handleModalBulkDeleteClick = function() {
 };
 
 window.openTeacherAssignCompanyModal = async function(studentName) {
+  const activeActor = window.__teacherActiveUser || window.currentUser || window.__capstoneCurrentUser || null;
+  if (isMonitorRoleUser(activeActor)) {
+    showToast('Teacher Monitors cannot assign host companies.', 'warning');
+    return;
+  }
   const cleanName = String(studentName || '').trim();
   openModal(`Deploy Student \u2014 ${cleanName}`, `<div style="padding:28px; text-align:center;"><i class="fa-solid fa-spinner fa-spin fa-2x text-blue-600 mb-2"></i><p style="margin:0; color:#64748b; font-size:13px;">Loading partner industries and student record...</p></div>`);
 

@@ -6826,6 +6826,7 @@ window.openTeacherStudentDossier = async function(studentName) {
     const studentIdForSis = prof.id || dbStudent?.id || 0;
 
     window.__lastOpenDossierStudent = studentName;
+    const isMonitorDossier = isMonitorRoleUser(window.__teacherActiveUser || window.currentUser || window.__capstoneCurrentUser);
 
     openModal(`Student Dossier: ${studentName}`, `
       <div style="display:flex; flex-direction:column; gap:16px; max-width:680px; padding:2px;">
@@ -6927,13 +6928,15 @@ window.openTeacherStudentDossier = async function(studentName) {
         <!-- Footer Actions -->
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:8px; border-top:1px solid #e2e8f0;">
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${!isMonitorDossier ? `
             <button class="btn btn-primary btn-small" type="button" onclick="closeModal(); window.openTeacherAssignCompanyModal('${safeName}');" style="font-size:13.5px;">
               <i class="fa-solid fa-building"></i> Host Company
             </button>
+            ` : ''}
             <button class="btn btn-secondary btn-small" type="button" onclick="closeModal(); window.openTeacherStudentDocs('${safeName}');" style="font-size:13.5px;">
               <i class="fa-solid fa-folder-open"></i> View All Docs
             </button>
-            <button class="btn btn-secondary btn-small" type="button" onclick="closeModal(); window.openStudentAttendanceModal('${safeName}');" style="font-size:13.5px;">
+            <button class="btn btn-secondary btn-small" type="button" onclick="window.openStudentAttendanceModal('${safeName}', { skipClearanceCheck: true });" style="font-size:13.5px;">
               <i class="fa-solid fa-clock"></i> View DTR
             </button>
             ${(() => {
@@ -7362,6 +7365,7 @@ window.openTeacherStudentDocs = function(studentName) {
       return { docName, match, status, fileId, isApproved, isRejected, isPending };
     });
 
+    const isMonitorDocs = isMonitorRoleUser(window.__teacherActiveUser || window.currentUser || window.__capstoneCurrentUser);
     const approvedCount = docRows.filter(r => r.isApproved).length;
     const pendingCount = docRows.filter(r => r.isPending).length;
     const returnedCount = docRows.filter(r => r.isRejected).length;
@@ -7384,6 +7388,7 @@ window.openTeacherStudentDocs = function(studentName) {
               <div class="tdc-progress-fill" style="width:${compliancePct}%;"></div>
             </div>
           </div>
+          ${!isMonitorDocs ? `
           <div class="tdc-bulk-actions">
             ${pendingCount > 0 ? `
               <button class="btn btn-primary btn-small" type="button" onclick="window.approveAllStudentDocsInDb(${JSON.stringify(pendingIds).replace(/"/g, '&quot;')}, '${studentName.replace(/'/g, "\\'")}')" style="display:inline-flex; align-items:center; gap:6px; background:#10b981; border-color:#059669; font-weight:600; font-size:13px; padding:7px 14px; border-radius:8px;">
@@ -7396,6 +7401,7 @@ window.openTeacherStudentDocs = function(studentName) {
               </button>
             ` : ''}
           </div>
+          ` : ''}
         </div>
 
         <div class="tdc-table-wrap">
@@ -7447,12 +7453,12 @@ window.openTeacherStudentDocs = function(studentName) {
                           <button class="tdc-btn tdc-btn-view" type="button" onclick="window.previewTeacherDocument(${fileId}, '${docName.replace(/'/g, "\\'")}', '${(match.fileName || 'document.pdf').replace(/'/g, "\\'")}', '${studentName.replace(/'/g, "\\'")}', '${(match.fileUrl || ('api/files.php?action=download&id=' + fileId)).replace(/'/g, "\\'")}')" title="Preview and inspect document">
                             <i class="fa-solid fa-eye"></i> View
                           </button>
-                          ${isPending ? `
+                          ${!isMonitorDocs && isPending ? `
                             <button class="tdc-btn tdc-btn-approve" type="button" onclick="window.approveStudentDocInDb(${fileId}, '${studentName.replace(/'/g, "\\'")}')" title="Approve requirement">
                               <i class="fa-solid fa-check"></i> Approve
                             </button>
                           ` : ''}
-                          ${!isRejected ? `
+                          ${!isMonitorDocs ? (!isRejected ? `
                             <button class="tdc-btn tdc-btn-reject" type="button" onclick="window.returnStudentDocInDb(${fileId}, '${studentName.replace(/'/g, "\\'")}')" title="Reject and return for revision">
                               <i class="fa-solid fa-rotate-left"></i> Reject
                             </button>
@@ -7460,7 +7466,9 @@ window.openTeacherStudentDocs = function(studentName) {
                             <button class="tdc-btn tdc-btn-disabled" type="button" disabled title="Denied documents cannot be approved until the student re-uploads a new version">
                               <i class="fa-solid fa-lock"></i> Denied
                             </button>
-                          `}
+                          `) : ''}
+                        ` : (isMonitorDocs ? `
+                          <span style="font-size:13px; color:#94a3b8; font-style:italic;">Not uploaded</span>
                         ` : `
                           ${!isApproved ? `
                             <button class="tdc-btn tdc-btn-approve-soft" type="button" onclick="window.approveStudentDocDirect('${studentName.replace(/'/g, "\\'")}', '${docName.replace(/'/g, "\\'")}')" title="Mark physical document verified">
@@ -7470,7 +7478,7 @@ window.openTeacherStudentDocs = function(studentName) {
                           <button class="tdc-btn tdc-btn-reject" type="button" onclick="window.rejectStudentDocDirect('${studentName.replace(/'/g, "\\'")}', '${docName.replace(/'/g, "\\'")}')" title="Mark requirement deficient">
                             <i class="fa-solid fa-rotate-left"></i> Mark Deficient
                           </button>
-                        `}
+                        `)}
                       </div>
                     </td>
                   </tr>
@@ -7496,6 +7504,7 @@ window.previewTeacherDocument = function(fileId, docName, fileName, studentName,
   const isPdf = ext === 'pdf';
   
   const authUrl = getApiEndpoint(`api/files.php?action=download&id=${encodeURIComponent(fileId)}&actorUsername=${encodeURIComponent(teacherUser)}&actorRole=teacher&actorId=${encodeURIComponent(teacherId)}`);
+  const isMonitorPreview = isMonitorRoleUser(currentUser);
   const liveMatch = (window.__teacherLiveFiles || []).find(f => Number(f.id) === Number(fileId));
   const isDocApproved = Boolean(liveMatch && liveMatch.status === 'approved');
   const isDocRejected = Boolean(liveMatch && (liveMatch.status === 'rejected' || liveMatch.status === 'returned'));
@@ -7539,21 +7548,27 @@ window.previewTeacherDocument = function(fileId, docName, fileName, studentName,
       <div style="margin-top:14px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <div style="flex:1; min-width:240px;">
           <label style="font-size:13px; font-weight:700; color:#475569; display:block; margin-bottom:4px;">FEEDBACK / REMARKS FOR STUDENT</label>
-          <input type="text" id="preview_doc_remarks_${fileId}" class="form-input" placeholder="Feedback or revision instructions..." value="${sanitizeHTML(existingRemarks)}" ${isDocRejected ? 'readonly' : ''} style="height:32px; font-size:13.5px; width:100%; ${isDocRejected ? 'background:#f1f5f9; color:#64748b;' : ''}" />
+          <input type="text" id="preview_doc_remarks_${fileId}" class="form-input" placeholder="Feedback or revision instructions..." value="${sanitizeHTML(existingRemarks)}" ${(isDocRejected || isMonitorPreview) ? 'readonly' : ''} style="height:32px; font-size:13.5px; width:100%; ${(isDocRejected || isMonitorPreview) ? 'background:#f1f5f9; color:#64748b;' : ''}" />
         </div>
         <div style="display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap;">
-          ${!isDocApproved && !isDocRejected ? `
-            <button class="btn btn-primary" type="button" onclick="window.approveFromPreview(${fileId}, '${studentName.replace(/'/g, "\\'")}')" style="background:#10b981; border-color:#10b981; font-weight:600; font-size:13.5px; padding:6px 14px; display:inline-flex; align-items:center; gap:5px;">
-              <i class="fa-solid fa-check"></i> Approve
-            </button>
-          ` : ''}
-          ${!isDocRejected ? `
-            <button class="btn btn-secondary" type="button" onclick="window.returnFromPreview(${fileId}, '${studentName.replace(/'/g, "\\'")}')" style="background:#fef2f2; color:#ef4444; border-color:#fecaca; font-weight:600; font-size:13.5px; padding:6px 14px; display:inline-flex; align-items:center; gap:5px;">
-              <i class="fa-solid fa-rotate-left"></i> Reject / Return
-            </button>
+          ${!isMonitorPreview ? `
+            ${!isDocApproved && !isDocRejected ? `
+              <button class="btn btn-primary" type="button" onclick="window.approveFromPreview(${fileId}, '${studentName.replace(/'/g, "\\'")}')" style="background:#10b981; border-color:#10b981; font-weight:600; font-size:13.5px; padding:6px 14px; display:inline-flex; align-items:center; gap:5px;">
+                <i class="fa-solid fa-check"></i> Approve
+              </button>
+            ` : ''}
+            ${!isDocRejected ? `
+              <button class="btn btn-secondary" type="button" onclick="window.returnFromPreview(${fileId}, '${studentName.replace(/'/g, "\\'")}')" style="background:#fef2f2; color:#ef4444; border-color:#fecaca; font-weight:600; font-size:13.5px; padding:6px 14px; display:inline-flex; align-items:center; gap:5px;">
+                <i class="fa-solid fa-rotate-left"></i> Reject / Return
+              </button>
+            ` : `
+              <span style="font-size:13.5px; font-weight:600; color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; padding:6px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;">
+                <i class="fa-solid fa-lock"></i> Denied &mdash; Awaiting Re-upload
+              </span>
+            `}
           ` : `
-            <span style="font-size:13.5px; font-weight:600; color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; padding:6px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;">
-              <i class="fa-solid fa-lock"></i> Denied &mdash; Awaiting Re-upload
+            <span style="font-size:13px; font-weight:600; color:#475569; background:#f1f5f9; border:1px solid #cbd5e1; padding:6px 10px; border-radius:6px; display:inline-flex; align-items:center; gap:5px;">
+              <i class="fa-solid fa-eye"></i> View-only (Teacher Monitor)
             </span>
           `}
           <button class="btn btn-secondary" type="button" onclick="closeModal(); if (window.__lastOpenDossierStudent) { const s = window.__lastOpenDossierStudent; setTimeout(() => window.openTeacherStudentDossier(s), 50); }" style="font-size:13.5px; padding:6px 12px;">Close</button>
@@ -7698,7 +7713,16 @@ function openWorkspaceApproveDocFlow({ studentName, docLabel, initialRemarks = '
   });
 }
 
+function guardMonitorDocReadOnly() {
+  if (isMonitorRoleUser(window.__teacherActiveUser || window.currentUser || window.__capstoneCurrentUser)) {
+    showToast('Teacher Monitors have view-only access to student documents.', 'warning');
+    return true;
+  }
+  return false;
+}
+
 window.approveFromPreview = function(fileId, studentName) {
+  if (guardMonitorDocReadOnly()) return;
   const liveMatch = (window.__teacherLiveFiles || []).find(f => Number(f.id) === Number(fileId));
   if (liveMatch && isWorkspaceDocRejected(liveMatch.status)) {
     showToast('Cannot approve a denied document. The student must re-upload a revised version first.', 'error');
@@ -7713,6 +7737,7 @@ window.approveFromPreview = function(fileId, studentName) {
 };
 
 window.returnFromPreview = function(fileId, studentName) {
+  if (guardMonitorDocReadOnly()) return;
   const previewRemarks = document.getElementById(`preview_doc_remarks_${fileId}`);
   const remarks = previewRemarks ? previewRemarks.value.trim() : '';
   const mainRemarks = document.getElementById(`doc_remarks_${fileId}`);
@@ -7722,6 +7747,7 @@ window.returnFromPreview = function(fileId, studentName) {
 };
 
 window.approveStudentDocInDb = function(fileId, studentName, customRemarks = null) {
+  if (guardMonitorDocReadOnly()) return;
   const liveMatch = (window.__teacherLiveFiles || []).find(f => Number(f.id) === Number(fileId));
   if (liveMatch && isWorkspaceDocRejected(liveMatch.status)) {
     showToast('Cannot approve a denied document. The student must re-upload a revised version first.', 'error');
@@ -7787,6 +7813,7 @@ window.approveStudentDocInDb = function(fileId, studentName, customRemarks = nul
 };
 
 window.returnStudentDocInDb = function(fileId, studentName, customRemarks = null) {
+  if (guardMonitorDocReadOnly()) return;
   const liveMatch = (window.__teacherLiveFiles || []).find(f => Number(f.id) === Number(fileId));
   const docLabel = liveMatch?.documentName || liveMatch?.document_name || 'this document';
   const remarksInput = document.getElementById(`doc_remarks_${fileId}`);
@@ -7852,6 +7879,7 @@ window.returnStudentDocInDb = function(fileId, studentName, customRemarks = null
 };
 
 window.approveAllStudentDocsInDb = function(fileIds, studentName, returnToStudentModal = true) {
+  if (guardMonitorDocReadOnly()) return;
   if (!Array.isArray(fileIds) || !fileIds.length) {
     showToast('No pending documents to approve.', 'info');
     return;
@@ -7944,6 +7972,7 @@ window.approveAllStudentDocsInDb = function(fileIds, studentName, returnToStuden
 };
 
 window.returnAllStudentDocsInDb = function(fileIds, studentName, returnToStudentModal = true) {
+  if (guardMonitorDocReadOnly()) return;
   if (!Array.isArray(fileIds) || !fileIds.length) {
     showToast('No documents available to deny.', 'info');
     return;
@@ -8005,6 +8034,7 @@ window.returnAllStudentDocsInDb = function(fileIds, studentName, returnToStudent
 };
 
 window.approveStudentDocDirect = function(studentName, docName) {
+  if (guardMonitorDocReadOnly()) return;
   openWorkspaceApproveDocFlow({
     studentName,
     docLabel: docName,
@@ -8019,6 +8049,7 @@ window.approveStudentDocDirect = function(studentName, docName) {
 };
 
 window.rejectStudentDocDirect = async function(studentName, docName) {
+  if (guardMonitorDocReadOnly()) return;
   const remarks = await openAppPrompt({
     title: 'Mark Document Deficient',
     message: `Reason for marking ${docName} deficient for ${studentName}:`,
