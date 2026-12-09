@@ -50,19 +50,26 @@ export function normalizeAnnouncementAudienceBucket(annOrAudience, targetValue =
   } else {
     raw = String(annOrAudience || targetValue || '').toLowerCase().trim();
   }
-  if (['monitor', 'monitors', 'teacher monitor', 'teacher monitors', 'teacher_monitor', 'teacher_monitors', 'teacher monitors only'].includes(raw)) {
+  if ([
+    'monitor', 'monitors',
+    'teacher monitor', 'teacher monitors',
+    'teacher_monitor', 'teacher_monitors',
+    'teacher-monitor', 'teacher-monitors',
+    'teacher monitor only', 'teacher monitors only',
+    'teacher monitoring', 'monitoring teacher', 'monitoring teachers'
+  ].includes(raw)) {
     return 'monitor';
   }
-  if (['teachers & monitors', 'teachers and monitors', 'all teachers and monitors'].includes(raw)) {
+  if (['teachers & monitors', 'teachers and monitors', 'all teachers & monitors', 'all teachers and monitors'].includes(raw)) {
     return 'teachers_and_monitors';
   }
-  if (['teacher', 'teachers', 'adviser', 'advisers', 'teacher adviser', 'teacher advisers', 'teacher advisers only'].includes(raw)) {
+  if (['teacher', 'teachers', 'adviser', 'advisers', 'teacher adviser', 'teacher advisers', 'teacher adviser only', 'teacher advisers only'].includes(raw)) {
     return 'teacher';
   }
-  if (['student', 'students', 'student intern', 'student interns', 'student interns only'].includes(raw)) {
+  if (['student', 'students', 'student intern', 'student interns', 'student intern only', 'student interns only'].includes(raw)) {
     return 'student';
   }
-  if (['supervisor', 'supervisors', 'industry supervisor', 'industry supervisors', 'industry supervisors only'].includes(raw)) {
+  if (['supervisor', 'supervisors', 'industry supervisor', 'industry supervisors', 'industry supervisor only', 'industry supervisors only'].includes(raw)) {
     return 'supervisor';
   }
   return 'everyone';
@@ -108,7 +115,13 @@ export async function getAllAnnouncements(currentUser = null) {
     if (typeof window !== 'undefined' && typeof fetch !== 'undefined') {
       const actor = currentUser || window.__capstoneCurrentUser || window.currentUser || null;
       const roleHint = resolveAnnouncementEffectiveRole(actor);
-      const query = roleHint ? `?role=${encodeURIComponent(roleHint)}` : '';
+      const subRole = String(actor?.subRole || actor?.sub_role || '').toLowerCase().trim();
+      const uName = String(actor?.username || '').trim();
+      const params = new URLSearchParams();
+      if (roleHint) params.set('role', roleHint);
+      if (subRole) params.set('sub_role', subRole);
+      if (uName && roleHint !== 'admin') params.set('username', uName);
+      const query = params.toString() ? `?${params.toString()}` : '';
       const json = await apiRequest(`api/announcements.php${query}`);
       if (json && json.success && Array.isArray(json.data)) {
         persistAnnouncementsFallback(json.data);
@@ -271,6 +284,9 @@ export async function getInboxAnnouncements(currentUser) {
       const subParam = subRole ? `&sub_role=${encodeURIComponent(subRole)}` : '';
       const json = await apiRequest(`api/announcements.php?my_inbox=1&username=${encodeURIComponent(uName)}&role=${encodeURIComponent(uRole)}${subParam}`);
       if (json && json.success && Array.isArray(json.data)) {
+        if (json.data.length > 0) {
+          persistAnnouncementsFallback(json.data);
+        }
         return json.data;
       }
     }
@@ -406,7 +422,8 @@ export function getAnnouncementsForRole(role, items = null, currentStudentUser =
   const sTeacher = String(sUser?.config?.sections?.Profile?.coordinator || sUser?.config?.sections?.Profile?.teacherAdviser || sUser?.teacherUsername || '').trim().toLowerCase();
 
   return all.filter((a) => {
-    const isPublished = String(a.status || 'Published').toLowerCase() === 'published';
+    const rawStatus = String(a?.status || '').trim().toLowerCase();
+    const isPublished = !rawStatus || rawStatus === 'published';
     if (!isPublished) return false;
     if (normalizedRole === 'student' && a._inboxVerified) return true;
 
@@ -437,6 +454,11 @@ export function getAnnouncementsForRole(role, items = null, currentStudentUser =
       }
       // If none match, student cannot see teacher announcements from other sections or teachers
       return false;
+    }
+
+    if (a._inboxVerified) {
+      const targetType = String(a.targetType || a.target_type || '').toLowerCase().trim();
+      if (targetType === 'specific') return true;
     }
 
     return doesAnnouncementMatchRole(a, normalizedRole);

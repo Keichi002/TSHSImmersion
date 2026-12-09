@@ -7,7 +7,7 @@ import { purgeLocalStudentCaches } from '../../../utils/studentBulkCleanup.js';
 import { validateTeacherStudentPayload } from '../../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260921_v2';
-import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20261209_v23';
+import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20261209_v38';
 import { addFlaggedAttendanceNotification, getFlaggedAttendanceCache } from '../../../storage/flaggedAttendanceStorage.js?v=20260921_v2';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../../storage/connectivityMonitor.js?v=20260921_v2';
@@ -37,7 +37,7 @@ import {
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames,
   isMonitorRoleUser
-} from '../teacherData.js?v=20261209_v23';
+} from '../teacherData.js?v=20261209_v38';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -48,16 +48,16 @@ import {
 import {
   collectCheckedStudents,
   openTeacherBulkDeleteStudentsModal,
-} from './teacherStudentBulkDelete.js?v=20261209_v23';
+} from './teacherStudentBulkDelete.js?v=20261209_v38';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261209_v32';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261209_v38';
 import {
   showBulkDeployStudentsModal,
   normalizeCompanyMatchKey,
   parseCompanyAssignmentsList,
   syncMonitorSelectForCompany
-} from './teacherStudentBulkDeploy.js?v=20261209_v23';
+} from './teacherStudentBulkDeploy.js?v=20261209_v38';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {

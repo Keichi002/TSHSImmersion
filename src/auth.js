@@ -99,7 +99,7 @@ import { getApiEndpoint } from './storage/apiClient.js?v=20260921_v2';
         var record = apiData.data;
         var rRole = String(record.role || 'student').toLowerCase().trim();
         var rSubRole = String(record.sub_role || record.subRole || '').toLowerCase().trim();
-        var effectiveRole = (rRole === 'monitor' || rSubRole === 'monitor') ? 'monitor' : rRole;
+        var effectiveRole = (['monitor', 'teacher_monitor', 'teacher monitor'].includes(rRole) || rSubRole === 'monitor') ? 'monitor' : rRole;
         user = {
           id: record.id,
           dbId: record.id,

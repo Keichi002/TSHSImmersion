@@ -1,7 +1,7 @@
 import { sanitizeHTML, openModal, closeModal, showToast } from '../../utils/security.js?v=20261209_v32';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
-import { getStudentById, getAppraisalForStudent, renderSectionShell, renderStatusBadge } from './supervisorSections.js?v=20261209_v36';
+import { getStudentById, getAppraisalForStudent, renderSectionShell, renderStatusBadge } from './supervisorSections.js?v=20261209_v38';
 import { collectSchoolYearOptions, resolveRecordSchoolYear, matchesYearFilter, renderYearOptionsHtml } from '../../utils/yearFilter.js?v=20261207_v24';
 
 const SUPERVISOR_COMPETENCY_DOMAINS = [

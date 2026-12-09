@@ -10,7 +10,7 @@ import {
   isTeacherAuthoredAnnouncement,
   findRawAnnouncementById,
   resolveAnnouncementEffectiveRole
-} from '../storage/announcementStorage.js?v=20261209_v23';
+} from '../storage/announcementStorage.js?v=20261209_v38';
 import { getFlaggedAttendanceForStudentCached, getFlaggedAttendanceCache } from '../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { navigateToSection } from './navigation.js?v=20261209_v24';
 
@@ -189,16 +189,23 @@ export async function fetchLiveNotifications() {
       try {
         const inboxRes = await getInboxAnnouncements(currentUser);
         if (Array.isArray(inboxRes)) {
-          const prevLen = Array.isArray(window.__studentInboxAnnouncements) ? window.__studentInboxAnnouncements.length : 0;
+          const prevSig = Array.isArray(window.__studentInboxAnnouncements)
+            ? window.__studentInboxAnnouncements.map(a => `${a?.id}:${a?.updatedAt || a?.createdAt || ''}:${a?.title || ''}`).join('|')
+            : '';
+          const nextSig = inboxRes.map(a => `${a?.id}:${a?.updatedAt || a?.createdAt || ''}:${a?.title || ''}`).join('|');
           window.__studentInboxAnnouncements = inboxRes;
           if (typeof window.syncNotificationBell === 'function') {
             window.syncNotificationBell();
           }
+          const isEditingForm = typeof window.isProfileFormActive === 'function' && window.isProfileFormActive();
+          const sec = String(window.currentSection || '');
+          const isAnnSection = sec === 'Dashboard' || sec === 'Dashboard Overview' || sec === 'Announcements' || !sec;
+          const emptyDashBox = typeof document !== 'undefined' && document.getElementById('teacherDashboardAnnouncementsEmpty');
           if (
-            inboxRes.length !== prevLen &&
-            activeRole === 'student' &&
+            !isEditingForm &&
             typeof window.renderWorkspace === 'function' &&
-            (window.currentSection === 'Dashboard' || window.currentSection === 'Announcements')
+            isAnnSection &&
+            (nextSig !== prevSig || (emptyDashBox && inboxRes.length > 0))
           ) {
             window.renderWorkspace();
           }

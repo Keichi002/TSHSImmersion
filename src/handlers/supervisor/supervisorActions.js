@@ -14,7 +14,7 @@ import {
   getRecentActivity,
   getSupervisorKpis
 } from '../../storage/supervisorStorage.js?v=20261209_v1';
-import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261209_v25';
+import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261209_v38';
 import {
   renderSectionShell,
   renderKpiCard,
@@ -26,9 +26,9 @@ import {
   getDtrForStudent,
   getJournalsForStudent,
   getMilestonesForStudent
-} from './supervisorSections.js?v=20261209_v36';
+} from './supervisorSections.js?v=20261209_v38';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
-import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261209_v25';
+import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261209_v38';
 import { matchesYearFilter } from '../../utils/yearFilter.js?v=20261207_v24';
 import { getMoaSubmissions, receiveMoaSubmission } from '../../storage/moaStorage.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';

@@ -17,21 +17,21 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261209_v37';
+} from './handlers/studentHandler.js?v=20261209_v38';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase,
   clearTeacherInMemoryCache
-} from './handlers/teacherHandler.js?v=20261209_v36';
+} from './handlers/teacherHandler.js?v=20261209_v38';
 
 import {
   handleSupervisorAction,
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261209_v36';
+} from './handlers/supervisorHandler.js?v=20261209_v38';
 
 import {
   handleAdminAction,
@@ -40,7 +40,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261209_v33';
+} from './handlers/adminHandler.js?v=20261209_v38';
 import './handlers/admin/adminExports.js?v=20261208_v6';
 
 import {
@@ -64,7 +64,7 @@ import {
   toggleNotificationDropdown,
   markAllNotificationsRead,
   setNotificationUser
-} from './components/notifications.js?v=20261209_v24';
+} from './components/notifications.js?v=20261209_v38';
 
 import {
   initProfileMenu,
@@ -205,7 +205,7 @@ function buildUserFromSession(saved) {
     supervisor: supervisorConfig,
   };
   const demo = DEMO_USERS[saved.username];
-  const effectiveRole = (role === 'monitor' || subRole === 'monitor') ? 'monitor' : role;
+  const effectiveRole = (['monitor', 'teacher_monitor', 'teacher monitor'].includes(role) || subRole === 'monitor') ? 'monitor' : role;
   const roleConfig = configMap[effectiveRole] || (demo?.role ? configMap[demo.role] : null) || studentConfig;
 
   const clonedConfig = JSON.parse(JSON.stringify(roleConfig));
@@ -291,7 +291,7 @@ async function startAppFromAuth(userData, isFreshLogin = false) {
       const uSub = String(userData.sub_role || userData.subRole || '').toLowerCase();
       user = {
         ...userData,
-        role: (uRole === 'monitor' || uSub === 'monitor') ? 'monitor' : uRole,
+        role: (['monitor', 'teacher_monitor', 'teacher monitor'].includes(uRole) || uSub === 'monitor') ? 'monitor' : uRole,
         displayName: userData.displayName || userData.fullName || userData.username
       };
     }

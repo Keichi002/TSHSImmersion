@@ -7,7 +7,7 @@ import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261209_
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
-import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements } from '../../storage/announcementStorage.js?v=20261209_v23';
+import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements } from '../../storage/announcementStorage.js?v=20261209_v38';
 import { addFlaggedAttendanceNotification, getFlaggedAttendanceCache } from '../../storage/flaggedAttendanceStorage.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260921_v2';
@@ -156,6 +156,11 @@ export function clearTeacherInMemoryCache() {
     window.__teacherLiveStudents = [];
     window.__teacherActiveUser = null;
     window.__teacherSentAnnouncements = [];
+    window.__studentInboxAnnouncements = [];
+    window.__lastTeacherInboxAnnsJson = '';
+    window.__lastTeacherAllAnnsJson = '';
+    window.__lastTeacherAnnsOwner = '';
+    window.__teacherDashAnnsLoadedFor = '';
   }
 }
 
@@ -1150,18 +1155,27 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
     }
   }).catch(() => {});
 
+  if (typeof window !== 'undefined' && window.__lastTeacherAnnsOwner !== teacherUserLower) {
+    window.__lastTeacherAnnsOwner = teacherUserLower;
+    window.__lastTeacherInboxAnnsJson = '';
+    window.__lastTeacherAllAnnsJson = '';
+  }
+
   const pInboxAnnouncements = Promise.all([
     getAllAnnouncements(resolvedTeacher).catch(() => null),
     getInboxAnnouncements(resolvedTeacher).catch(() => null)
   ]).then(([allAnns, inboxAnns]) => {
     let changed = false;
-    if (Array.isArray(inboxAnns)) {
-      const nextRaw = JSON.stringify(inboxAnns);
+    const mergedInbox = Array.isArray(inboxAnns) && inboxAnns.length > 0
+      ? inboxAnns
+      : (Array.isArray(allAnns) ? allAnns : (Array.isArray(inboxAnns) ? inboxAnns : null));
+    if (Array.isArray(mergedInbox)) {
+      const nextRaw = JSON.stringify(mergedInbox);
       if (window.__lastTeacherInboxAnnsJson !== nextRaw) {
         window.__lastTeacherInboxAnnsJson = nextRaw;
         changed = true;
       }
-      window.__studentInboxAnnouncements = inboxAnns;
+      window.__studentInboxAnnouncements = mergedInbox;
     }
     if (Array.isArray(allAnns)) {
       const nextAllRaw = JSON.stringify(allAnns);
@@ -1170,8 +1184,15 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
         changed = true;
       }
     }
-    if (changed && typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('teacher-data-updated'));
+    if (typeof window !== 'undefined') {
+      window.__teacherDashAnnsLoadedFor = teacherUserLower;
+      if (typeof window.syncNotificationBell === 'function') {
+        window.syncNotificationBell();
+      }
+      const emptyDashBox = typeof document !== 'undefined' && document.getElementById('teacherDashboardAnnouncementsEmpty');
+      if (changed || (emptyDashBox && Array.isArray(mergedInbox) && mergedInbox.length > 0)) {
+        window.dispatchEvent(new CustomEvent('teacher-data-updated'));
+      }
     }
   }).catch(() => {});
 

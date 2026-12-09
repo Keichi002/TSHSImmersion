@@ -6,7 +6,7 @@ import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261209_
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
-import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements, prepareAnnouncementImageFile } from '../../storage/announcementStorage.js?v=20261209_v23';
+import { getAllAnnouncements, createAnnouncement, getAnnouncementsForRole, getAnnouncementNotificationsForRole, getSentAnnouncements, getInboxAnnouncements, prepareAnnouncementImageFile } from '../../storage/announcementStorage.js?v=20261209_v38';
 import { addFlaggedAttendanceNotification, getFlaggedAttendanceCache } from '../../storage/flaggedAttendanceStorage.js?v=20260921_v2';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260921_v2';
@@ -44,8 +44,8 @@ import {
   isStudentAssignedToOtherMonitor,
   getTeacherStudentRenderedHours,
   isMonitorRoleUser
-} from './teacherData.js?v=20261209_v23';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261209_v29';
+} from './teacherData.js?v=20261209_v38';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261209_v38';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261208_v14';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v36';
@@ -60,9 +60,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261209_v23';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261209_v32';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261209_v23';
+} from './actions/teacherStudentBulkDelete.js?v=20261209_v38';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261209_v38';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261209_v38';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,
@@ -536,7 +536,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                       Welcome back, ${sanitizeHTML(currentUser.displayName || welcome.name || 'Coordinator')}!
                     </h3>
                     <p class="teacher-welcome-sub" style="margin: 0; font-size: 15px;">
-                      Work Immersion Coordinator &bull; Tagoloan Senior High School &bull; ${sanitizeHTML(teacherSection)}
+                      ${isMonitorRoleUser(currentUser) ? 'Work Immersion Teacher Monitor' : 'Work Immersion Coordinator'} &bull; Tagoloan Senior High School${!isMonitorRoleUser(currentUser) && teacherSection ? ` &bull; ${sanitizeHTML(teacherSection)}` : ''}
                     </p>
                   </div>
                 </div>
@@ -547,7 +547,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           <!-- 2. Dashboard Section Title placed below Welcome Back -->
           <div class="teacher-dashboard-subhead" style="display: flex; align-items: center; justify-content: space-between; grid-column: span 12; margin: 4px 0 0 0;">
             <h2 style="font-size: 20px; font-weight: 700; color: #1e293b; margin: 0; letter-spacing: -0.01em;">Dashboard</h2>
-            <span class="badge badge-primary" style="text-transform: uppercase; font-size: 13px; font-weight: 700; letter-spacing: 0.05em; padding: 4px 12px; border-radius: 999px;">Teacher / Coordinator</span>
+            <span class="badge badge-primary" style="text-transform: uppercase; font-size: 13px; font-weight: 700; letter-spacing: 0.05em; padding: 4px 12px; border-radius: 999px;">${isMonitorRoleUser(currentUser) ? 'Teacher Monitor' : 'Teacher / Coordinator'}</span>
           </div>
 
           <!-- 3. Four Actionable Summary Cards -->
@@ -595,31 +595,65 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
           <article class="teacher-card col-6" style="border-radius: 14px; padding: 22px;">
             <div class="teacher-activity-header">
               <h4>Announcements</h4>
+              <button type="button" class="btn btn-small btn-secondary" style="font-size: 12px; padding: 4px 10px;" onclick="window.navigateToSection && window.navigateToSection('Announcements')">
+                View All
+              </button>
             </div>
 
-            <div class="teacher-dashboard-scroll" style="display: flex; flex-direction: column; gap: 10px;">
+            <div id="teacherDashboardAnnouncementsList" class="teacher-dashboard-scroll" style="display: flex; flex-direction: column; gap: 10px;">
               ${(() => {
                 const isMonDash = isMonitorRoleUser(currentUser);
                 const announcements = getAnnouncementsForRole(isMonDash ? 'monitor' : 'teacher', null, currentUser);
                 if (!announcements.length) {
+                  const uKey = String(currentUser?.username || '').trim().toLowerCase();
+                  if (typeof window !== 'undefined' && uKey && window.__teacherDashAnnsLoadedFor !== uKey && !window.__teacherDashAnnsFetching) {
+                    window.__teacherDashAnnsFetching = true;
+                    Promise.all([
+                      getInboxAnnouncements(currentUser).catch(() => []),
+                      getAllAnnouncements(currentUser).catch(() => [])
+                    ]).then(([inboxAnns, allAnns]) => {
+                      window.__teacherDashAnnsLoadedFor = uKey;
+                      const live = Array.isArray(inboxAnns) && inboxAnns.length > 0 ? inboxAnns : (Array.isArray(allAnns) ? allAnns : []);
+                      if (live.length > 0) {
+                        window.__studentInboxAnnouncements = live;
+                        const isEditing = typeof window.isProfileFormActive === 'function' && window.isProfileFormActive();
+                        if (!isEditing && typeof window.renderWorkspace === 'function' && (window.currentSection === 'Dashboard' || !window.currentSection)) {
+                          window.renderWorkspace();
+                        }
+                      }
+                    }).finally(() => {
+                      window.__teacherDashAnnsFetching = false;
+                    });
+                  }
                   return `
-                    <div style="padding: 16px; text-align: center; color: #94a3b8; font-size: 14.5px;">
+                    <div id="teacherDashboardAnnouncementsEmpty" style="padding: 16px; text-align: center; color: var(--c-text-muted, #94a3b8); font-size: 14.5px;">
                       <i class="fa-solid fa-bullhorn" style="font-size: 20px; color: #cbd5e1; margin-bottom: 6px; display: block;"></i>
                       ${isMonDash ? 'No announcements for teacher monitors.' : 'No announcements for teacher coordinators.'}
                     </div>
                   `;
                 }
-                return announcements.slice(0, 15).map(item => `
-                  <div style="padding: 12px 14px; background: #f8fafc; border-radius: 10px; border: 1px solid #e2e8f0;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                      <strong style="font-size: 15px; color: #1e293b;">${sanitizeHTML(item.title || 'Announcement')}</strong>
-                      <span style="font-size: 13px; color: #182f4c; background: rgba(24, 47, 76, 0.08); padding: 2px 7px; border-radius: 4px; font-weight: 600;">
+                return announcements.slice(0, 15).map(item => {
+                  const safeImg = item.imageData && String(item.imageData).startsWith('data:image/') ? item.imageData : '';
+                  const prioLower = String(item.priority || 'General Notice').toLowerCase();
+                  const prioBorder = prioLower.includes('urgent') ? '#dc2626' : prioLower.includes('important') ? '#ea580c' : '#2563eb';
+                  const dateLabel = item.createdAt ? new Date(String(item.createdAt).replace(' ', 'T')).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Recent';
+                  return `
+                  <div style="padding: 12px 14px; background: var(--c-surface-muted, #f8fafc); border-radius: 10px; border: 1px solid var(--c-border, #e2e8f0); border-left: 3px solid ${prioBorder}; cursor: pointer;" onclick="window.openAnnouncementPopoutModal && window.openAnnouncementPopoutModal(${Number(item.id)})">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 4px;">
+                      <strong style="font-size: 15px; color: var(--c-text-strong, #1e293b);">${sanitizeHTML(item.title || 'Announcement')}</strong>
+                      <span style="font-size: 12px; color: var(--c-primary, #182f4c); background: rgba(37, 99, 235, 0.10); padding: 2px 8px; border-radius: 999px; font-weight: 600; flex-shrink: 0;">
                         ${sanitizeHTML(item.audience || 'Everyone')}
                       </span>
                     </div>
-                    <p style="margin: 0; font-size: 13.5px; color: #64748b; line-height: 1.4;">${sanitizeHTML(item.message || item.detail || '')}</p>
+                    <p style="margin: 0; font-size: 13.5px; color: var(--c-text-muted, #64748b); line-height: 1.45;">${sanitizeHTML(item.message || item.detail || '')}</p>
+                    ${safeImg ? `<img src="${safeImg}" alt="Announcement attachment" style="margin-top: 8px; max-width: 100%; max-height: 140px; border-radius: 8px; border: 1px solid var(--c-border, #e2e8f0); object-fit: cover; display: block;" />` : ''}
+                    <div style="margin-top: 6px; font-size: 12px; color: var(--c-text-muted, #94a3b8); display: flex; justify-content: space-between; align-items: center;">
+                      <span><i class="fa-regular fa-clock" style="margin-right: 4px;"></i>${sanitizeHTML(dateLabel)}</span>
+                      <span style="font-weight: 600; color: var(--c-info, #2563eb);">View Details &rsaquo;</span>
+                    </div>
                   </div>
-                `).join('');
+                `;
+                }).join('');
               })()}
             </div>
           </article>
