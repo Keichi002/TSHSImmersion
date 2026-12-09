@@ -7,6 +7,7 @@ export const studentState = {
   journalView: 'management',
   journalDraft: null,
   journalEditId: null,
+  activeJournalEntry: null,
   journalSearch: '',
   journalStatusFilter: 'all',
   journalDateFilter: '',
@@ -35,6 +36,66 @@ export function getStudentStorageKey(username, key) {
   return `student_${username}_${key}`;
 }
 
+export function normalizeStudentJournalEntry(r = {}, idx = 0) {
+  if (!r || typeof r !== 'object') return null;
+  const rawDate = String(r.date || r.entryDate || r.journal_date || '').trim();
+  const dateOnly = rawDate ? rawDate.slice(0, 10) : '';
+  const rawDay = r.dayNumber ?? r.day_number ?? null;
+  const dayNum = rawDay !== null && rawDay !== '' && !Number.isNaN(Number(rawDay)) ? Number(rawDay) : null;
+  const rawId = r.id ?? r.dbId ?? r.journalId;
+  const resolvedId = (rawId !== undefined && rawId !== null && String(rawId).trim() !== '' && String(rawId) !== 'undefined' && String(rawId) !== 'null')
+    ? rawId
+    : (dateOnly ? `journal-${dateOnly}` : `journal-day-${dayNum || (idx + 1)}`);
+  const summary = r.activitySummary || r.tasksCompleted || r.dailyActivity || r.summary || '';
+  const skills = r.skillsLearned || r.skillsApplied || '';
+  let attachments = [];
+  if (Array.isArray(r.attachments)) {
+    attachments = r.attachments;
+  } else if (Array.isArray(r.photoAttachments)) {
+    attachments = r.photoAttachments;
+  } else if (typeof r.photoAttachments === 'string' && r.photoAttachments.trim()) {
+    const rawAtt = r.photoAttachments.trim();
+    if (rawAtt.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(rawAtt);
+        attachments = Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        attachments = [];
+      }
+    } else {
+      attachments = [rawAtt];
+    }
+  }
+  return {
+    ...r,
+    id: resolvedId,
+    dbId: r.dbId ?? (typeof rawId === 'number' || /^\d+$/.test(String(rawId || '')) ? rawId : undefined),
+    date: dateOnly || rawDate,
+    dayNumber: dayNum,
+    day_number: dayNum,
+    timeIn: r.timeIn || r.time_in || '',
+    timeOut: r.timeOut || r.time_out || '',
+    hoursRendered: Number(r.hoursRendered ?? r.hours_rendered ?? 0) || 0,
+    company: r.company || r.companyName || r.company_name || '',
+    companyName: r.companyName || r.company || r.company_name || '',
+    tasksCompleted: summary,
+    activitySummary: summary,
+    skillsApplied: skills,
+    skillsLearned: skills,
+    problemsEncountered: r.problemsEncountered || r.problems_encountered || '',
+    solutionsApplied: r.solutionsApplied || r.solutions_applied || '',
+    reflection: r.reflection || '',
+    photoAttachments: r.photoAttachments ?? attachments,
+    attachments,
+    captions: r.captions ?? null,
+    supervisorRemarks: r.supervisorRemarks || r.supervisor_remarks || '',
+    teacherRemarks: r.teacherRemarks || r.teacher_remarks || '',
+    status: r.status || 'submitted',
+    createdAt: r.createdAt || r.created_at || '',
+    type: r.type || 'journal'
+  };
+}
+
 export function resetStudentState() {
   studentState.reports = [];
   studentState.attendanceRecords = [];
@@ -42,6 +103,7 @@ export function resetStudentState() {
   studentState.journalView = 'management';
   studentState.journalDraft = null;
   studentState.journalEditId = null;
+  studentState.activeJournalEntry = null;
   studentState.journalSearch = '';
   studentState.journalStatusFilter = 'all';
   studentState.journalDateFilter = '';
@@ -75,7 +137,13 @@ export function loadStudentState(currentUser) {
   const user = currentUser || window.currentUser;
   if (!user || !user.username) return;
 
-  studentState.reports = JSON.parse(localStorage.getItem(getStudentStorageKey(user.username, 'reports')) || '[]');
+  const rawReports = JSON.parse(localStorage.getItem(getStudentStorageKey(user.username, 'reports')) || '[]');
+  studentState.reports = Array.isArray(rawReports)
+    ? rawReports.map((r, idx) => normalizeStudentJournalEntry(r, idx)).filter(Boolean)
+    : [];
+  if (typeof window !== 'undefined') {
+    window.studentReports = studentState.reports;
+  }
   studentState.attendanceRecords = JSON.parse(localStorage.getItem(getStudentStorageKey(user.username, 'attendance')) || '[]');
   
   const savedOpen = JSON.parse(localStorage.getItem(getStudentStorageKey(user.username, 'currentAttendance')) || 'null');
@@ -109,6 +177,9 @@ export function saveStudentState(currentUser) {
   const user = currentUser || window.currentUser;
   if (!user || !user.username) return;
 
+  if (typeof window !== 'undefined' && Array.isArray(studentState.reports)) {
+    window.studentReports = studentState.reports;
+  }
   localStorage.setItem(getStudentStorageKey(user.username, 'reports'), JSON.stringify(studentState.reports));
   localStorage.setItem(getStudentStorageKey(user.username, 'attendance'), JSON.stringify(studentState.attendanceRecords));
   localStorage.setItem(getStudentStorageKey(user.username, 'currentAttendance'), JSON.stringify(studentState.openAttendance));
@@ -179,25 +250,12 @@ export async function syncStudentDataFromDatabase(currentUser, force = false) {
 
     const pRep = fetch(repUrl).then(r => (r.ok ? r.json() : null)).then((repJson) => {
       if (repJson && repJson.success && Array.isArray(repJson.data)) {
-        studentState.reports = repJson.data.map(r => ({
-          id: r.id,
-          date: r.date,
-          dayNumber: r.dayNumber,
-          timeIn: r.timeIn,
-          timeOut: r.timeOut,
-          hoursRendered: r.hoursRendered,
-          tasksCompleted: r.tasksCompleted,
-          skillsApplied: r.skillsApplied,
-          problemsEncountered: r.problemsEncountered,
-          solutionsApplied: r.solutionsApplied,
-          reflection: r.reflection,
-          photoAttachments: r.photoAttachments,
-          captions: r.captions,
-          supervisorRemarks: r.supervisorRemarks,
-          teacherRemarks: r.teacherRemarks,
-          status: r.status || 'pending',
-          createdAt: r.createdAt
-        }));
+        studentState.reports = repJson.data
+          .map((r, idx) => normalizeStudentJournalEntry(r, idx))
+          .filter(Boolean);
+        if (typeof window !== 'undefined') {
+          window.studentReports = studentState.reports;
+        }
         saveStudentState(user);
       }
     }).catch((e) => console.warn('[syncStudentData] Journals fetch error:', e));
@@ -279,5 +337,6 @@ export async function syncStudentDataFromDatabase(currentUser, force = false) {
 }
 
 if (typeof window !== 'undefined') {
+  window.studentState = studentState;
   window.syncStudentState = syncStudentDataFromDatabase;
 }

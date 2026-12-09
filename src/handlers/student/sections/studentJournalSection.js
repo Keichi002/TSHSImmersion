@@ -1,4 +1,4 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261208_v14';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261209_v1';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,
@@ -60,11 +60,11 @@ export function renderStudentReports(ctx = {}) {
   const moduleSubnav = ctx.moduleSubnav || '';
   let html = '';
       const journalEntries = Array.isArray(studentReports)
-        ? studentReports.filter((entry) => entry && (entry.activitySummary || entry.dailyActivity || entry.summary || entry.hoursRendered !== undefined || entry.type === 'journal'))
+        ? studentReports.filter((entry) => entry && (entry.activitySummary || entry.tasksCompleted || entry.dailyActivity || entry.summary || entry.hoursRendered !== undefined || entry.type === 'journal'))
         : [];
       const filteredEntries = journalEntries.filter((entry) => {
         const query = studentJournalSearch.trim().toLowerCase();
-        const matchesQuery = !query || String(entry.activitySummary || entry.dailyActivity || entry.summary || '').toLowerCase().includes(query) || String(entry.date || '').includes(query);
+        const matchesQuery = !query || String(entry.activitySummary || entry.tasksCompleted || entry.dailyActivity || entry.summary || '').toLowerCase().includes(query) || String(entry.date || '').includes(query);
         const matchesDate = !studentJournalDateFilter || String(entry.date || '') === studentJournalDateFilter;
         return matchesQuery && matchesDate;
       }).sort((a, b) => {
@@ -192,7 +192,10 @@ export function renderStudentReports(ctx = {}) {
           </div>
         `;
       } else if (studentJournalView === 'view') {
-        const entry = findJournalById(journalEntries, studentJournalEditId);
+        const entry = findJournalById(journalEntries, studentJournalEditId) || studentState.activeJournalEntry || null;
+        const entryAttachments = Array.isArray(entry?.attachments)
+          ? entry.attachments
+          : (Array.isArray(entry?.photoAttachments) ? entry.photoAttachments : []);
         html += `
           <div class="journal-shell">
             <div class="journal-page-header">
@@ -210,17 +213,17 @@ export function renderStudentReports(ctx = {}) {
                   <h4>${sanitizeHTML(formatDate(entry.date))}</h4>
                 </div>
                 <div class="details-list">
-                  <div class="detail-item"><dt>Company / Partner</dt><dd>${sanitizeHTML(entry.company || company || 'Not assigned')}</dd></div>
+                  <div class="detail-item"><dt>Company / Partner</dt><dd>${sanitizeHTML(entry.company || entry.companyName || company || 'Not assigned')}</dd></div>
                   <div class="detail-item"><dt>Time In</dt><dd>${sanitizeHTML(entry.timeIn || '—')}</dd></div>
                   <div class="detail-item"><dt>Time Out</dt><dd>${sanitizeHTML(entry.timeOut || '—')}</dd></div>
                   <div class="detail-item"><dt>Hours Rendered</dt><dd>${sanitizeHTML(String(entry.hoursRendered || 0))}</dd></div>
-                  <div class="detail-item"><dt>Daily Activity</dt><dd>${sanitizeHTML(entry.activitySummary || entry.dailyActivity || 'No activity recorded')}</dd></div>
-                  <div class="detail-item"><dt>Skills Learned</dt><dd>${sanitizeHTML(entry.skillsLearned || 'No skills listed')}</dd></div>
+                  <div class="detail-item"><dt>Daily Activity</dt><dd>${sanitizeHTML(entry.activitySummary || entry.tasksCompleted || entry.dailyActivity || entry.summary || 'No activity recorded')}</dd></div>
+                  <div class="detail-item"><dt>Skills Learned</dt><dd>${sanitizeHTML(entry.skillsLearned || entry.skillsApplied || 'No skills listed')}</dd></div>
                   <div class="detail-item"><dt>Problems Encountered</dt><dd>${sanitizeHTML(entry.problemsEncountered || 'None listed')}</dd></div>
                   <div class="detail-item"><dt>Solutions Applied</dt><dd>${sanitizeHTML(entry.solutionsApplied || 'None listed')}</dd></div>
                   <div class="detail-item" style="background: #f0fdf4; border-radius: 6px; padding: 10px; margin: 6px 0;"><dt style="color: #15803d; font-weight: 700;">Learner's Reflection</dt><dd style="color: #166534; font-weight: 500;">${sanitizeHTML(entry.reflection || 'No reflection recorded.')}</dd></div>
                   <div class="detail-item"><dt>Supervisor Remarks</dt><dd>${sanitizeHTML(entry.supervisorRemarks || 'No supervisor remarks yet')}</dd></div>
-                  <div class="detail-item"><dt>Attachments</dt><dd>${sanitizeHTML((entry.attachments || []).join(', ') || 'No attachments')}</dd></div>
+                  <div class="detail-item"><dt>Attachments</dt><dd>${sanitizeHTML(entryAttachments.join(', ') || 'No attachments')}</dd></div>
                 </div>
               </div>
             ` : '<p class="muted">The selected journal entry could not be found.</p>'}
@@ -347,23 +350,29 @@ export function renderStudentReports(ctx = {}) {
                   </tr>
                 </thead>
                 <tbody>
-                  ${pageEntries.length ? pageEntries.map((entry, index) => `
+                  ${pageEntries.length ? pageEntries.map((entry, index) => {
+                    const resolvedEntryId = entry.id ?? entry.dbId ?? entry.journalId ?? (entry.date ? `journal-${String(entry.date).slice(0, 10)}` : `journal-${startIndex + index + 1}`);
+                    const safeEntryId = sanitizeHTML(String(resolvedEntryId));
+                    const safeEntryDate = sanitizeHTML(String(entry.date || '').slice(0, 10));
+                    const safeEntryDay = Number(entry.dayNumber || entry.day_number || 0) || 0;
+                    return `
                     <tr class="table-row">
                       <td class="table-cell">${sanitizeHTML(String(startIndex + index + 1))}</td>
                       <td class="table-cell">${sanitizeHTML(formatDate(entry.date))}</td>
                       <td class="table-cell">${sanitizeHTML(entry.timeIn || '—')}</td>
                       <td class="table-cell">${sanitizeHTML(entry.timeOut || '—')}</td>
                       <td class="table-cell">${sanitizeHTML(String(entry.hoursRendered || 0))}h</td>
-                      <td class="table-cell">${sanitizeHTML(entry.activitySummary || entry.dailyActivity || entry.summary || 'No summary')}</td>
+                      <td class="table-cell">${sanitizeHTML(entry.activitySummary || entry.tasksCompleted || entry.dailyActivity || entry.summary || 'No summary')}</td>
                       <td class="table-cell">${sanitizeHTML(entry.supervisorRemarks || 'No supervisor remarks yet')}</td>
                       <td class="table-cell">
                         <div class="document-action-group">
-                          <button class="btn btn-secondary btn-small" type="button" onclick="window.viewStudentReport('${sanitizeHTML(String(entry.id))}')">View</button>
-                          <button class="btn btn-secondary btn-small" type="button" onclick="window.printStudentJournal('${sanitizeHTML(String(entry.id))}')">Print</button>
+                          <button class="btn btn-secondary btn-small" type="button" onclick="window.viewStudentReport('${safeEntryId}', '${safeEntryDate}', ${safeEntryDay})">View</button>
+                          <button class="btn btn-secondary btn-small" type="button" onclick="window.printStudentJournal('${safeEntryId}', '${safeEntryDate}', ${safeEntryDay})">Print</button>
                         </div>
                       </td>
                     </tr>
-                  `).join('') : '<tr class="table-row"><td class="table-cell" colspan="8"><div class="student-empty-state"><strong>No journal entries found.</strong><p>Start by adding your first daily journal entry.</p></div></td></tr>'}
+                  `;
+                  }).join('') : '<tr class="table-row"><td class="table-cell" colspan="8"><div class="student-empty-state"><strong>No journal entries found.</strong><p>Start by adding your first daily journal entry.</p></div></td></tr>'}
                 </tbody>
               </table>
             </div>

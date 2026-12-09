@@ -3,7 +3,7 @@ import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20260
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20260921_v2';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260921_v2';
 import { saveToQueue, STORES } from '../../storage/offlineDB.js?v=20260921_v2';
-import { studentState } from './studentState.js?v=20261208_v14';
+import { studentState } from './studentState.js?v=20261209_v1';
 import { getStudentRenderedHours } from './studentHelpers.js?v=20261209_v2';
 
 function showNeedHelpModal(currentUser) {

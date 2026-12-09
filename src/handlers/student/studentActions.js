@@ -1,5 +1,5 @@
 import { logAction } from '../../storage/auditStorage.js';
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from './studentState.js?v=20261208_v14';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey, normalizeStudentJournalEntry } from './studentState.js?v=20261209_v1';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,
@@ -751,8 +751,8 @@ window.handleStudentTimeIn = async function() {
       studentAttendanceRecords = prevRecordsSnapshot.filter(r => !(r && (r.date === dateStr || r.shiftDate === dateStr) && !r.timeIn));
       studentAttendanceRecords.push(studentOpenAttendance);
       studentState.attendanceRecords = studentAttendanceRecords;
-      studentReports = studentReports || [];
-      studentState.reports = studentReports;
+      if (!Array.isArray(studentState.reports)) studentState.reports = [];
+      studentReports = studentState.reports;
       studentState.openAttendance = studentOpenAttendance;
       saveStudentState();
       syncSharedAttendanceRecord(studentOpenAttendance);
@@ -1179,6 +1179,7 @@ window.openStudentJournalEditor = function() {
   studentState.journalView = 'add';
   studentState.journalEditId = null;
   studentState.journalDraft = null;
+  studentState.activeJournalEntry = null;
   if (!studentState.moduleViews) studentState.moduleViews = {};
   studentState.moduleViews['Daily Learning Journal'] = 'add';
   studentModuleViews['Daily Learning Journal'] = 'add';
@@ -1196,6 +1197,7 @@ window.openStudentJournalManagement = function() {
   studentState.journalView = 'management';
   studentState.journalEditId = null;
   studentState.journalDraft = null;
+  studentState.activeJournalEntry = null;
   if (!studentState.moduleViews) studentState.moduleViews = {};
   studentState.moduleViews['Daily Learning Journal'] = 'management';
   studentModuleViews['Daily Learning Journal'] = 'management';
@@ -1235,11 +1237,13 @@ window.changeStudentModuleView = function(section, viewId) {
       studentJournalDraft = null;
       studentState.journalEditId = null;
       studentState.journalDraft = null;
+      studentState.activeJournalEntry = null;
     } else if (viewId === 'management') {
       studentJournalEditId = null;
       studentJournalDraft = null;
       studentState.journalEditId = null;
       studentState.journalDraft = null;
+      studentState.activeJournalEntry = null;
     }
   }
 
@@ -1391,6 +1395,7 @@ window.handleStudentJournalDraft = function() {
     studentReports = [draft, ...liveReports];
   }
   studentState.reports = studentReports;
+  if (typeof window !== 'undefined') window.studentReports = studentReports;
   studentState.journalDraft = draft;
   saveStudentState();
   renderWorkspace();
@@ -1467,8 +1472,10 @@ window.handleStudentJournalSubmit = async function(event) {
   studentJournalDraft = null;
   studentJournalView = 'management';
   studentState.reports = studentReports;
+  if (typeof window !== 'undefined') window.studentReports = studentReports;
   studentState.journalEditId = null;
   studentState.journalDraft = null;
+  studentState.activeJournalEntry = null;
   studentState.journalView = 'management';
   if (!studentState.moduleViews) studentState.moduleViews = {};
   studentState.moduleViews['Daily Learning Journal'] = 'management';
@@ -1554,6 +1561,16 @@ window.handleStudentJournalSubmit = async function(event) {
       }
       if (resJson?.data?.id) {
         entry.id = resJson.data.id;
+        entry.dbId = resJson.data.id;
+        if (window.__studentPortfolioData?.accomplishments?.reports && Array.isArray(window.__studentPortfolioData.accomplishments.reports)) {
+          const entryDate = String(entry.date || '').slice(0, 10);
+          window.__studentPortfolioData.accomplishments.reports = window.__studentPortfolioData.accomplishments.reports.map((item) => {
+            if (item && String(item.date || item.journal_date || '').slice(0, 10) === entryDate) {
+              return { ...item, id: resJson.data.id, dbId: resJson.data.id };
+            }
+            return item;
+          });
+        }
         saveStudentState();
       }
       if (typeof window.loadStudentPortfolioData === 'function') {
@@ -1584,15 +1601,78 @@ window.handleStudentJournalSubmit = async function(event) {
 };
 
 
-window.viewStudentReport = function(reportId) {
+function resolveStudentJournalEntry(user, reportId, fallbackDate = '', fallbackDay = 0) {
+  const candidates = [];
+  const pushList = (arr) => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach((item, idx) => {
+      if (!item || typeof item !== 'object') return;
+      const norm = normalizeStudentJournalEntry(item, idx);
+      if (norm) candidates.push(norm);
+    });
+  };
+  pushList(studentState.reports);
+  if (window.studentState && window.studentState !== studentState) pushList(window.studentState.reports);
+  pushList(window.__studentPortfolioData?.accomplishments?.reports);
+  pushList(window.studentReports);
+  pushList(studentReports);
+  if (user?.username) {
+    try {
+      const cached = JSON.parse(localStorage.getItem(getStudentStorageKey(user.username, 'reports')) || '[]');
+      pushList(cached);
+    } catch (e) {}
+  }
+
+  let found = findJournalById(candidates, reportId);
+  if (!found && fallbackDate) {
+    const targetDate = String(fallbackDate).trim().slice(0, 10);
+    if (targetDate) {
+      found = candidates.find((item) => String(item.date || item.journal_date || '').trim().slice(0, 10) === targetDate) || null;
+    }
+  }
+  if (!found && Number(fallbackDay) > 0) {
+    const dayNum = Number(fallbackDay);
+    found = candidates.find((item) => Number(item.dayNumber || item.day_number) === dayNum) || null;
+  }
+  return found;
+}
+
+async function fetchStudentJournalEntryOnDemand(user, reportId, fallbackDate = '', fallbackDay = 0) {
+  if (!user || !user.username) return null;
+  try {
+    const actorQs = `username=${encodeURIComponent(user.username)}&student_id=${encodeURIComponent(user.id || '')}&actorUsername=${encodeURIComponent(user.username)}&actorId=${encodeURIComponent(user.id || '')}&actorRole=student&_t=${Date.now()}`;
+    const url = typeof getApiEndpoint === 'function' ? getApiEndpoint(`api/reports.php?${actorQs}`) : `api/reports.php?${actorQs}`;
+    const resp = await fetch(url);
+    const json = resp.ok ? await resp.json().catch(() => null) : null;
+    if (json?.success && Array.isArray(json.data)) {
+      const normalized = json.data.map((r, idx) => normalizeStudentJournalEntry(r, idx)).filter(Boolean);
+      studentState.reports = normalized;
+      studentReports = normalized;
+      window.studentReports = normalized;
+      saveStudentState(user);
+    }
+  } catch (e) {}
+  return resolveStudentJournalEntry(user, reportId, fallbackDate, fallbackDay);
+}
+
+window.viewStudentReport = async function(reportId, fallbackDate = '', fallbackDay = 0) {
   const user = getUser();
   if (!user || user.role !== 'student') return;
-  const liveReports = Array.isArray(studentState.reports) ? studentState.reports : (Array.isArray(studentReports) ? studentReports : []);
-  const report = findJournalById(liveReports, reportId);
+  let report = resolveStudentJournalEntry(user, reportId, fallbackDate, fallbackDay);
+  if (!report) {
+    report = await fetchStudentJournalEntryOnDemand(user, reportId, fallbackDate, fallbackDay);
+  }
   if (!report) {
     showToast('Journal entry not found.', 'error');
     return;
   }
+  if (!Array.isArray(studentState.reports)) studentState.reports = [];
+  if (!findJournalById(studentState.reports, report.id)) {
+    studentState.reports = [report, ...studentState.reports];
+  }
+  studentReports = studentState.reports;
+  window.studentReports = studentState.reports;
+  studentState.activeJournalEntry = report;
   studentJournalEditId = report.id;
   studentJournalView = 'view';
   studentState.journalEditId = report.id;
@@ -1604,6 +1684,10 @@ window.viewStudentReport = function(reportId) {
   studentModuleViews['Accomplishment Report'] = 'view';
   studentState.moduleViews['Reports'] = 'view';
   studentModuleViews['Reports'] = 'view';
+  if (!['Daily Learning Journal', 'Accomplishment Report', 'Reports'].includes(window.currentSection)) {
+    window.currentSection = 'Daily Learning Journal';
+  }
+  saveStudentState(user);
   renderWorkspace();
 };
 
@@ -1619,15 +1703,24 @@ window.changeStudentAttendancePage = function(page) {
   renderWorkspace();
 };
 
-window.editStudentReport = function(reportId) {
+window.editStudentReport = async function(reportId, fallbackDate = '', fallbackDay = 0) {
   const user = getUser();
   if (!user || user.role !== 'student') return;
-  const liveReports = Array.isArray(studentState.reports) ? studentState.reports : (Array.isArray(studentReports) ? studentReports : []);
-  const report = findJournalById(liveReports, reportId);
+  let report = resolveStudentJournalEntry(user, reportId, fallbackDate, fallbackDay);
+  if (!report) {
+    report = await fetchStudentJournalEntryOnDemand(user, reportId, fallbackDate, fallbackDay);
+  }
   if (!report) {
     showToast('Journal entry not found.', 'error');
     return;
   }
+  if (!Array.isArray(studentState.reports)) studentState.reports = [];
+  if (!findJournalById(studentState.reports, report.id)) {
+    studentState.reports = [report, ...studentState.reports];
+  }
+  studentReports = studentState.reports;
+  window.studentReports = studentState.reports;
+  studentState.activeJournalEntry = report;
   studentJournalEditId = report.id;
   studentJournalDraft = report;
   studentJournalView = 'add';
@@ -1641,19 +1734,23 @@ window.editStudentReport = function(reportId) {
   studentModuleViews['Accomplishment Report'] = 'add';
   studentState.moduleViews['Reports'] = 'add';
   studentModuleViews['Reports'] = 'add';
+  saveStudentState(user);
   renderWorkspace();
 };
 
-window.printStudentJournal = function(reportId) {
-  const liveReports = Array.isArray(studentState.reports) ? studentState.reports : (Array.isArray(studentReports) ? studentReports : []);
-  const report = findJournalById(liveReports, reportId);
+window.printStudentJournal = async function(reportId, fallbackDate = '', fallbackDay = 0) {
+  const user = getUser();
+  let report = resolveStudentJournalEntry(user, reportId, fallbackDate, fallbackDay);
+  if (!report && user?.role === 'student') {
+    report = await fetchStudentJournalEntryOnDemand(user, reportId, fallbackDate, fallbackDay);
+  }
   if (!report) {
     showToast('Journal entry not found.', 'error');
     return;
   }
   const printWindow = window.open('', '_blank');
   if (!printWindow) return;
-  printWindow.document.write(`<html><body><h2>Journal Entry</h2><p>Date: ${report.date}</p><p>Hours: ${report.hoursRendered || 0}h</p><p>${(report.activitySummary || report.dailyActivity || '').replace(/\n/g, '<br>')}</p></body></html>`);
+  printWindow.document.write(`<html><body><h2>Daily Learning Journal</h2><p>Date: ${report.date}</p><p>Hours: ${report.hoursRendered || 0}h</p><p>${(report.activitySummary || report.tasksCompleted || report.dailyActivity || '').replace(/\n/g, '<br>')}</p></body></html>`);
   printWindow.document.close();
   printWindow.print();
 };
@@ -1664,8 +1761,8 @@ window.downloadCertificate = function() {
 
   // DepEd Eligibility Guard: Certificate is only available when all requirements & evaluations are completed
   const files = window.studentFiles || [];
-  const attendanceRecords = window.studentAttendanceRecords || studentState?.attendanceRecords || [];
-  const reports = window.studentReports || studentState?.reports || [];
+  const attendanceRecords = (Array.isArray(studentState?.attendanceRecords) && studentState.attendanceRecords.length) ? studentState.attendanceRecords : (window.studentAttendanceRecords || []);
+  const reports = (Array.isArray(studentState?.reports) && studentState.reports.length) ? studentState.reports : (window.studentReports || []);
   const progress = typeof getStudentProgressMetrics === 'function' ? getStudentProgressMetrics(files, attendanceRecords, reports) : {};
   const compHours = Number(progress?.completedHours || 0);
   const reqHours = Number(progress?.requiredHours || 80);
@@ -2541,8 +2638,12 @@ window.showStudentEditProfileModal = function() {
 };
 
 window.studentFiles = window.studentFiles || [];
-window.studentReports = studentReports || [];
-window.studentAttendanceRecords = studentAttendanceRecords || [];
+window.studentReports = (Array.isArray(studentState.reports) && studentState.reports.length)
+  ? studentState.reports
+  : (window.studentReports || studentReports || []);
+window.studentAttendanceRecords = (Array.isArray(studentState.attendanceRecords) && studentState.attendanceRecords.length)
+  ? studentState.attendanceRecords
+  : (window.studentAttendanceRecords || studentAttendanceRecords || []);
 
 window.toggleCheck = function(idx) {
   const data = currentUser.config.sections[currentSection];

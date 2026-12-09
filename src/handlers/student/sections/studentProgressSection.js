@@ -1,4 +1,4 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261208_v14';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261209_v1';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import {
   STUDENT_DOCUMENTS,
@@ -1028,6 +1028,7 @@ window.saveStudentActivityDraft = async function(actNum, source = 'teacher') {
             sRep.activitySummary = answerText;
           } else {
             window.studentState.reports.push({
+              id: `journal-day-${dayNum}`,
               dayNumber: dayNum,
               tasksCompleted: answerText,
               activitySummary: answerText,
@@ -1247,6 +1248,7 @@ window.submitStudentActivity = async function(actNum, source = 'teacher') {
             sRep.status = 'submitted';
           } else {
             window.studentState.reports.push({
+              id: `journal-day-${dayNum}`,
               dayNumber: dayNum,
               tasksCompleted: answerText,
               activitySummary: answerText,
@@ -2830,7 +2832,7 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
                     <span class="badge ${isJournalsComplete ? 'badge-success' : 'badge-warning'}">${verifiedJournals} Submitted</span>
                   </div>
                   <p style="font-size:14px; color:#475569; margin:0 0 10px 0;">Daily learning journal entries submitted by student.</p>
-                  ${!isJournalsComplete ? `<button class="btn btn-secondary btn-small" type="button" onclick="window.changeStudentModuleView('Accomplishment Report', 'add')" style="font-size:13.5px; padding:4px 10px;">Submit Journal</button>` : '<span style="font-size:13.5px; color:#059669; font-weight:600;"><i class="fa-solid fa-check mr-1"></i> Complete</span>'}
+                  ${!isJournalsComplete ? `<button class="btn btn-secondary btn-small" type="button" onclick="window.changeStudentModuleView('Daily Learning Journal', 'add')" style="font-size:13.5px; padding:4px 10px;">Submit Journal</button>` : '<span style="font-size:13.5px; color:#059669; font-weight:600;"><i class="fa-solid fa-check mr-1"></i> Complete</span>'}
                 </div>
 
                 <!-- Pillar IV -->
