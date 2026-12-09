@@ -11,7 +11,7 @@ export {
   adminTableFilterStrand,
   adminRefreshAcademicStrandFilter,
   adminTableFilterStatus
-} from './admin/adminTables.js?v=20261208_v14';
+} from './admin/adminTables.js?v=20261209_v1';
 
 export {
   exportTableToExcel,

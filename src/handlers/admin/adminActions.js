@@ -11,7 +11,7 @@ import { getAllEvaluations, getEvaluationById, createEvaluation, updateEvaluatio
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, formatAnnouncementPriority } from '../../storage/announcementStorage.js?v=20261208_v14';
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../storage/systemSettingsStorage.js?v=20261112_v1';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261112_v1';
-import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261208_v14';
+import { buildTableBlock, getAdminCurrentTableData, escapeHtml, getAdminIcon, getStatusBadge, setupReportsAnalyticsListeners, getAdminStorageKey, readAdminState, persistAdminSectionData, updateAdminSection, refreshAdminWorkspace, adminTableFilterRole, adminTableInit } from './adminTables.js?v=20261209_v1';
 import { exportTableToExcel, exportTableToPDF, printTableReport, exportSingleRecordPDF, exportSingleRecordExcel, printSingleRecordReport } from './adminExports.js?v=20261208_v6';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,

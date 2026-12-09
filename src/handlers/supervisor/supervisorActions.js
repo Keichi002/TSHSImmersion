@@ -20,14 +20,15 @@ import {
   renderKpiCard,
   renderStatusBadge,
   renderGeofenceIndicator,
+  matchesSupervisorDtrStatus,
   getStudentById,
   getAppraisalForStudent,
   getDtrForStudent,
   getJournalsForStudent,
   getMilestonesForStudent
-} from './supervisorSections.js?v=20261209_v3';
+} from './supervisorSections.js?v=20261209_v4';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
-import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261209_v3';
+import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261209_v4';
 import { matchesYearFilter } from '../../utils/yearFilter.js?v=20261207_v24';
 import { getMoaSubmissions, receiveMoaSubmission } from '../../storage/moaStorage.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
@@ -771,19 +772,23 @@ export function bindSupervisorWorkspaceActions() {
 
   const filterStudentsTable = () => {
     const query = (studentSearch?.value || '').trim().toLowerCase();
-    const placement = (placementFilter?.value || 'all').toLowerCase();
-    const yearVal = (studentYearFilter?.value || window.__supervisorStudentYear || supervisorState.studentYearFilter || 'all').toLowerCase();
+    const placement = (placementFilter?.value || 'all').trim().toLowerCase();
+    const yearVal = (studentYearFilter?.value || window.__supervisorStudentYear || supervisorState.studentYearFilter || 'all').trim().toLowerCase();
+    const tbody = document.querySelector('.supervisor-table tbody');
     const rows = Array.from(document.querySelectorAll('.supervisor-table tbody tr'));
     let visibleCount = 0;
 
     rows.forEach(tr => {
-      if (tr.querySelector('.supervisor-empty-cell')) return;
-      const text = tr.textContent.toLowerCase();
-      const statusBadge = tr.querySelector('.supervisor-badge')?.textContent.toLowerCase() || '';
+      if (tr.classList.contains('supervisor-filter-empty-row') || tr.querySelector('.supervisor-empty-cell')) return;
+      const text = (tr.getAttribute('data-search') || tr.textContent || '').toLowerCase();
+      const placementVal = (tr.getAttribute('data-placement') || tr.querySelector('.supervisor-badge')?.textContent || '').trim().toLowerCase();
       const rowYear = (tr.getAttribute('data-year') || '').toLowerCase();
 
       const matchesQuery = !query || text.includes(query);
-      const matchesPlacement = placement === 'all' || statusBadge.includes(placement);
+      const matchesPlacement = placement === 'all'
+        || placementVal === placement
+        || (placement === 'active' && placementVal.includes('in progress'))
+        || placementVal.includes(placement);
       const matchesYear = matchesYearFilter(yearVal, rowYear);
 
       if (matchesQuery && matchesPlacement && matchesYear) {
@@ -794,12 +799,17 @@ export function bindSupervisorWorkspaceActions() {
       }
     });
 
+    const emptyFilterRow = tbody?.querySelector('tr.supervisor-filter-empty-row');
+    if (emptyFilterRow) {
+      emptyFilterRow.style.display = visibleCount === 0 ? '' : 'none';
+    }
+
     const totalBadge = document.querySelector('.supervisor-card-header .supervisor-badge');
     if (totalBadge) {
       if (!totalBadge.dataset.origTotal) {
-        totalBadge.dataset.origTotal = totalBadge.textContent;
+        totalBadge.dataset.origTotal = `${supervisorState.students.length} Total Interns`;
       }
-      totalBadge.textContent = (query || placement !== 'all' || yearVal !== 'all') ? (visibleCount + ' Found') : (totalBadge.dataset.origTotal || (rows.length + ' Total'));
+      totalBadge.textContent = (query || placement !== 'all' || yearVal !== 'all') ? (visibleCount + ' Found') : totalBadge.dataset.origTotal;
     }
   };
 
@@ -809,6 +819,7 @@ export function bindSupervisorWorkspaceActions() {
     }
     studentSearch.addEventListener('input', (event) => {
       window.__supervisorStudentSearch = event.target.value;
+      supervisorState.studentSearch = event.target.value;
       filterStudentsTable();
     });
   }
@@ -819,6 +830,7 @@ export function bindSupervisorWorkspaceActions() {
     }
     placementFilter.addEventListener('change', (event) => {
       window.__supervisorPlacementFilter = event.target.value;
+      supervisorState.studentPlacementFilter = event.target.value;
       filterStudentsTable();
     });
   }
@@ -830,7 +842,7 @@ export function bindSupervisorWorkspaceActions() {
     studentYearFilter.addEventListener('change', (event) => {
       window.__supervisorStudentYear = event.target.value;
       supervisorState.studentYearFilter = event.target.value;
-      refreshSupervisorWorkspace(window.__supervisorActiveSection || 'Assigned Student');
+      filterStudentsTable();
     });
   }
 
@@ -840,27 +852,36 @@ export function bindSupervisorWorkspaceActions() {
 
   const filterDtrTable = () => {
     const query = (dtrSearch?.value || '').trim().toLowerCase();
-    const status = (dtrStatus?.value || 'all').toLowerCase();
-    const yearVal = (dtrYear?.value || window.__supervisorDtrYear || supervisorState.dtrYearFilter || 'all').toLowerCase();
+    const status = (dtrStatus?.value || 'all').trim().toLowerCase();
+    const yearVal = (dtrYear?.value || window.__supervisorDtrYear || supervisorState.dtrYearFilter || 'all').trim().toLowerCase();
+    const tbody = document.querySelector('.supervisor-table tbody');
     const rows = Array.from(document.querySelectorAll('.supervisor-table tbody tr'));
+    let visibleCount = 0;
 
     rows.forEach(tr => {
-      if (tr.querySelector('.supervisor-empty-cell')) return;
-      const text = tr.textContent.toLowerCase();
-      const badges = Array.from(tr.querySelectorAll('.supervisor-badge')).map(b => b.textContent.toLowerCase());
+      if (tr.classList.contains('supervisor-filter-empty-row') || tr.querySelector('.supervisor-empty-cell')) return;
+      const text = (tr.getAttribute('data-search') || tr.textContent || '').toLowerCase();
       const rowYear = (tr.getAttribute('data-year') || '').toLowerCase();
+      const shiftStatus = tr.dataset.shiftStatus ?? '';
+      const verificationStatus = tr.dataset.verificationStatus ?? '';
+      const earlyLeave = tr.dataset.earlyLeave === '1';
 
-      const normalizedStatus = status.replace(/_/g, ' ');
       const matchesQuery = !query || text.includes(query);
-      const matchesStatus = status === 'all' || badges.some(b => b.includes(normalizedStatus));
+      const matchesStatus = matchesSupervisorDtrStatus(status, { shiftStatus, verificationStatus, earlyLeave });
       const matchesYear = matchesYearFilter(yearVal, rowYear);
 
       if (matchesQuery && matchesStatus && matchesYear) {
         tr.style.display = '';
+        visibleCount++;
       } else {
         tr.style.display = 'none';
       }
     });
+
+    const emptyFilterRow = tbody?.querySelector('tr.supervisor-filter-empty-row');
+    if (emptyFilterRow) {
+      emptyFilterRow.style.display = visibleCount === 0 ? '' : 'none';
+    }
   };
 
   if (dtrSearch) {
@@ -869,6 +890,7 @@ export function bindSupervisorWorkspaceActions() {
     }
     dtrSearch.addEventListener('input', (event) => {
       window.__supervisorDtrSearch = event.target.value;
+      supervisorState.dtrSearch = event.target.value;
       filterDtrTable();
     });
   }
@@ -879,6 +901,7 @@ export function bindSupervisorWorkspaceActions() {
     }
     dtrStatus.addEventListener('change', (event) => {
       window.__supervisorDtrStatus = event.target.value;
+      supervisorState.dtrStatusFilter = event.target.value;
       filterDtrTable();
     });
   }
@@ -890,7 +913,7 @@ export function bindSupervisorWorkspaceActions() {
     dtrYear.addEventListener('change', (event) => {
       window.__supervisorDtrYear = event.target.value;
       supervisorState.dtrYearFilter = event.target.value;
-      refreshSupervisorWorkspace(window.__supervisorActiveSection || 'Attendance DTR Verification');
+      filterDtrTable();
     });
   }
 }

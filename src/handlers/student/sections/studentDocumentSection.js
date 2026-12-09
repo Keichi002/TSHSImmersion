@@ -49,7 +49,7 @@ export function renderStudentDocuments(ctx = {}) {
   const studentDocumentQuery = ctx.studentDocumentQuery || studentState.documentQuery || '';
   const studentDocumentStatusFilter = ctx.studentDocumentStatusFilter || studentState.documentStatusFilter || 'all';
   const studentDocumentSort = ctx.studentDocumentSort || studentState.documentSort || 'name';
-  const studentDocumentPage = ctx.studentDocumentPage || studentState.documentPage || 1;
+  let studentDocumentPage = ctx.studentDocumentPage || studentState.documentPage || 1;
   const studentAttendanceQuery = ctx.studentAttendanceQuery || studentState.attendanceQuery || '';
   const studentAttendanceStatusFilter = ctx.studentAttendanceStatusFilter || studentState.attendanceStatusFilter || 'all';
   const studentAttendanceSort = ctx.studentAttendanceSort || studentState.attendanceSort || 'newest';
@@ -64,10 +64,16 @@ export function renderStudentDocuments(ctx = {}) {
           return item.name.toLowerCase().includes(query);
         })
         .filter((item) => {
-          if (studentDocumentStatusFilter === 'all') return true;
-          if (studentDocumentStatusFilter === 'pending') return item.uploaded && item.status === 'pending';
-          if (studentDocumentStatusFilter === 'unsubmitted') return !item.uploaded;
-          return item.status === studentDocumentStatusFilter;
+          const docFilter = String(studentDocumentStatusFilter || 'all').trim().toLowerCase();
+          const itemStatus = String(item.status || '').trim().toLowerCase();
+          if (docFilter === 'all') return true;
+          if (docFilter === 'pending') {
+            return Boolean(item.uploaded) && !['approved', 'rejected', 'returned', 'needs revision'].includes(itemStatus)
+              || ['pending', 'submitted', 'under review', 'for review'].includes(itemStatus);
+          }
+          if (docFilter === 'unsubmitted') return !item.uploaded || itemStatus === 'unsubmitted';
+          if (docFilter === 'rejected') return ['rejected', 'returned', 'needs revision'].includes(itemStatus);
+          return itemStatus === docFilter;
         })
         .sort((a, b) => {
           if (studentDocumentSort === 'status') return a.status.localeCompare(b.status);

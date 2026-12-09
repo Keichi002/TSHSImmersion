@@ -7,7 +7,7 @@ import {
   renderJournalsAccomplishments,
   renderSupervisorProfile,
   renderSupervisorSettings
-} from './supervisorSections.js?v=20261209_v3';
+} from './supervisorSections.js?v=20261209_v4';
 import { renderSupervisorAppraisals } from './supervisorAppraisals.js?v=20261209_v3';
 
 export function renderSupervisorWorkspace(currentUser, currentSection) {

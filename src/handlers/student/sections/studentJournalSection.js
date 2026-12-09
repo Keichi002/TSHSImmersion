@@ -65,7 +65,9 @@ export function renderStudentReports(ctx = {}) {
       const filteredEntries = journalEntries.filter((entry) => {
         const query = studentJournalSearch.trim().toLowerCase();
         const matchesQuery = !query || String(entry.activitySummary || entry.tasksCompleted || entry.dailyActivity || entry.summary || '').toLowerCase().includes(query) || String(entry.date || '').includes(query);
-        const matchesDate = !studentJournalDateFilter || String(entry.date || '') === studentJournalDateFilter;
+        const filterDate = String(studentJournalDateFilter || '').trim().slice(0, 10);
+        const entryDate = String(entry.date || entry.journal_date || '').trim().slice(0, 10);
+        const matchesDate = !filterDate || entryDate === filterDate;
         return matchesQuery && matchesDate;
       }).sort((a, b) => {
         if (studentJournalSort === 'oldest') return new Date(a.date || 0) - new Date(b.date || 0);

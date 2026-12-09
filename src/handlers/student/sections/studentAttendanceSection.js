@@ -55,7 +55,7 @@ export function renderStudentAttendance(ctx = {}) {
   const studentAttendanceQuery = ctx.studentAttendanceQuery || studentState.attendanceQuery || '';
   const studentAttendanceStatusFilter = ctx.studentAttendanceStatusFilter || studentState.attendanceStatusFilter || 'all';
   const studentAttendanceSort = ctx.studentAttendanceSort || studentState.attendanceSort || 'newest';
-  const studentAttendancePage = ctx.studentAttendancePage || studentState.attendancePage || 1;
+  let studentAttendancePage = ctx.studentAttendancePage || studentState.attendancePage || 1;
   let html = '';
       const attendanceRecords = [...(studentAttendanceRecords || [])].sort((a, b) => new Date(b.date || b.timeIn || 0) - new Date(a.date || a.timeIn || 0));
       const attendanceView = studentModuleViews.Attendance || 'log';
@@ -63,7 +63,13 @@ export function renderStudentAttendance(ctx = {}) {
       const filteredRecords = attendanceRecords.filter((record) => {
         const query = studentAttendanceQuery.trim().toLowerCase();
         const matchesQuery = !query || String(record.locationIn || '').toLowerCase().includes(query) || String(formatDate(record.date)).toLowerCase().includes(query);
-        const matchesStatus = studentAttendanceStatusFilter === 'all' || (studentAttendanceStatusFilter === 'active' ? !!studentOpenAttendance : true);
+        const recStatus = String(record.status || '').trim().toLowerCase();
+        const attFilter = String(studentAttendanceStatusFilter || 'all').trim().toLowerCase();
+        const matchesStatus = attFilter === 'all'
+          ? true
+          : attFilter === 'active'
+            ? Boolean(record.timeIn && !record.timeOut && !['absent', 'excused'].includes(recStatus))
+            : recStatus === attFilter;
         return matchesQuery && matchesStatus;
       }).sort((a, b) => {
         if (studentAttendanceSort === 'hours') return getHoursFromRecord(b) - getHoursFromRecord(a);
@@ -107,6 +113,10 @@ export function renderStudentAttendance(ctx = {}) {
               <select id="studentAttendanceStatus" class="form-input" style="flex: 0 1 180px; min-width: 140px;">
                 <option value="all" ${studentAttendanceStatusFilter === 'all' ? 'selected' : ''}>All sessions</option>
                 <option value="active" ${studentAttendanceStatusFilter === 'active' ? 'selected' : ''}>Active only</option>
+                <option value="present" ${studentAttendanceStatusFilter === 'present' ? 'selected' : ''}>Present</option>
+                <option value="late" ${studentAttendanceStatusFilter === 'late' ? 'selected' : ''}>Late</option>
+                <option value="absent" ${studentAttendanceStatusFilter === 'absent' ? 'selected' : ''}>Absent</option>
+                <option value="excused" ${studentAttendanceStatusFilter === 'excused' ? 'selected' : ''}>Excused</option>
               </select>
               <select id="studentAttendanceSort" class="form-input" style="flex: 0 1 180px; min-width: 140px;">
                 <option value="newest" ${studentAttendanceSort === 'newest' ? 'selected' : ''}>Newest first</option>

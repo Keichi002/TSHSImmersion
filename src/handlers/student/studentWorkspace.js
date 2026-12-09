@@ -9,9 +9,9 @@ import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20261205_v5
 
 import { renderStudentDashboard, renderStudentExecutiveOverview } from './sections/studentDashboardSection.js?v=20261208_v14';
 import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261208_v14';
-import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261208_v14';
-import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261209_v1';
-import { renderStudentReports } from './sections/studentJournalSection.js?v=20261209_v5';
+import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261209_v1';
+import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261209_v2';
+import { renderStudentReports } from './sections/studentJournalSection.js?v=20261209_v6';
 import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261209_v2';
 import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261208_v14';
 import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261208_v14';

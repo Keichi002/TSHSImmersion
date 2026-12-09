@@ -28,12 +28,12 @@ export {
 export {
   renderTeacherWorkspace,
   calcStudentDocsCompliance
-} from './teacher/teacherWorkspace.js?v=20261209_v10';
+} from './teacher/teacherWorkspace.js?v=20261209_v11';
 
 export {
   renderTeacherPortfolioSection,
   renderTeacherActivityBankSection
-} from './teacher/teacherPortfolio.js?v=20261208_v18';
+} from './teacher/teacherPortfolio.js?v=20261209_v1';
 
 export {
   handleTeacherAction,

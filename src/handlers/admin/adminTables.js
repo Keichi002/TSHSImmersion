@@ -215,17 +215,131 @@ function buildSectionHighlights(items) {
 const ADMIN_PAGE_SIZE = 25;
 let adminTableSeq = 0;
 
-function rowStatusValue(row) {
-  for (const cell of row) {
-    if (typeof cell === 'string' && ['active', 'pending', 'inactive', 'published', 'draft', 'assigned', 'ready', 'approved', 'rejected', 'revision', 'operational', 'evaluated'].includes(String(cell).toLowerCase())) {
-      return String(cell).toLowerCase();
-    }
-    if (cell && typeof cell === 'object' && typeof cell.html === 'string') {
-      const m = String(cell.html).match(/>([^<]+)</);
-      if (m) return m[1].trim().toLowerCase();
+const ADMIN_KNOWN_STATUSES = [
+  'active', 'pending', 'inactive', 'suspended', 'disabled', 'expired',
+  'published', 'draft', 'assigned', 'ready', 'approved', 'rejected',
+  'returned', 'flagged', 'revision', 'operational', 'evaluated',
+  'evaluated-sealed', 'sealed', 'completed', 'success', 'failed'
+];
+
+export function resolveAdminUserRoleKey(row) {
+  if (!row) return '';
+  const uObj = row._user || {};
+  const sub = String(uObj.sub_role || uObj.subRole || '').toLowerCase().trim();
+  const base = String(uObj.role || '').toLowerCase().trim();
+  const col = String(row[1] || '').replace(/<[^>]+>/g, '').toLowerCase().trim();
+  const combined = `${sub} ${base} ${col}`;
+  if (combined.includes('monitor')) return 'monitor';
+  if (combined.includes('teacher') || combined.includes('adviser') || combined.includes('coordinator')) return 'teacher';
+  if (combined.includes('supervisor')) return 'supervisor';
+  if (combined.includes('student')) return 'student';
+  if (combined.includes('admin')) return 'admin';
+  return col || base;
+}
+
+export function rowStatusValue(row) {
+  if (!row) return '';
+  if (row._partner) {
+    const expRaw = row._partner.expirationDate || row._partner.expiration_date || row._partner.moaExpirationDate || '';
+    if (expRaw && isPartnerMoaExpired(expRaw)) return 'expired';
+    const rawMoa = row._partner.moaStatus || row._partner.moa_status || '';
+    const normMoa = normalizeMoaStatusCode(rawMoa, '');
+    if (normMoa) return normMoa;
+    if (rawMoa) return String(rawMoa).toLowerCase().trim();
+  }
+  if (row._evaluation?.status) return String(row._evaluation.status).toLowerCase().trim();
+  if (row._user?.status) return String(row._user.status).toLowerCase().trim();
+  if (row._transfer?.status) return String(row._transfer.status).toLowerCase().trim();
+  if (row._announcement?.status) return String(row._announcement.status).toLowerCase().trim();
+  if (row._log?.status) return String(row._log.status).toLowerCase().trim();
+
+  if (Array.isArray(row)) {
+    for (const cell of row) {
+      if (typeof cell === 'string') {
+        const lower = cell.toLowerCase().trim();
+        if (ADMIN_KNOWN_STATUSES.includes(lower)) return lower;
+      }
+      if (cell && typeof cell === 'object' && typeof cell.html === 'string') {
+        const m = String(cell.html).match(/>([^<]+)</);
+        if (m) return m[1].trim().toLowerCase();
+      }
     }
   }
   return '';
+}
+
+export function matchesAdminStatusFilter(rowStatus, selectedStatus) {
+  const sel = String(selectedStatus || 'all').toLowerCase().trim();
+  if (!sel || sel === 'all' || sel === 'all status' || sel === 'all statuses') return true;
+  const rs = String(rowStatus || '').toLowerCase().trim();
+  if (!rs) return false;
+  if (sel === 'active') return ['active', 'operational', 'ready'].includes(rs);
+  if (sel === 'inactive') return ['inactive', 'suspended', 'disabled'].includes(rs);
+  if (sel === 'evaluated') return ['evaluated', 'evaluated-sealed', 'sealed', 'completed'].includes(rs);
+  if (sel === 'expired') return rs.includes('expired');
+  if (sel === 'flagged') return ['flagged', 'returned', 'revision'].includes(rs) || rs.includes('flag');
+  if (sel === 'rejected') return ['rejected', 'declined'].includes(rs);
+  return rs === sel;
+}
+
+function getAdminStatusFilterOptions(entityType) {
+  switch (entityType) {
+    case 'user':
+      return [
+        { value: 'all', label: 'All statuses' },
+        { value: 'active', label: 'Active' },
+        { value: 'pending', label: 'Pending' },
+        { value: 'inactive', label: 'Inactive / Suspended' }
+      ];
+    case 'industry':
+      return [
+        { value: 'all', label: 'All statuses' },
+        { value: 'active', label: 'Active MOA' },
+        { value: 'expired', label: 'Expired MOA' },
+        { value: 'pending', label: 'Pending' }
+      ];
+    case 'transfer':
+      return [
+        { value: 'all', label: 'All statuses' },
+        { value: 'pending', label: 'Pending' },
+        { value: 'approved', label: 'Approved' },
+        { value: 'rejected', label: 'Rejected' }
+      ];
+    case 'dtr':
+      return [
+        { value: 'all', label: 'All statuses' },
+        { value: 'approved', label: 'Approved' },
+        { value: 'pending', label: 'Pending' },
+        { value: 'flagged', label: 'Flagged / Returned' }
+      ];
+    case 'evaluation':
+      return [
+        { value: 'all', label: 'All statuses' },
+        { value: 'evaluated', label: 'Completed / Sealed' },
+        { value: 'pending', label: 'Pending' }
+      ];
+    case 'announcement':
+      return [
+        { value: 'all', label: 'All statuses' },
+        { value: 'published', label: 'Published' },
+        { value: 'draft', label: 'Draft' }
+      ];
+    case 'audit':
+      return [
+        { value: 'all', label: 'All statuses' },
+        { value: 'success', label: 'Success' },
+        { value: 'failed', label: 'Failed' }
+      ];
+    default:
+      return [
+        { value: 'all', label: 'All statuses' },
+        { value: 'active', label: 'Active' },
+        { value: 'pending', label: 'Pending' },
+        { value: 'inactive', label: 'Inactive' },
+        { value: 'approved', label: 'Approved' },
+        { value: 'rejected', label: 'Rejected' }
+      ];
+  }
 }
 
 function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details', entityType = 'generic') {
@@ -243,8 +357,10 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
   const syScopeKey = `${entityType}:${String(sectionName || '').toLowerCase().trim()}`;
   if (typeof window !== 'undefined') {
     window.__adminActiveSyBySection = window.__adminActiveSyBySection || {};
+    window.__adminActiveStatusBySection = window.__adminActiveStatusBySection || {};
   }
   const activeSyFilter = String((typeof window !== 'undefined' ? window.__adminActiveSyBySection[syScopeKey] : '') || 'all').trim();
+  const activeStatusFilter = String((typeof window !== 'undefined' ? window.__adminActiveStatusBySection[syScopeKey] : '') || 'all').toLowerCase().trim();
 
   const sortedSchoolYears = collectSchoolYearOptions(rows, (r) => {
     const rowSy = extractAdminRowSchoolYear(r, entityType);
@@ -325,7 +441,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
   const activeUserRole = rawActiveUserRole === 'admin' ? 'all' : rawActiveUserRole;
   const filteredUserRows = (entityType === 'user' && activeUserRole !== 'all')
     ? rows.filter(r => {
-        const ro = String(r._user?.sub_role === 'monitor' || r._user?.role === 'monitor' ? 'monitor' : (r[1] || r._user?.role || '')).toLowerCase().trim();
+        const ro = resolveAdminUserRoleKey(r);
         return ro ? (ro === activeUserRole || ro.startsWith(activeUserRole) || activeUserRole.startsWith(ro)) : false;
       })
     : rows;
@@ -353,37 +469,37 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
     if (type === 'transfer') {
       return `
         <div class="admin-filter-list" id="${tId}-transfer-pills">
-          <span class="role-pill-chip active" onclick="window.adminTableFilterStatus('${tId}', 'all')"><i class="fa-solid fa-list-check"></i> All Requests</span>
-          <span class="role-pill-chip" onclick="window.adminTableFilterStatus('${tId}', 'pending')"><i class="fa-solid fa-clock"></i> Pending</span>
-          <span class="role-pill-chip" onclick="window.adminTableFilterStatus('${tId}', 'approved')"><i class="fa-solid fa-circle-check"></i> Approved</span>
-          <span class="role-pill-chip" onclick="window.adminTableFilterStatus('${tId}', 'rejected')"><i class="fa-solid fa-circle-xmark"></i> Rejected</span>
+          <span class="role-pill-chip ${activeStatusFilter === 'all' ? 'active' : ''}" onclick="window.adminTableFilterStatus('${tId}', 'all')"><i class="fa-solid fa-list-check"></i> All Requests</span>
+          <span class="role-pill-chip ${activeStatusFilter === 'pending' ? 'active' : ''}" onclick="window.adminTableFilterStatus('${tId}', 'pending')"><i class="fa-solid fa-clock"></i> Pending</span>
+          <span class="role-pill-chip ${activeStatusFilter === 'approved' ? 'active' : ''}" onclick="window.adminTableFilterStatus('${tId}', 'approved')"><i class="fa-solid fa-circle-check"></i> Approved</span>
+          <span class="role-pill-chip ${activeStatusFilter === 'rejected' ? 'active' : ''}" onclick="window.adminTableFilterStatus('${tId}', 'rejected')"><i class="fa-solid fa-circle-xmark"></i> Rejected</span>
         </div>
       `;
     }
     if (type === 'industry') {
       return `
         <div class="admin-filter-list" id="${tId}-industry-pills">
-          <span class="role-pill-chip active" onclick="window.adminTableFilterStatus('${tId}', 'all')"><i class="fa-solid fa-building"></i> All Partner Industries</span>
-          <span class="role-pill-chip" onclick="window.adminTableFilterStatus('${tId}', 'active')"><i class="fa-solid fa-circle-check"></i> Active MOA</span>
-          <span class="role-pill-chip" onclick="window.adminTableFilterStatus('${tId}', 'expired')"><i class="fa-solid fa-triangle-exclamation"></i> Expired MOA</span>
+          <span class="role-pill-chip ${activeStatusFilter === 'all' ? 'active' : ''}" onclick="window.adminTableFilterStatus('${tId}', 'all')"><i class="fa-solid fa-building"></i> All Partner Industries</span>
+          <span class="role-pill-chip ${activeStatusFilter === 'active' ? 'active' : ''}" onclick="window.adminTableFilterStatus('${tId}', 'active')"><i class="fa-solid fa-circle-check"></i> Active MOA</span>
+          <span class="role-pill-chip ${activeStatusFilter === 'expired' ? 'active' : ''}" onclick="window.adminTableFilterStatus('${tId}', 'expired')"><i class="fa-solid fa-triangle-exclamation"></i> Expired MOA</span>
         </div>
       `;
     }
     if (type === 'dtr') {
       return `
         <div class="admin-filter-list" id="${tId}-dtr-pills">
-          <span class="role-pill-chip active" onclick="window.adminTableFilterStatus('${tId}', 'all')"><i class="fa-solid fa-clipboard-user"></i> All DTR Records</span>
-          <span class="role-pill-chip" onclick="window.adminTableFilterStatus('${tId}', 'approved')"><i class="fa-solid fa-circle-check"></i> Approved</span>
-          <span class="role-pill-chip" onclick="window.adminTableFilterStatus('${tId}', 'pending')"><i class="fa-solid fa-clock"></i> Pending Review</span>
+          <span class="role-pill-chip ${activeStatusFilter === 'all' ? 'active' : ''}" onclick="window.adminTableFilterStatus('${tId}', 'all')"><i class="fa-solid fa-clipboard-user"></i> All DTR Records</span>
+          <span class="role-pill-chip ${activeStatusFilter === 'approved' ? 'active' : ''}" onclick="window.adminTableFilterStatus('${tId}', 'approved')"><i class="fa-solid fa-circle-check"></i> Approved</span>
+          <span class="role-pill-chip ${activeStatusFilter === 'pending' ? 'active' : ''}" onclick="window.adminTableFilterStatus('${tId}', 'pending')"><i class="fa-solid fa-clock"></i> Pending Review</span>
         </div>
       `;
     }
     if (type === 'evaluation') {
       return `
         <div class="admin-filter-list" id="${tId}-eval-pills">
-          <span class="role-pill-chip active" onclick="window.adminTableFilterStatus('${tId}', 'all')"><i class="fa-solid fa-star"></i> All Evaluations</span>
-          <span class="role-pill-chip" onclick="window.adminTableFilterStatus('${tId}', 'evaluated')"><i class="fa-solid fa-circle-check"></i> Completed</span>
-          <span class="role-pill-chip" onclick="window.adminTableFilterStatus('${tId}', 'pending')"><i class="fa-solid fa-clock"></i> Pending</span>
+          <span class="role-pill-chip ${activeStatusFilter === 'all' ? 'active' : ''}" onclick="window.adminTableFilterStatus('${tId}', 'all')"><i class="fa-solid fa-star"></i> All Evaluations</span>
+          <span class="role-pill-chip ${activeStatusFilter === 'evaluated' ? 'active' : ''}" onclick="window.adminTableFilterStatus('${tId}', 'evaluated')"><i class="fa-solid fa-circle-check"></i> Completed</span>
+          <span class="role-pill-chip ${activeStatusFilter === 'pending' ? 'active' : ''}" onclick="window.adminTableFilterStatus('${tId}', 'pending')"><i class="fa-solid fa-clock"></i> Pending</span>
         </div>
       `;
     }
@@ -434,7 +550,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
         <div class="admin-pill">Interactive</div>
       </div>
       <div class="admin-toolbar">
-        <input type="text" id="${tableId}-search" placeholder="${entityType === 'academic' ? 'Search strand or section...' : 'Search entries...'}" oninput="${entityType === 'academic' ? `window.adminAcademicTableSearch ? window.adminAcademicTableSearch('${tableId}', this.value) : window.adminTableRefresh('${tableId}')` : `window.adminTableRefresh('${tableId}')`}" />
+        <input type="text" id="${tableId}-search" placeholder="${entityType === 'academic' ? 'Search strand or section...' : 'Search entries...'}" oninput="${entityType === 'academic' ? `window.adminAcademicTableSearch ? window.adminAcademicTableSearch('${tableId}', this.value) : window.adminTableRefresh('${tableId}', 1)` : `window.adminTableRefresh('${tableId}', 1)`}" />
         ${entityType !== 'report' ? `
           <select id="${tableId}-school-year-filter" class="admin-role-select admin-year-select" data-sy-scope="${escapeHtml(syScopeKey)}" onchange="window.adminTableFilterSchoolYear('${tableId}', this.value)" title="Filter by School Year" style="min-width: 145px; font-weight: 600;">
             ${syOptionsHtml}
@@ -456,15 +572,17 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
               return `<option value="${escapeHtml(sCode)}" ${isSelected ? 'selected' : ''}>${escapeHtml(sCode)}</option>`;
             }).join('')}
           </select>
-          <select id="${tableId}-status-filter" onchange="window.adminAcademicTableFilterStatus ? window.adminAcademicTableFilterStatus('${tableId}', this.value) : window.adminTableRefresh('${tableId}')">
+          <select id="${tableId}-status-filter" onchange="window.adminAcademicTableFilterStatus ? window.adminAcademicTableFilterStatus('${tableId}', this.value) : window.adminTableRefresh('${tableId}', 1)">
             <option value="all">All status</option>
             <option value="active">ACTIVE</option>
             <option value="inactive">INACTIVE</option>
           </select>
         ` : '')}
         ${entityType !== 'academic' ? `
-          <select onchange="window.adminTableRefresh('${tableId}')"><option value="all status">All status</option><option value="active">Active</option><option value="pending">Pending</option><option value="inactive">Inactive</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select>
-          <select onchange="window.adminTableRefresh('${tableId}')"><option value="newest">Newest</option><option value="oldest">Oldest</option></select>
+          <select id="${tableId}-status-filter" class="admin-status-select" data-status-scope="${escapeHtml(syScopeKey)}" onchange="window.adminTableFilterStatus('${tableId}', this.value)">
+            ${getAdminStatusFilterOptions(entityType).map(opt => `<option value="${escapeHtml(opt.value)}" ${activeStatusFilter === opt.value ? 'selected' : ''}>${escapeHtml(opt.label)}</option>`).join('')}
+          </select>
+          <select onchange="window.adminTableRefresh('${tableId}', 1)"><option value="newest">Newest</option><option value="oldest">Oldest</option></select>
         ` : ''}
         <div class="admin-actions-inline">
           <button type="button" class="admin-btn admin-btn-secondary" onclick="window.adminExportTablePDF ? window.adminExportTablePDF(this) : null" data-admin-action="export-pdf" data-table-id="${tableId}" data-modal-title="Export PDF"><i class="fa-solid fa-file-pdf"></i> Export PDF</button>
@@ -615,7 +733,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
               const page = Math.floor(rowIndex / ADMIN_PAGE_SIZE) + 1;
               const uId = row._id || '';
               const uUsername = row[3] || '';
-              const rowRole = String(row._user?.sub_role === 'monitor' || row._user?.role === 'monitor' ? 'monitor' : (row[1] || row._user?.role || '')).toLowerCase().trim();
+              const rowRole = resolveAdminUserRoleKey(row);
               const rowRoleKey = String(row._user?.sub_role === 'monitor' || row._user?.role === 'monitor' ? 'monitor' : (row._user?.role || row[1] || '')).replace(/<[^>]+>/g, '').toLowerCase().trim();
               const rowSchoolYear = extractAdminRowSchoolYear(row, entityType).toLowerCase();
               let isVisible = page === 1;
@@ -744,7 +862,7 @@ function buildTableBlock(sectionName, table, filters, actionHint = 'Open Details
                       }
                     }
 
-                    const isStatus = typeof cell === 'string' && ['active', 'pending', 'inactive', 'published', 'draft', 'assigned', 'ready', 'approved', 'rejected', 'revision', 'operational', 'evaluated'].includes(String(cell).toLowerCase());
+                    const isStatus = typeof cell === 'string' && ADMIN_KNOWN_STATUSES.includes(String(cell).toLowerCase().trim());
                     if (isStatus) return `<td>${getStatusBadge(String(cell))}</td>`;
                     if (cell && typeof cell === 'object' && cell.html) return `<td>${cell.html}</td>`;
 
@@ -1052,11 +1170,8 @@ export function adminTableRefresh(tableId, targetPage = null) {
   const query = (searchEl?.value || '').trim().toLowerCase();
 
   const roleSelect = document.getElementById(`${tableId}-role-filter`);
-  let roleVal = (roleSelect?.value || 'all').toLowerCase();
-  if (roleVal === 'all' && window.__adminActiveRoleFilter && window.__adminActiveRoleFilter !== 'all') {
-    roleVal = window.__adminActiveRoleFilter;
-  }
-  if (roleVal === 'admin') roleVal = 'all';
+  let roleVal = (roleSelect ? roleSelect.value : (window.__adminActiveRoleFilter || 'all')).toLowerCase().trim();
+  if (!roleVal || roleVal === 'admin') roleVal = 'all';
   if (roleSelect && roleSelect.value !== roleVal) roleSelect.value = roleVal;
 
   const sySelect = document.getElementById(`${tableId}-school-year-filter`);
@@ -1065,8 +1180,9 @@ export function adminTableRefresh(tableId, targetPage = null) {
   const strandSelect = document.getElementById(`${tableId}-strand-filter`);
   const strandVal = (strandSelect?.value || 'all').toLowerCase();
 
-  const statusSelect = toolbarSelects.find(s => !s.classList.contains('admin-role-select') && Array.from(s.options).some(o => o.value.toLowerCase().includes('status')));
-  const status = (statusSelect?.value || 'all status').toLowerCase();
+  const statusSelect = document.getElementById(`${tableId}-status-filter`)
+    || toolbarSelects.find(s => !s.classList.contains('admin-role-select') && !s.classList.contains('admin-year-select') && Array.from(s.options).some(o => ['all', 'all status', 'active', 'pending'].includes(o.value.toLowerCase())));
+  const status = (statusSelect?.value || 'all').toLowerCase().trim();
 
   const sortSelect = toolbarSelects.find(s => Array.from(s.options).some(o => o.value === 'newest' || o.value === 'oldest'));
   const sort = sortSelect?.value || 'newest';
@@ -1080,7 +1196,7 @@ export function adminTableRefresh(tableId, targetPage = null) {
     const rowSy = (row.dataset.adminSchoolYear || '').toLowerCase();
 
     const okText = !query || text.includes(query);
-    const okStatus = !statusSelect || status === 'all status' || status === 'all' || st === status;
+    const okStatus = !statusSelect || matchesAdminStatusFilter(st, status);
     const okRole = !roleSelect || roleVal === 'all' || roleVal === 'all roles' || (ro ? (ro === roleVal || ro.startsWith(roleVal) || roleVal.startsWith(ro)) : false);
     const okStrand = !strandSelect || strandVal === 'all' || text.includes(strandVal);
 
@@ -1298,14 +1414,21 @@ export function adminRefreshAcademicStrandFilter(tableId = 'table-academic-recor
 }
 
 export function adminTableFilterStatus(tableId, status) {
-  const normStatus = (status || 'all').toLowerCase().trim();
+  const rawStatus = (status || 'all').toLowerCase().trim();
+  const normStatus = (rawStatus === 'all status' || rawStatus === 'all statuses') ? 'all' : rawStatus;
   const table = document.getElementById(tableId);
   const card = table ? table.closest('.admin-table-card') : null;
   if (card) {
-    const selects = Array.from(card.querySelectorAll('.admin-toolbar select'));
-    const statusSelect = selects.find(s => !s.classList.contains('admin-role-select') && Array.from(s.options).some(o => o.value.toLowerCase().includes('status')));
+    const statusSelect = document.getElementById(`${tableId}-status-filter`)
+      || Array.from(card.querySelectorAll('.admin-toolbar select')).find(s => !s.classList.contains('admin-role-select') && !s.classList.contains('admin-year-select') && Array.from(s.options).some(o => ['all', 'all status', 'active', 'pending'].includes(o.value.toLowerCase())));
     if (statusSelect) {
-      statusSelect.value = (normStatus === 'all' || normStatus === 'all status') ? 'all status' : normStatus;
+      const hasAllStatusOpt = Array.from(statusSelect.options).some(o => o.value.toLowerCase() === 'all status');
+      statusSelect.value = normStatus === 'all' && hasAllStatusOpt ? 'all status' : normStatus;
+      const scopeKey = statusSelect.dataset.statusScope;
+      if (scopeKey && typeof window !== 'undefined') {
+        window.__adminActiveStatusBySection = window.__adminActiveStatusBySection || {};
+        window.__adminActiveStatusBySection[scopeKey] = normStatus;
+      }
     }
     const pillContainers = card.querySelectorAll('.admin-filter-list');
     pillContainers.forEach(container => {
@@ -2253,7 +2376,7 @@ async function refreshReportsTable() {
             ${row.map((cell, idx) => {
               if (cell && typeof cell === 'object' && cell.html) return `<td>${cell.html}</td>`;
               const isLast = idx === row.length - 1;
-              const isStatus = typeof cell === 'string' && ['active', 'pending', 'inactive', 'published', 'draft', 'assigned', 'ready', 'approved', 'rejected', 'revision', 'operational', 'evaluated', 'sealed'].includes(String(cell).toLowerCase());
+              const isStatus = typeof cell === 'string' && ADMIN_KNOWN_STATUSES.includes(String(cell).toLowerCase().trim());
               if (isStatus) return `<td>${getStatusBadge(String(cell))}</td>`;
               if (isLast) return `<td><div class="admin-row-actions"><button class="admin-btn admin-btn-secondary" type="button" data-admin-action="export-pdf">PDF</button><button class="admin-btn admin-btn-secondary" type="button" data-admin-action="export-excel">Excel</button></div></td>`;
               return `<td>${escapeHtml(String(cell ?? ''))}</td>`;

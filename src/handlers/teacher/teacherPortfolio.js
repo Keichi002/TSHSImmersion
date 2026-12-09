@@ -1354,12 +1354,12 @@ window.deleteTeacherActivity = function(activityId) {
 
 window.filterSubmissionsModalList = function() {
   const query = (document.getElementById('subModalSearchInput')?.value || '').toLowerCase().trim();
-  const statusFilter = document.getElementById('subModalStatusFilter')?.value || 'all';
+  const statusFilter = String(document.getElementById('subModalStatusFilter')?.value || 'all').trim().toLowerCase();
   const rows = document.querySelectorAll('.sub-modal-student-row');
 
   rows.forEach(r => {
     const text = (r.getAttribute('data-search') || '').toLowerCase();
-    const st = r.getAttribute('data-status') || '';
+    const st = String(r.getAttribute('data-status') || '').trim().toLowerCase();
     const matchSearch = !query || text.includes(query);
     const matchStatus = statusFilter === 'all' || st === statusFilter;
     r.style.display = matchSearch && matchStatus ? '' : 'none';
@@ -1755,14 +1755,14 @@ window.saveTeacherSubmissionReview = function(studentName, activityId, action, r
 
 window.filterTeacherActivityBank = function() {
   const query = (document.getElementById('actBankSearch')?.value || '').toLowerCase().trim();
-  const targetFilter = document.getElementById('actBankTargetFilter')?.value || 'all';
-  const statusFilter = document.getElementById('actBankStatusFilter')?.value || 'all';
+  const targetFilter = String(document.getElementById('actBankTargetFilter')?.value || 'all').trim().toLowerCase();
+  const statusFilter = String(document.getElementById('actBankStatusFilter')?.value || 'all').trim().toLowerCase();
   const rows = document.querySelectorAll('.act-bank-row');
 
   rows.forEach(r => {
     const text = (r.getAttribute('data-search') || '').toLowerCase();
-    const target = r.getAttribute('data-target') || 'all';
-    const status = r.getAttribute('data-status') || 'active';
+    const target = String(r.getAttribute('data-target') || 'all').trim().toLowerCase();
+    const status = String(r.getAttribute('data-status') || 'active').trim().toLowerCase();
 
     const matchQuery = !query || text.includes(query);
     const matchTarget = targetFilter === 'all' || target === targetFilter;

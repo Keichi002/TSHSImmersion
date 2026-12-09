@@ -12,7 +12,7 @@ import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnn
 import { getSystemSettings, saveSystemSettings, resetSystemSettings } from '../../../storage/systemSettingsStorage.js';
 import { renderThemeSettingsCard } from '../../../utils/theme.js';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../../utils/icons.js';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261208_v14';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261209_v1';
 import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack

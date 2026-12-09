@@ -18,15 +18,15 @@ export {
   renderJournalsAccomplishments,
   renderSupervisorProfile,
   renderSupervisorSettings
-} from './supervisor/supervisorSections.js?v=20261209_v3';
+} from './supervisor/supervisorSections.js?v=20261209_v4';
 
 export {
   handleSupervisorAction,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './supervisor/supervisorActions.js?v=20261209_v3';
+} from './supervisor/supervisorActions.js?v=20261209_v4';
 
 export {
   renderSupervisorWorkspace
-} from './supervisor/supervisorWorkspace.js?v=20261209_v3';
+} from './supervisor/supervisorWorkspace.js?v=20261209_v4';
 

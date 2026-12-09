@@ -333,23 +333,34 @@ function renderDashboardOverview(currentUser) {
   return renderSectionShell('Dashboard Overview', '', content);
 }
 
+export function matchesSupervisorDtrStatus(statusFilter, { shiftStatus = '', verificationStatus = '', earlyLeave = false } = {}) {
+  const f = String(statusFilter || 'all').trim().toLowerCase();
+  if (!f || f === 'all') return true;
+  if (f === 'early_leave') return Boolean(earlyLeave);
+  const s = String(shiftStatus || '').trim().toLowerCase();
+  const v = String(verificationStatus || '').trim().toLowerCase();
+  if (['present', 'late', 'absent', 'excused'].includes(f)) return s.includes(f);
+  if (f === 'approved') return v.includes('approved');
+  if (f === 'pending') return v.includes('pending');
+  if (f === 'flagged') return v.includes('flagged') || v.includes('returned');
+  return s.includes(f) || v.includes(f);
+}
+
 function renderAssignedStudents(currentUser) {
   if (!currentUser || currentUser.role !== 'supervisor') return '';
   supervisorState.selectedDtrStudent = '';
   window.__supervisorSelectedDtrStudent = '';
   const query = String(window.__supervisorStudentSearch || supervisorState.studentSearch || '').trim().toLowerCase();
-  const placementFilter = window.__supervisorPlacementFilter || supervisorState.studentPlacementFilter || 'all';
+  const placementFilter = String(window.__supervisorPlacementFilter || supervisorState.studentPlacementFilter || 'all').trim().toLowerCase();
   const studentYearFilter = String(window.__supervisorStudentYear || supervisorState.studentYearFilter || 'all').trim();
   const studentYears = collectSchoolYearOptions(supervisorState.students, s => [s.schoolYear, '2026-2027']);
 
   const currentCompany = currentUser.companyAssignment || currentUser.company || 'your company';
 
-  const filtered = supervisorState.students.filter((student) => {
-    const matchesQuery = !query ||
-      String(student.name || '').toLowerCase().includes(query) ||
-      String(student.lrn || '').toLowerCase().includes(query) ||
-      String(student.strand || '').toLowerCase().includes(query) ||
-      String(student.teacherAdviser || '').toLowerCase().includes(query);
+  let visibleStudentCount = 0;
+  const studentRowsMeta = supervisorState.students.map((student) => {
+    const searchBlob = `${student.name || ''} ${student.email || ''} ${student.lrn || ''} ${student.strand || ''} ${student.section || ''} ${student.teacherAdviser || ''}`.toLowerCase();
+    const matchesQuery = !query || searchBlob.includes(query);
 
     const sRendered = Number(student.renderedHours) || 0;
     const sRequired = Number(student.requiredHours) || 80;
@@ -357,21 +368,23 @@ function renderAssignedStudents(currentUser) {
       ? 'completed'
       : (sRendered > 0 ? 'active' : 'assigned');
 
-    const matchesPlacement = placementFilter === 'all' || 
-      (placementFilter === 'active' && (effectiveStatus === 'active' || effectiveStatus === 'in progress')) ||
-      (placementFilter === 'completed' && effectiveStatus === 'completed') ||
-      (placementFilter === 'assigned' && effectiveStatus === 'assigned');
+    const matchesPlacement = placementFilter === 'all'
+      || (placementFilter === 'active' && (effectiveStatus === 'active' || effectiveStatus === 'in progress'))
+      || (placementFilter === 'completed' && effectiveStatus === 'completed')
+      || (placementFilter === 'assigned' && effectiveStatus === 'assigned');
 
     const matchesYear = matchesYearFilter(studentYearFilter, student.schoolYear, '2026-2027');
-
-    return matchesQuery && matchesPlacement && matchesYear;
+    const rowVisible = matchesQuery && matchesPlacement && matchesYear;
+    if (rowVisible) visibleStudentCount++;
+    return { student, effectiveStatus, searchBlob, rowVisible };
   });
+  const hasActiveStudentFilter = Boolean(query || placementFilter !== 'all' || studentYearFilter.toLowerCase() !== 'all');
 
   const content = `
     <section class="supervisor-card">
       <div class="supervisor-card-header">
         <h4>${faIcon('users-viewfinder', 'solid')} Assigned Student</h4>
-        <span class="supervisor-badge supervisor-badge-primary">${supervisorState.students.length} Total Interns</span>
+        <span class="supervisor-badge supervisor-badge-primary" data-orig-total="${supervisorState.students.length} Total Interns">${hasActiveStudentFilter ? `${visibleStudentCount} Found` : `${supervisorState.students.length} Total Interns`}</span>
       </div>
       <div class="supervisor-toolbar">
         <div class="supervisor-search-box">
@@ -402,7 +415,7 @@ function renderAssignedStudents(currentUser) {
             </tr>
           </thead>
           <tbody>
-            ${filtered.length ? filtered.map((student) => {
+            ${supervisorState.students.length ? studentRowsMeta.map(({ student, effectiveStatus, searchBlob, rowVisible }) => {
               const sName = student.name || 'Student Intern';
               const initials = sName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || 'ST';
               const rendered = Number(student.renderedHours) || 0;
@@ -412,7 +425,7 @@ function renderAssignedStudents(currentUser) {
               const stYear = resolveRecordSchoolYear(student.schoolYear, '2026-2027');
 
               return `
-              <tr data-year="${sanitizeHTML(stYear).toLowerCase()}">
+              <tr data-year="${sanitizeHTML(stYear).toLowerCase()}" data-placement="${sanitizeHTML(effectiveStatus)}" data-search="${sanitizeHTML(searchBlob)}" style="${rowVisible ? '' : 'display:none;'}">
                 <td>
                   <div class="table-user-name-cell" style="display: flex; align-items: center; gap: 10px;">
                     <div class="table-user-avatar" style="width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: #2563eb; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 700; flex-shrink: 0; padding: 0;">
@@ -452,28 +465,29 @@ function renderAssignedStudents(currentUser) {
               </tr>
             `;}).join('') : `
               <tr>
-                <td colspan="7" class="supervisor-empty-cell" style="padding: 36px 20px; text-align: center;">
-                  ${supervisorState.students.length === 0 ? `
-                    <div style="max-width: 460px; margin: 0 auto;">
-                      <div style="width: 52px; height: 52px; border-radius: 50%; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto; font-size: 24px;">
-                        ${faIcon('users-slash', 'solid')}
-                      </div>
-                      <h4 style="margin: 0 0 6px 0; font-size: 16px; font-weight: 700; color: #1e293b;">No student interns have been deployed to your company yet.</h4>
-                      <p style="margin: 0 0 12px 0; font-size: 14.5px; color: #64748b; line-height: 1.5;">
-                        Please wait for the school coordinator to deploy interns to your company. Once deployed, their profile dossier, contact information, and shift tracking will appear here automatically.
-                      </p>
-                      <span class="supervisor-badge supervisor-badge-info" style="font-size: 13.5px; padding: 4px 12px;">
-                        ${faIcon('rotate', 'solid')} Real-Time School Sync Active
-                      </span>
+                <td colspan="6" class="supervisor-empty-cell" style="padding: 36px 20px; text-align: center;">
+                  <div style="max-width: 460px; margin: 0 auto;">
+                    <div style="width: 52px; height: 52px; border-radius: 50%; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto; font-size: 24px;">
+                      ${faIcon('users-slash', 'solid')}
                     </div>
-                  ` : `
-                    <div style="padding: 16px;">
-                      <p style="margin: 0; font-size: 14.5px; color: #64748b;">No students match the current search or filter criteria.</p>
-                    </div>
-                  `}
+                    <h4 style="margin: 0 0 6px 0; font-size: 16px; font-weight: 700; color: #1e293b;">No student interns have been deployed to your company yet.</h4>
+                    <p style="margin: 0 0 12px 0; font-size: 14.5px; color: #64748b; line-height: 1.5;">
+                      Please wait for the school coordinator to deploy interns to your company. Once deployed, their profile dossier, contact information, and shift tracking will appear here automatically.
+                    </p>
+                    <span class="supervisor-badge supervisor-badge-info" style="font-size: 13.5px; padding: 4px 12px;">
+                      ${faIcon('rotate', 'solid')} Real-Time School Sync Active
+                    </span>
+                  </div>
                 </td>
               </tr>
             `}
+            ${supervisorState.students.length > 0 ? `
+              <tr class="supervisor-filter-empty-row" style="${visibleStudentCount === 0 ? '' : 'display:none;'}">
+                <td colspan="6" class="supervisor-empty-cell" style="padding: 28px 20px; text-align: center;">
+                  <p style="margin: 0; font-size: 14.5px; color: #64748b;">No students match the current search or filter criteria.</p>
+                </td>
+              </tr>
+            ` : ''}
           </tbody>
         </table>
       </div>
@@ -486,7 +500,7 @@ function renderDtrVerification(currentUser) {
   if (!currentUser || currentUser.role !== 'supervisor') return '';
   const selectedStudent = String(window.__supervisorSelectedDtrStudent || supervisorState.selectedDtrStudent || '').trim();
   const query = selectedStudent ? '' : String(window.__supervisorDtrSearch || supervisorState.dtrSearch || '').trim().toLowerCase();
-  const statusFilter = window.__supervisorDtrStatus || supervisorState.dtrStatusFilter || 'all';
+  const statusFilter = String(window.__supervisorDtrStatus || supervisorState.dtrStatusFilter || 'all').trim().toLowerCase();
   const dtrYearFilter = String(window.__supervisorDtrYear || supervisorState.dtrYearFilter || 'all').trim();
 
   const scopedRecords = selectedStudent
@@ -499,12 +513,19 @@ function renderDtrVerification(currentUser) {
 
   const dtrYears = collectSchoolYearOptions(scopedRecords, r => [r.schoolYear, r.shiftDate]);
 
-  const filtered = scopedRecords.filter((record) => {
-    const matchesQuery = !query || String(record.studentName || '').toLowerCase().includes(query);
-    const matchesStatus = statusFilter === 'all'
-      || (statusFilter === 'early_leave' ? Boolean(record.earlyLeave) : String(record.verificationStatus || '').toLowerCase() === statusFilter.toLowerCase());
+  let visibleDtrCount = 0;
+  const dtrRowsMeta = scopedRecords.map((record) => {
+    const searchBlob = `${record.studentName || ''} ${record.shiftDate || ''} ${record.shiftStatus || ''} ${record.verificationStatus || ''}`.toLowerCase();
+    const matchesQuery = !query || searchBlob.includes(query);
+    const matchesStatus = matchesSupervisorDtrStatus(statusFilter, {
+      shiftStatus: record.shiftStatus,
+      verificationStatus: record.verificationStatus,
+      earlyLeave: Boolean(record.earlyLeave)
+    });
     const matchesYear = matchesYearFilter(dtrYearFilter, record.schoolYear, record.shiftDate);
-    return matchesQuery && matchesStatus && matchesYear;
+    const rowVisible = matchesQuery && matchesStatus && matchesYear;
+    if (rowVisible) visibleDtrCount++;
+    return { record, searchBlob, rowVisible };
   });
 
   const content = `
@@ -536,8 +557,10 @@ function renderDtrVerification(currentUser) {
           <option value="all" ${statusFilter === 'all' ? 'selected' : ''}>All Attendance Statuses</option>
           <option value="present" ${statusFilter === 'present' ? 'selected' : ''}>Present</option>
           <option value="late" ${statusFilter === 'late' ? 'selected' : ''}>Late</option>
+          <option value="absent" ${statusFilter === 'absent' ? 'selected' : ''}>Absent</option>
+          <option value="excused" ${statusFilter === 'excused' ? 'selected' : ''}>Excused</option>
           <option value="early_leave" ${statusFilter === 'early_leave' ? 'selected' : ''}>Early Leave</option>
-          <option value="approved" ${statusFilter === 'approved' ? 'selected' : ''}>Approved & Credited</option>
+          <option value="approved" ${statusFilter === 'approved' ? 'selected' : ''}>Approved &amp; Credited</option>
           <option value="pending" ${statusFilter === 'pending' ? 'selected' : ''}>Pending</option>
           <option value="flagged" ${statusFilter === 'flagged' ? 'selected' : ''}>Flagged / Returned</option>
         </select>
@@ -558,12 +581,12 @@ function renderDtrVerification(currentUser) {
             </tr>
           </thead>
           <tbody>
-            ${filtered.length ? filtered.map((record) => {
+            ${scopedRecords.length ? dtrRowsMeta.map(({ record, searchBlob, rowVisible }) => {
               const isEarly = Boolean(record.earlyLeave);
               const recYear = resolveRecordSchoolYear(record.schoolYear, record.shiftDate);
 
               return `
-              <tr data-year="${sanitizeHTML(recYear).toLowerCase()}">
+              <tr data-year="${sanitizeHTML(recYear).toLowerCase()}" data-shift-status="${sanitizeHTML(String(record.shiftStatus || '').toLowerCase())}" data-verification-status="${sanitizeHTML(String(record.verificationStatus || '').toLowerCase())}" data-early-leave="${isEarly ? '1' : '0'}" data-search="${sanitizeHTML(searchBlob)}" style="${rowVisible ? '' : 'display:none;'}">
                 <td><strong>${sanitizeHTML(formatDate(record.shiftDate))}</strong></td>
                 <td>
                   <strong style="color: #0f172a; font-size: 14.5px;">${sanitizeHTML(record.studentName)}</strong>
@@ -584,24 +607,25 @@ function renderDtrVerification(currentUser) {
             `;}).join('') : `
               <tr>
                 <td colspan="8" class="supervisor-empty-cell" style="padding: 36px 20px; text-align: center;">
-                  ${supervisorState.dtrRecords.length === 0 ? `
-                    <div style="max-width: 460px; margin: 0 auto;">
-                      <div style="width: 52px; height: 52px; border-radius: 50%; background: #ecfdf5; color: #10b981; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto; font-size: 24px;">
-                        ${faIcon('clipboard-check', 'solid')}
-                      </div>
-                      <h4 style="margin: 0 0 6px 0; font-size: 16px; font-weight: 700; color: #1e293b;">No attendance records to display yet.</h4>
-                      <p style="margin: 0; font-size: 14.5px; color: #64748b; line-height: 1.5;">
-                        When your assigned student interns clock in and clock out for immersion shifts at your company, their attendance logs will appear here for viewing.
-                      </p>
+                  <div style="max-width: 460px; margin: 0 auto;">
+                    <div style="width: 52px; height: 52px; border-radius: 50%; background: #ecfdf5; color: #10b981; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto; font-size: 24px;">
+                      ${faIcon('clipboard-check', 'solid')}
                     </div>
-                  ` : `
-                    <div style="padding: 16px;">
-                      <p style="margin: 0; font-size: 14.5px; color: #64748b;">No DTR records match the current search or filter criteria.</p>
-                    </div>
-                  `}
+                    <h4 style="margin: 0 0 6px 0; font-size: 16px; font-weight: 700; color: #1e293b;">No attendance records to display yet.</h4>
+                    <p style="margin: 0; font-size: 14.5px; color: #64748b; line-height: 1.5;">
+                      When your assigned student interns clock in and clock out for immersion shifts at your company, their attendance logs will appear here for viewing.
+                    </p>
+                  </div>
                 </td>
               </tr>
             `}
+            ${scopedRecords.length > 0 ? `
+              <tr class="supervisor-filter-empty-row" style="${visibleDtrCount === 0 ? '' : 'display:none;'}">
+                <td colspan="8" class="supervisor-empty-cell" style="padding: 28px 20px; text-align: center;">
+                  <p style="margin: 0; font-size: 14.5px; color: #64748b;">No DTR records match the current search or filter criteria.</p>
+                </td>
+              </tr>
+            ` : ''}
           </tbody>
         </table>
       </div>
