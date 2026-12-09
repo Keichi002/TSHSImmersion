@@ -17,11 +17,11 @@ import {
   showToast, clearFormErrors, showFormErrors, openInteractiveModal, openConfirmModal, openFormModal,
   showManagePartner, showEditAccount, showAnalytics, showAuditDetails, showAddPartner, showAddAccount, showAddTrack,
   openAcademicStudentsModal, printAcademicAdvisoryList
-} from './adminModals.js?v=20261210_v52';
-import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261210_v52';
-import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261210_v52';
-import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261210_v52';
-import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261210_v52';
+} from './adminModals.js?v=20261210_v55';
+import { openUserForm, openEditUserModal } from './actions/adminUserForms.js?v=20261210_v55';
+import { openIndustryForm, openAcademicForm, openTransferForm } from './actions/adminPartnerForms.js?v=20261210_v55';
+import { openDtrForm, openEvaluationForm } from './actions/adminDtrEvaluationForms.js?v=20261210_v55';
+import { openAnnouncementForm } from './actions/adminSystemForms.js?v=20261210_v55';
 
 export function bindAdminWorkspaceActions(currentUserArg = getUser()) {
   const workspace = document.getElementById('workspaceContent');

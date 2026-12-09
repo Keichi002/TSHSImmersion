@@ -44,48 +44,46 @@ window.adminOpenMoaSignatoriesModal = async function(partnerId) {
     </option>
   `).join('');
 
-  openModal('MOA Signatories &amp; Government ID Records', `
-    <div style="max-width:760px; padding:4px;">
-      <div style="background:rgba(30,58,95,0.06); padding:12px 14px; border-radius:8px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <label style="font-weight:700; font-size:14.5px; color:#1e293b; margin:0;">Partner Industry:</label>
-          <select id="moaPartnerSelect" style="padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:14.5px; font-weight:600; background:#fff;" onchange="window.adminReloadMoaList(this.value)">
+  openModal('MOA Signatories & Government ID Records', `
+    <div class="moa-sig-modal">
+      <div class="moa-sig-toolbar">
+        <div class="moa-sig-partner-group">
+          <label class="moa-sig-partner-label" for="moaPartnerSelect">Partner Industry:</label>
+          <select id="moaPartnerSelect" class="moa-sig-partner-select" onchange="window.adminReloadMoaList(this.value)">
             ${partnerSelectOptions}
           </select>
         </div>
-        <button type="button" class="admin-btn admin-btn-primary" onclick="window.adminShowAddSignatoryForm()" style="font-size:14px; padding:6px 12px; display:inline-flex; align-items:center; gap:6px;">
+        <button type="button" class="admin-btn admin-btn-primary moa-sig-add-btn" onclick="window.adminShowAddSignatoryForm()">
           <i class="fa-solid fa-user-plus"></i> Add Signatory
         </button>
       </div>
 
       <!-- Add Signatory Sub-form (Hidden initially) -->
-      <div id="moaAddSignatoryBox" style="display:none; background:#ffffff; border:1.5px solid #e2e8f0; border-radius:12px; padding:18px; margin-bottom:18px; box-shadow:0 4px 16px -2px rgba(15,23,42,0.08);">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #e2e8f0;">
-          <h5 style="margin:0; font-size:15.5px; font-weight:700; color:#1e3a5f; display:flex; align-items:center; gap:8px;">
-            <i class="fa-solid fa-file-signature text-emerald-600"></i> Register Accredited Partner Signatory
+      <div id="moaAddSignatoryBox" class="moa-sig-form-card">
+        <div class="moa-sig-form-header">
+          <h5 class="moa-sig-form-title">
+            <i class="fa-solid fa-file-signature"></i> Register Accredited Partner Signatory
           </h5>
-          <span style="font-size:13.5px; color:#64748b;">Notarized Authority Record</span>
+          <span class="moa-sig-form-badge">Notarized Authority Record</span>
         </div>
-        <form id="moaSignatoryForm" enctype="multipart/form-data" class="space-y-3">
+        <form id="moaSignatoryForm" enctype="multipart/form-data">
           <input type="hidden" id="moaSignatoryPartnerId" value="${selectedPartnerId}">
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-            <div>
-              <label style="font-size:13.5px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">Signatory Full Name *</label>
-              <input type="text" id="moaSignatoryName" class="form-input" style="width:100%; height:38px; padding:0 12px; font-size:14.5px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;" placeholder="e.g. Engr. Mark L. Santos" required>
+          <div class="moa-sig-form-grid">
+            <div class="moa-sig-field">
+              <label for="moaSignatoryName">Signatory Full Name *</label>
+              <input type="text" id="moaSignatoryName" class="moa-sig-input" placeholder="e.g. Engr. Mark L. Santos" required>
             </div>
-            <div>
-              <label style="font-size:13.5px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">Position / Title *</label>
-              <input type="text" id="moaPosition" class="form-input" style="width:100%; height:38px; padding:0 12px; font-size:14.5px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;" placeholder="e.g. Plant Director / HR Head" required>
+            <div class="moa-sig-field">
+              <label for="moaPosition">Position / Title *</label>
+              <input type="text" id="moaPosition" class="moa-sig-input" placeholder="e.g. Plant Director / HR Head" required>
             </div>
-          </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-            <div>
-              <label style="font-size:13.5px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">Tax Identification Number (TIN)</label>
-              <input type="text" id="moaTin" class="form-input" style="width:100%; height:38px; padding:0 12px; font-size:14.5px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;" placeholder="000-000-000-000">
+            <div class="moa-sig-field">
+              <label for="moaTin">Tax Identification Number (TIN)</label>
+              <input type="text" id="moaTin" class="moa-sig-input" placeholder="000-000-000-000">
             </div>
-            <div>
-              <label style="font-size:13.5px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">Government ID Type</label>
-              <select id="moaGovIdType" style="width:100%; height:38px; padding:0 10px; font-size:14.5px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; box-sizing:border-box;">
+            <div class="moa-sig-field">
+              <label for="moaGovIdType">Government ID Type</label>
+              <select id="moaGovIdType" class="moa-sig-select">
                 <option value="Philippine Passport">Philippine Passport</option>
                 <option value="Driver's License">Driver's License</option>
                 <option value="PhilID / National ID" selected>PhilID / National ID</option>
@@ -93,34 +91,32 @@ window.adminOpenMoaSignatoriesModal = async function(partnerId) {
                 <option value="PRC ID">PRC ID</option>
               </select>
             </div>
-          </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-            <div>
-              <label style="font-size:13.5px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">Government ID Number</label>
-              <input type="text" id="moaGovIdNumber" class="form-input" style="width:100%; height:38px; padding:0 12px; font-size:14.5px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;" placeholder="e.g. 1234-5678-9012-3456">
+            <div class="moa-sig-field">
+              <label for="moaGovIdNumber">Government ID Number</label>
+              <input type="text" id="moaGovIdNumber" class="moa-sig-input" placeholder="e.g. 1234-5678-9012-3456">
             </div>
-            <div>
-              <label style="font-size:13.5px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">Gov ID Scanned Document</label>
-              <input type="file" id="moaGovIdFile" name="gov_id_image" accept="image/*,application/pdf" style="width:100%; font-size:13.5px; padding-top:4px;">
+            <div class="moa-sig-field">
+              <label for="moaGovIdFile">Gov ID Scanned Document</label>
+              <input type="file" id="moaGovIdFile" name="gov_id_image" accept="image/*,application/pdf" class="moa-sig-file-input">
+            </div>
+            <div class="moa-sig-field is-full">
+              <label for="moaAddress">Official Business Address</label>
+              <input type="text" id="moaAddress" class="moa-sig-input" placeholder="Worksite facility address">
             </div>
           </div>
-          <div>
-            <label style="font-size:13.5px; font-weight:600; color:#334155; display:block; margin-bottom:4px;">Official Business Address</label>
-            <input type="text" id="moaAddress" class="form-input" style="width:100%; height:38px; padding:0 12px; font-size:14.5px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box;" placeholder="Worksite facility address">
-          </div>
-          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid #f1f5f9;">
-            <button type="button" class="user-btn-cancel" onclick="document.getElementById('moaAddSignatoryBox').style.display='none'">Cancel</button>
-            <button type="submit" class="user-btn-submit" style="padding:7px 16px; font-size:14px;"><i class="fa-solid fa-floppy-disk"></i> Save Signatory</button>
+          <div class="moa-sig-form-actions">
+            <button type="button" class="moa-sig-btn-cancel" onclick="document.getElementById('moaAddSignatoryBox')?.classList.remove('is-open')">Cancel</button>
+            <button type="submit" class="moa-sig-btn-save"><i class="fa-solid fa-floppy-disk"></i> Save Signatory</button>
           </div>
         </form>
       </div>
 
       <!-- Signatories List -->
       <div id="moaSignatoriesListWrap">
-        <div style="text-align:center; padding:20px; color:#64748b;"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Loading signatories...</div>
+        <div class="moa-sig-loading"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Loading signatories...</div>
       </div>
 
-      <div style="display:flex; justify-content:flex-end; margin-top:16px;">
+      <div class="moa-sig-footer">
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
       </div>
     </div>
@@ -153,7 +149,7 @@ window.adminOpenMoaSignatoriesModal = async function(partnerId) {
           const json = await res.json();
           if (json && json.success) {
             showToast('Signatory added successfully!', 'success');
-            document.getElementById('moaAddSignatoryBox').style.display = 'none';
+            document.getElementById('moaAddSignatoryBox')?.classList.remove('is-open');
             form.reset();
             window.adminReloadMoaList(pId);
           } else {
@@ -170,14 +166,14 @@ window.adminOpenMoaSignatoriesModal = async function(partnerId) {
 window.adminShowAddSignatoryForm = function() {
   const box = document.getElementById('moaAddSignatoryBox');
   if (box) {
-    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    box.classList.toggle('is-open');
   }
 };
 
 window.adminReloadMoaList = async function(partnerId) {
   const wrap = document.getElementById('moaSignatoriesListWrap');
   if (!wrap) return;
-  wrap.innerHTML = `<div style="text-align:center; padding:16px; color:#64748b;"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Loading signatories...</div>`;
+  wrap.innerHTML = `<div class="moa-sig-loading"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Loading signatories...</div>`;
 
   try {
     const res = await fetch(`api/moa.php?partner_id=${encodeURIComponent(partnerId)}`);
@@ -186,8 +182,8 @@ window.adminReloadMoaList = async function(partnerId) {
 
     if (!list.length) {
       wrap.innerHTML = `
-        <div style="padding:20px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; text-align:center; color:#64748b;">
-          <i class="fa-solid fa-file-circle-exclamation" style="font-size:24px; color:#94a3b8; margin-bottom:8px; display:block;"></i>
+        <div class="moa-sig-empty">
+          <i class="fa-solid fa-file-circle-exclamation"></i>
           No signatories registered for this partner company yet. Click <strong>Add Signatory</strong> to register one with Gov ID.
         </div>
       `;
@@ -195,46 +191,48 @@ window.adminReloadMoaList = async function(partnerId) {
     }
 
     wrap.innerHTML = `
-      <table class="admin-table" style="width:100%; font-size:14px; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden;">
-        <thead style="background:#f1f5f9;">
-          <tr>
-            <th style="padding:8px 10px; text-align:left;">Signatory Name</th>
-            <th style="padding:8px 10px; text-align:left;">Position</th>
-            <th style="padding:8px 10px; text-align:left;">TIN</th>
-            <th style="padding:8px 10px; text-align:left;">Gov ID Type &amp; Number</th>
-            <th style="padding:8px 10px; text-align:center;">ID Scanned Image</th>
-            <th style="padding:8px 10px; text-align:center;">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${list.map(s => `
-            <tr style="border-bottom:1px solid #f1f5f9;">
-              <td style="padding:8px 10px; font-weight:600; color:#1e293b;">${esc(s.signatoryName)}</td>
-              <td style="padding:8px 10px;">${esc(s.position || '—')}</td>
-              <td style="padding:8px 10px; font-family:monospace;">${esc(s.tin || '—')}</td>
-              <td style="padding:8px 10px;">
-                <span class="admin-badge admin-badge-neutral">${esc(s.govIdType || 'Government ID')}</span>
-                <div style="font-size:13px; color:#64748b; margin-top:2px;">${esc(s.govIdNumber || '—')}</div>
-              </td>
-              <td style="padding:8px 10px; text-align:center;">
-                ${s.govIdImageUrl ? `
-                  <a href="${esc(getApiEndpoint(s.govIdImageUrl))}" target="_blank" class="admin-btn admin-btn-secondary" style="font-size:13px; padding:3px 8px; display:inline-flex; align-items:center; gap:4px; text-decoration:none;">
-                    <i class="fa-solid fa-id-card"></i> View ID
-                  </a>
-                ` : '<span style="color:#94a3b8; font-size:13px;">No Upload</span>'}
-              </td>
-              <td style="padding:8px 10px; text-align:center;">
-                <button type="button" class="admin-btn admin-btn-danger" style="font-size:13px; padding:3px 8px;" onclick="window.adminDeleteMoaSignatory(${s.id}, ${partnerId})">
-                  <i class="fa-solid fa-trash-can"></i>
-                </button>
-              </td>
+      <div class="moa-sig-table-wrap">
+        <table class="admin-table moa-sig-table">
+          <thead>
+            <tr>
+              <th>Signatory Name</th>
+              <th>Position</th>
+              <th>TIN</th>
+              <th>Gov ID Type &amp; Number</th>
+              <th class="is-center">ID Scanned Image</th>
+              <th class="is-center">Actions</th>
             </tr>
-          `).join('')}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            ${list.map(s => `
+              <tr>
+                <td class="moa-sig-name">${esc(s.signatoryName)}</td>
+                <td>${esc(s.position || '—')}</td>
+                <td class="moa-sig-tin">${esc(s.tin || '—')}</td>
+                <td>
+                  <span class="admin-badge admin-badge-neutral">${esc(s.govIdType || 'Government ID')}</span>
+                  <div class="moa-sig-id-sub">${esc(s.govIdNumber || '—')}</div>
+                </td>
+                <td class="is-center">
+                  ${s.govIdImageUrl ? `
+                    <a href="${esc(getApiEndpoint(s.govIdImageUrl))}" target="_blank" class="admin-btn admin-btn-secondary moa-sig-view-btn">
+                      <i class="fa-solid fa-id-card"></i> View ID
+                    </a>
+                  ` : '<span class="moa-sig-no-upload">No Upload</span>'}
+                </td>
+                <td class="is-center">
+                  <button type="button" class="admin-btn admin-btn-danger moa-sig-del-btn" onclick="window.adminDeleteMoaSignatory(${s.id}, ${partnerId})">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
     `;
   } catch (err) {
-    wrap.innerHTML = `<div style="padding:16px; background:#fef2f2; border:1px solid #fca5a5; border-radius:8px; color:#b91c1c;">Failed to load signatories.</div>`;
+    wrap.innerHTML = `<div class="moa-sig-error">Failed to load signatories.</div>`;
   }
 };
 

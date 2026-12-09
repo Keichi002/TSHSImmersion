@@ -3,7 +3,7 @@ import { openModal, closeModal } from '../../../utils/security.js?v=20261209_v32
 import { getAllAnnouncements, getAnnouncementById, createAnnouncement, updateAnnouncement, deleteAnnouncement, normalizeAnnouncementAudienceBucket } from '../../../storage/announcementStorage.js?v=20261209_v38';
 import { logAction } from '../../../storage/auditStorage.js';
 import { escapeHtml, updateAdminSection, refreshAdminWorkspace } from '../adminTables.js?v=20261210_v52';
-import { showToast, openInteractiveModal } from '../adminModals.js?v=20261210_v52';
+import { showToast, openInteractiveModal } from '../adminModals.js?v=20261210_v55';
 import { BRIDGE_EVENTS, emitBridgeEvent, isAnnouncementDuplicate } from '../../../storage/connectivityBridge.js?v=20261209_v29';
 
 function getUser() { return window.currentUser || null; }

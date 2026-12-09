@@ -3787,3 +3787,471 @@ tr.section-row[hidden] {
   border-color: #2563eb;
   color: #ffffff;
 }
+
+/* MOA Signatories & Government ID Records Modal */
+.moa-sig-modal {
+  max-width: 760px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.moa-sig-toolbar {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.moa-sig-partner-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.moa-sig-partner-label {
+  font-weight: 700;
+  font-size: 14px;
+  color: #1e293b;
+  margin: 0;
+}
+
+.moa-sig-partner-select {
+  height: 38px;
+  min-width: 200px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.moa-sig-add-btn {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.moa-sig-form-card {
+  display: none;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 18px 20px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+.moa-sig-form-card.is-open {
+  display: block;
+}
+
+.moa-sig-form-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.moa-sig-form-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #1e3a5f;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.moa-sig-form-title i {
+  color: #059669;
+}
+
+.moa-sig-form-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.moa-sig-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.moa-sig-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.moa-sig-field.is-full {
+  grid-column: 1 / -1;
+}
+
+.moa-sig-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  margin: 0;
+}
+
+.moa-sig-input,
+.moa-sig-select,
+.moa-sig-file-input {
+  width: 100%;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  font-size: 13.5px;
+  color: #0f172a;
+  background: #ffffff;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.moa-sig-input,
+.moa-sig-select {
+  padding: 0 12px;
+}
+
+.moa-sig-file-input {
+  padding: 4px 8px;
+  color: #475569;
+  line-height: 30px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moa-sig-file-input::file-selector-button {
+  height: 30px;
+  padding: 0 12px;
+  margin-right: 10px;
+  border: none;
+  border-radius: 6px;
+  background: #1e3a5f;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.moa-sig-file-input::file-selector-button:hover {
+  background: #254a73;
+}
+
+.moa-sig-input:focus,
+.moa-sig-select:focus,
+.moa-sig-file-input:focus,
+.moa-sig-partner-select:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.moa-sig-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.moa-sig-btn-cancel {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.moa-sig-btn-cancel:hover {
+  background: #f8fafc;
+}
+
+.moa-sig-btn-save {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid #182f4c;
+  background: #182f4c;
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.moa-sig-btn-save:hover {
+  background: #1e3a5f;
+}
+
+.moa-sig-loading {
+  text-align: center;
+  padding: 20px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.moa-sig-empty {
+  padding: 22px 16px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  text-align: center;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.moa-sig-empty i {
+  font-size: 24px;
+  color: #94a3b8;
+  margin-bottom: 8px;
+  display: block;
+}
+
+.moa-sig-error {
+  padding: 14px 16px;
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  border-radius: 8px;
+  color: #b91c1c;
+  font-size: 14px;
+}
+
+.moa-sig-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.moa-sig-table {
+  width: 100%;
+  font-size: 13.5px;
+  border-collapse: collapse;
+}
+
+.moa-sig-table thead {
+  background: #f1f5f9;
+}
+
+.moa-sig-table th {
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 700;
+  color: #334155;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.moa-sig-table th.is-center,
+.moa-sig-table td.is-center {
+  text-align: center;
+}
+
+.moa-sig-table tbody tr {
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.moa-sig-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.moa-sig-table td {
+  padding: 10px 12px;
+  color: #334155;
+  vertical-align: middle;
+}
+
+.moa-sig-name {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.moa-sig-tin {
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+
+.moa-sig-id-sub {
+  font-size: 12.5px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.moa-sig-no-upload {
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.moa-sig-view-btn {
+  font-size: 12.5px;
+  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+}
+
+.moa-sig-del-btn {
+  font-size: 12.5px;
+  padding: 4px 10px;
+}
+
+.moa-sig-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+
+@media (max-width: 640px) {
+  .moa-sig-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .moa-sig-partner-select {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+[data-theme='dark'] .moa-sig-toolbar,
+[data-theme='dark'] .moa-sig-form-card,
+[data-theme='dark'] .moa-sig-empty {
+  background: #0f172a;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+
+[data-theme='dark'] .moa-sig-partner-label,
+[data-theme='dark'] .moa-sig-form-title,
+[data-theme='dark'] .moa-sig-name {
+  color: #f8fafc;
+}
+
+[data-theme='dark'] .moa-sig-form-title i {
+  color: #34d399;
+}
+
+[data-theme='dark'] .moa-sig-form-header,
+[data-theme='dark'] .moa-sig-form-actions {
+  border-color: #334155;
+}
+
+[data-theme='dark'] .moa-sig-form-badge {
+  background: #1e293b;
+  border-color: #334155;
+  color: #94a3b8;
+}
+
+[data-theme='dark'] .moa-sig-field label {
+  color: #cbd5e1;
+}
+
+[data-theme='dark'] .moa-sig-input,
+[data-theme='dark'] .moa-sig-select,
+[data-theme='dark'] .moa-sig-file-input,
+[data-theme='dark'] .moa-sig-partner-select {
+  background: #1e293b;
+  border-color: #475569;
+  color: #f8fafc;
+}
+
+[data-theme='dark'] .moa-sig-file-input {
+  color: #cbd5e1;
+}
+
+[data-theme='dark'] .moa-sig-file-input::file-selector-button {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+[data-theme='dark'] .moa-sig-file-input::file-selector-button:hover {
+  background: #3b82f6;
+}
+
+[data-theme='dark'] .moa-sig-btn-cancel {
+  background: #1e293b;
+  border-color: #475569;
+  color: #e2e8f0;
+}
+
+[data-theme='dark'] .moa-sig-btn-cancel:hover {
+  background: #253347;
+}
+
+[data-theme='dark'] .moa-sig-btn-save {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+
+[data-theme='dark'] .moa-sig-btn-save:hover {
+  background: #3b82f6;
+}
+
+[data-theme='dark'] .moa-sig-table-wrap {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+[data-theme='dark'] .moa-sig-table thead {
+  background: #1e293b;
+}
+
+[data-theme='dark'] .moa-sig-table th {
+  color: #e2e8f0;
+  border-bottom-color: #334155;
+}
+
+[data-theme='dark'] .moa-sig-table tbody tr {
+  border-bottom-color: #1e293b;
+}
+
+[data-theme='dark'] .moa-sig-table td {
+  color: #cbd5e1;
+}
+
+[data-theme='dark'] .moa-sig-id-sub,
+[data-theme='dark'] .moa-sig-loading {
+  color: #94a3b8;
+}
+
+[data-theme='dark'] .moa-sig-error {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+}

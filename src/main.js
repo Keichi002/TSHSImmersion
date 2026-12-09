@@ -40,7 +40,7 @@ import {
   ensureDatabaseReady,
   renderAdminWorkspace,
   bindAdminWorkspaceActions
-} from './handlers/adminHandler.js?v=20261210_v52';
+} from './handlers/adminHandler.js?v=20261210_v55';
 import './handlers/admin/adminExports.js?v=20261208_v6';
 
 import {
