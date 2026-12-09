@@ -3,7 +3,7 @@ import { openModal, closeModal, sanitizeHTML, showToast, confirmAction } from '.
 import { studentProfiles } from '../../data/profiles.js?v=20260921_v2';
 import { createFileUploadHTML } from '../../components/fileUpload.js?v=20260921_v2';
 import { updateFileStatus } from '../../storage/fileStorage.js?v=20260921_v2';
-import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261209_v33';
+import { createUser, deleteUser } from '../../storage/userStorage.js?v=20261209_v43';
 import { validateTeacherStudentPayload } from '../../utils/validation.js?v=20260921_v2';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20260921_v2';
 import { faIcon, avatarDataUri } from '../../utils/icons.js?v=20260921_v2';
@@ -1277,7 +1277,11 @@ export function getTeacherAdvisoryStudentNames(currentUser) {
     if (teacherId > 0 && pId > 0 && pId === teacherId) return true;
     if (!pUser && !pId && teacherName && pName && pName === teacherName) return true;
     if (doesStudentMatchMonitor(p, activeUser)) return true;
-    if (teacherSection && pSection && pSection === teacherSection) {
+    // Only fall back to section match if the student is not explicitly assigned to a different adviser
+    const hasDifferentExplicitAdviser =
+      (pUser && teacherUser && pUser !== teacherUser) ||
+      (pId > 0 && teacherId > 0 && pId !== teacherId);
+    if (!hasDifferentExplicitAdviser && teacherSection && pSection && pSection === teacherSection) {
       const normT = teacherTrack.replace(/\s+/g, '');
       const normP = pTrack.replace(/\s+/g, '');
       if (!normT || !normP || normP === normT) return true;

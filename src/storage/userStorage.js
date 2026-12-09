@@ -409,14 +409,15 @@ export async function deleteUser(id, currentUser) {
   const actorUsername = actor?.username || 'admin';
   const actorRole = actor?.role || 'admin';
 
-  try {
-    await apiRequest(`api/users.php?username=${encodeURIComponent(id)}&id=${encodeURIComponent(id)}&actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: id, id, actorUsername, actorRole })
-    });
-  } catch (e) {
-    // Continue even if database 404s (e.g. user was only local or already deleted)
+  const json = await apiRequest(`api/users.php?username=${encodeURIComponent(id)}&id=${encodeURIComponent(id)}&actorUsername=${encodeURIComponent(actorUsername)}&actorRole=${encodeURIComponent(actorRole)}`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: id, id, actorUsername, actorRole })
+  });
+  if (json && json.success === false) {
+    const err = new Error(json.error || json.message || 'Unable to delete account.');
+    if (json.code) err.code = json.code;
+    throw err;
   }
 
   invalidateUsersCache();
@@ -434,8 +435,9 @@ export async function deleteUser(id, currentUser) {
 
   try {
     if (typeof localStorage !== 'undefined') {
-      const rawAcad = localStorage.getItem('academic');
-      if (rawAcad) {
+      for (const acadKey of ['academic', 'capstone_local_academic']) {
+        const rawAcad = localStorage.getItem(acadKey);
+        if (!rawAcad) continue;
         try {
           const acadList = JSON.parse(rawAcad);
           if (Array.isArray(acadList)) {
@@ -449,7 +451,7 @@ export async function deleteUser(id, currentUser) {
               return r;
             });
             if (acadChanged) {
-              localStorage.setItem('academic', JSON.stringify(updatedAcad));
+              localStorage.setItem(acadKey, JSON.stringify(updatedAcad));
             }
           }
         } catch (e) {}

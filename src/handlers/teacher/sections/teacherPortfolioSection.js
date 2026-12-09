@@ -5,7 +5,7 @@ import {
   getStudentEvaluations,
   getAttendanceRecords,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261209_v38';
+} from '../teacherData.js?v=20261209_v43';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 import { generatePortfolioPdf } from '../../../storage/portfolioStorage.js?v=20261208_v3';
 
