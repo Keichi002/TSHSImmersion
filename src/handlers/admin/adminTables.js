@@ -2237,9 +2237,12 @@ export function buildReportRowsForCategory(reportType, dataset = {}, filters = {
       }
     };
 
-    ['TVL-ICT', 'STEM', 'ABM', 'HUMSS'].forEach(code => registerStrand(code));
-    rawAcademic.forEach(a => registerStrand(a.strandCode || a.strand_code, a.strandName || a.strand_name));
-    rawStudents.forEach(s => registerStrand(resolveStudentStrandLabel(s)));
+    const hasAcademicStrands = rawAcademic.some(a => normalizeReportStrandKey(a?.strandCode || a?.strand_code));
+    if (hasAcademicStrands) {
+      rawAcademic.forEach(a => registerStrand(a.strandCode || a.strand_code, a.strandName || a.strand_name));
+    } else {
+      rawStudents.forEach(s => registerStrand(resolveStudentStrandLabel(s)));
+    }
 
     const filteredDefs = Array.from(strandMap.values()).filter(def => {
       if (!matchesReportStrand(strandFilter, def.code, def.name)) return false;
@@ -2652,21 +2655,18 @@ function populateReportFilterOptions(dataset, filters = {}) {
       if (!key || key === 'all') return;
       if (!seen.has(key)) seen.set(key, label);
     };
-    ['TVL-ICT', 'STEM', 'ABM', 'HUMSS'].forEach(addOpt);
     (dataset.academic || []).forEach(a => addOpt(a.strandCode || a.strand_code));
-    (dataset.students || []).forEach(s => addOpt(resolveStudentStrandLabel(s)));
-    if (selectedStrand && normSelected !== 'all' && !seen.has(normSelected)) {
-      addOpt(selectedStrand);
+    if (seen.size === 0) {
+      (dataset.students || []).forEach(s => addOpt(resolveStudentStrandLabel(s)));
     }
 
     const sortedStrands = Array.from(seen.values()).sort((a, b) => a.localeCompare(b));
-    strandSelect.innerHTML = `<option value="all">All Strands</option>` + sortedStrands.map(code => {
-      const isSel = normSelected !== 'all' && normalizeReportStrandKey(code) === normSelected;
-      return `<option value="${escapeHtml(code)}" ${isSel ? 'selected' : ''}>${escapeHtml(code)}</option>`;
+    const hasMatch = normSelected !== 'all' && seen.has(normSelected);
+    strandSelect.innerHTML = `<option value="all"${!hasMatch ? ' selected' : ''}>All Strands</option>` + sortedStrands.map(code => {
+      const isSel = hasMatch && normalizeReportStrandKey(code) === normSelected;
+      return `<option value="${escapeHtml(code)}"${isSel ? ' selected' : ''}>${escapeHtml(code)}</option>`;
     }).join('');
-    if (normSelected === 'all') {
-      strandSelect.value = 'all';
-    }
+    strandSelect.value = hasMatch ? sortedStrands.find(code => normalizeReportStrandKey(code) === normSelected) : 'all';
   }
 
   const sySelect = document.getElementById('adminReportSy');
@@ -2851,8 +2851,9 @@ async function refreshReportsTable(options = {}) {
 
     populateReportFilterOptions(dataset, { strandFilter, syFilter });
 
-    const activeStrand = (strandSelect?.value || strandFilter || 'all').trim();
+    const activeStrand = (strandSelect?.value || 'all').trim();
     const activeSy = (sySelect?.value || syFilter || 'all').toLowerCase().trim();
+    saveReportFilters(reportType, activeStrand, activeSy, searchInput?.value || '');
 
     const { sectionHeading, columns, rowsData, stats } = buildReportRowsForCategory(reportType, dataset, {
       strandFilter: activeStrand,

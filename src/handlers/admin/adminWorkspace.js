@@ -1,12 +1,12 @@
 import { openModal, closeModal } from '../../utils/security.js?v=20261208_v1';
 import { faIcon, resolveIconKey, avatarDataUri } from '../../utils/icons.js';
 import { renderThemeSettingsCard } from '../../utils/theme.js?v=20261205_v9';
-import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261209_v2';
+import { buildTableBlock, escapeHtml, getAdminIcon, getStatusBadge, buildSectionHighlights } from './adminTables.js?v=20261209_v3';
 import { getAllUsers } from '../../storage/userStorage.js?v=20261206_v12';
 import { getAllPartners } from '../../storage/partnerStorage.js?v=20261208_v14';
 import { getAllTracks } from '../../storage/trackStorage.js';
 import { getAllAuditLogs } from '../../storage/auditStorage.js';
-import { getAllAcademicRecords } from '../../storage/academicStorage.js?v=20261208_v4';
+import { getAllAcademicRecords, getCachedAcademicRecords } from '../../storage/academicStorage.js?v=20261208_v4';
 import { getAllTransfers } from '../../storage/transferStorage.js';
 import { getAllDtrRecords } from '../../storage/dtrStorage.js?v=20261208_v3';
 import { getAllEvaluations } from '../../storage/evaluationStorage.js?v=20261207_v24';
@@ -569,10 +569,27 @@ export function renderAdminWorkspace(currentUser, section) {
       { value: 'evaluation_grade', label: '8. Consolidated Final Grades & Evaluations (60/40)' },
       { value: 'industry_capacity', label: '9. Industry Slot Capacity & Utilization' }
     ];
-    const baseStrands = ['TVL-ICT', 'STEM', 'ABM', 'HUMSS'];
-    if (activeRepStrand && activeRepStrand !== 'all' && !baseStrands.some(s => s.toLowerCase() === activeRepStrand.toLowerCase())) {
-      baseStrands.push(activeRepStrand);
+    const academicStrandsMap = new Map();
+    const addAcadStrand = (raw) => {
+      const code = String(raw || '').trim();
+      const key = code.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (key && key !== 'all' && !academicStrandsMap.has(key)) {
+        academicStrandsMap.set(key, code);
+      }
+    };
+    const acadSectionRows = currentUser?.config?.sections?.['Academic Setup']?.table?.rows;
+    if (Array.isArray(acadSectionRows)) {
+      acadSectionRows.forEach(r => addAcadStrand(r?._academic?.strandCode || r?._academic?.strand_code || r?.[0]));
     }
+    try {
+      const cachedAcad = typeof getCachedAcademicRecords === 'function' ? getCachedAcademicRecords() : [];
+      if (Array.isArray(cachedAcad)) {
+        cachedAcad.forEach(a => addAcadStrand(a?.strandCode || a?.strand_code));
+      }
+    } catch (e) {}
+    const baseStrands = Array.from(academicStrandsMap.values()).sort((a, b) => a.localeCompare(b));
+    const normRepStrand = String(activeRepStrand || 'all').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const hasActiveStrandInAcad = normRepStrand && normRepStrand !== 'all' && academicStrandsMap.has(normRepStrand);
 
     return `
     <div class="admin-dashboard-shell">
@@ -625,8 +642,8 @@ export function renderAdminWorkspace(currentUser, section) {
                 <span class="admin-report-filter-label"><i class="fa-solid fa-graduation-cap"></i> Strand</span>
                 <div class="admin-report-select-wrap">
                   <select id="adminReportStrand" class="admin-report-control" onchange="window.adminGenerateSelectedReport && window.adminGenerateSelectedReport()">
-                    <option value="all" ${activeRepStrand.toLowerCase() === 'all' ? 'selected' : ''}>All Strands</option>
-                    ${baseStrands.map(s => `<option value="${escapeHtml(s)}" ${activeRepStrand.toLowerCase() === s.toLowerCase() ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
+                    <option value="all" ${!hasActiveStrandInAcad ? 'selected' : ''}>All Strands</option>
+                    ${baseStrands.map(s => `<option value="${escapeHtml(s)}" ${hasActiveStrandInAcad && s.toLowerCase().replace(/[^a-z0-9]/g, '') === normRepStrand ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
                   </select>
                 </div>
               </label>
