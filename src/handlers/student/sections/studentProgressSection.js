@@ -2374,34 +2374,6 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
               </section>
               ` : ''}
 
-              <section class="student-summary-card" style="grid-column: 1 / -1;">
-                <div class="section-heading-row">
-                  <h4>Official Sign-Off Blocks</h4>
-                </div>
-                <div class="details-list" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px;">
-                  <div style="text-align: center; padding: 18px; border: 1px dashed #cbd5e1; border-radius: 10px; background:#f8fafc;">
-                    <p style="font-weight: 700; margin-bottom: 4px; color:#1e293b;">Student Intern</p>
-                    <p style="font-size: 14.5px; color: #2563eb; font-weight:600; margin-bottom: 24px;">${sanitizeHTML(profileInfo.fullName || currentUser.displayName)}</p>
-                    <div style="border-top: 1px solid #94a3b8; padding-top: 6px; margin-top: 30px;">
-                      <p style="font-size: 13.5px; color: #64748b;">Learner Signature</p>
-                    </div>
-                  </div>
-                  <div style="text-align: center; padding: 18px; border: 1px dashed #cbd5e1; border-radius: 10px; background:#f8fafc;">
-                    <p style="font-weight: 700; margin-bottom: 4px; color:#1e293b;">Academic Teacher Adviser</p>
-                    <p style="font-size: 14.5px; color: #334155; font-weight:600; margin-bottom: 24px;">${sanitizeHTML(profileInfo.teacherAdviser || profileInfo.coordinator || 'Not Assigned')}</p>
-                    <div style="border-top: 1px solid #94a3b8; padding-top: 6px; margin-top: 30px;">
-                      <p style="font-size: 13.5px; color: #64748b;">Coordinator Signature</p>
-                    </div>
-                  </div>
-                  <div style="text-align: center; padding: 18px; border: 1px dashed #cbd5e1; border-radius: 10px; background:#f8fafc;">
-                    <p style="font-weight: 700; margin-bottom: 4px; color:#1e293b;">Industry Supervisor</p>
-                    <p style="font-size: 14.5px; color: #334155; font-weight:600; margin-bottom: 24px;">${sanitizeHTML(profileInfo.workplaceSupervisor || 'Not Assigned')}</p>
-                    <div style="border-top: 1px solid #94a3b8; padding-top: 6px; margin-top: 30px;">
-                      <p style="font-size: 13.5px; color: #64748b;">Supervisor Signature</p>
-                    </div>
-                  </div>
-                </div>
-              </section>
             </div>
           ` : ''}
 

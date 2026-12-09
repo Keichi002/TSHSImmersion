@@ -468,36 +468,6 @@ function renderOverviewTab(data, currentUser) {
 
       </section>
 
-      ${hasSignatures ? `
-      <!-- DepEd Official Sign-Off Blocks Card (only shown when actual signatures exist) -->
-      <section style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:22px 24px; box-shadow:0 1px 4px rgba(0,0,0,0.03);">
-        <h4 style="margin:0 0 16px 0; font-size:16px; font-weight:700; color:#0f172a;">Official DepEd Portfolio Sign-Off Blocks</h4>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:20px;">
-          
-          <div style="text-align:center; padding:16px; border:1px dashed #cbd5e1; border-radius:10px; background:#f8fafc;">
-            <span style="font-size:13px; text-transform:uppercase; color:#64748b; font-weight:700;">Student Intern</span>
-            <p style="font-size:15.5px; font-weight:700; color:#1e3a5f; margin:6px 0 24px 0;">${sanitizeHTML(studentName)}</p>
-            ${studentSig ? `<div style="font-size:13px; color:#16a34a; font-weight:700; margin-bottom:4px;"><i class="fa-solid fa-signature"></i> Signed digitally</div>` : ''}
-            <div style="border-top:1px solid #94a3b8; padding-top:6px; font-size:13.5px; color:#64748b;">Learner Signature</div>
-          </div>
-
-          <div style="text-align:center; padding:16px; border:1px dashed #cbd5e1; border-radius:10px; background:#f8fafc;">
-            <span style="font-size:13px; text-transform:uppercase; color:#64748b; font-weight:700;">Work Immersion Coordinator</span>
-            <p style="font-size:15.5px; font-weight:700; color:#1e3a5f; margin:6px 0 24px 0;">${sanitizeHTML(coordinator)}</p>
-            ${coordinatorSig ? `<div style="font-size:13px; color:#16a34a; font-weight:700; margin-bottom:4px;"><i class="fa-solid fa-signature"></i> Signed digitally</div>` : ''}
-            <div style="border-top:1px solid #94a3b8; padding-top:6px; font-size:13.5px; color:#64748b;">Coordinator Signature</div>
-          </div>
-
-          <div style="text-align:center; padding:16px; border:1px dashed #cbd5e1; border-radius:10px; background:#f8fafc;">
-            <span style="font-size:13px; text-transform:uppercase; color:#64748b; font-weight:700;">Host Industry Supervisor</span>
-            <p style="font-size:15.5px; font-weight:700; color:#1e3a5f; margin:6px 0 24px 0;">Engr. Carlos Mendoza</p>
-            ${supervisorSig ? `<div style="font-size:13px; color:#16a34a; font-weight:700; margin-bottom:4px;"><i class="fa-solid fa-signature"></i> Signed digitally</div>` : ''}
-            <div style="border-top:1px solid #94a3b8; padding-top:6px; font-size:13.5px; color:#64748b;">Industry Supervisor Signature</div>
-          </div>
-
-        </div>
-      </section>
-      ` : ''}
 
     </div>
   `;
