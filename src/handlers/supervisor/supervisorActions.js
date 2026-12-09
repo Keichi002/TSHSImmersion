@@ -14,7 +14,7 @@ import {
   getRecentActivity,
   getSupervisorKpis
 } from '../../storage/supervisorStorage.js?v=20261208_v3';
-import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261209_v1';
+import { SUPERVISOR_COMPETENCY_DOMAINS, ENDORSEMENT_OPTIONS, renderSupervisorAppraisals, renderAppraisalForm, getSupervisorEvaluationLockState } from './supervisorAppraisals.js?v=20261208_v14';
 import {
   renderSectionShell,
   renderKpiCard,
@@ -25,9 +25,9 @@ import {
   getDtrForStudent,
   getJournalsForStudent,
   getMilestonesForStudent
-} from './supervisorSections.js?v=20261209_v1';
+} from './supervisorSections.js?v=20261208_v14';
 import { supervisorState } from './supervisorState.js?v=20261207_v24';
-import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261209_v1';
+import { renderSupervisorWorkspace } from './supervisorWorkspace.js?v=20261208_v14';
 import { matchesYearFilter } from '../../utils/yearFilter.js?v=20261207_v24';
 import { getMoaSubmissions, receiveMoaSubmission } from '../../storage/moaStorage.js';
 import { getApiEndpoint } from '../../storage/apiClient.js?v=20260921_v2';
@@ -183,10 +183,20 @@ function openStudentDossier(studentId) {
         </div>
 
         <div class="supervisor-dossier-section">
-          <h5>${faIcon('book-open', 'solid')} Accomplishment Reports</h5>
+          <h5>${faIcon('book-open', 'solid')} Journal Progress</h5>
           <div class="supervisor-detail-list">
             <div><span>Total Journal Entries</span><strong>${journals.length}</strong></div>
-            <div><span>Total Milestone Reports</span><strong>${milestones.length}</strong></div>
+            <div><span>Reviewed</span><strong>${journals.filter((j) => j.status === 'reviewed').length}</strong></div>
+            <div><span>Pending Review</span><strong>${journals.filter((j) => j.status === 'pending').length}</strong></div>
+          </div>
+        </div>
+
+        <div class="supervisor-dossier-section">
+          <h5>${faIcon('file-lines', 'solid')} Milestone Reports</h5>
+          <div class="supervisor-detail-list">
+            <div><span>Total Reports</span><strong>${milestones.length}</strong></div>
+            <div><span>Approved</span><strong>${milestones.filter((m) => m.status === 'Approved').length}</strong></div>
+            <div><span>Pending Review</span><strong>${milestones.filter((m) => m.status === 'Pending Review').length}</strong></div>
           </div>
         </div>
 
@@ -893,115 +903,6 @@ window.supervisorSetJournalYear = function (yearVal) {
   window.__supervisorJournalYear = yearVal || 'all';
   supervisorState.journalYearFilter = yearVal || 'all';
   refreshSupervisorWorkspace(window.__supervisorActiveSection || 'Accomplishment Report');
-};
-
-window.supervisorFilterAccomplishments = function () {
-  const searchEl = document.getElementById('supervisorAccompSearch');
-  const yearEl = document.getElementById('supervisorJournalYear');
-  const query = String(searchEl?.value || '').trim().toLowerCase();
-  window.__supervisorAccompSearch = searchEl?.value || '';
-  const yearVal = String(yearEl?.value || window.__supervisorJournalYear || supervisorState.journalYearFilter || 'all').trim().toLowerCase();
-
-  document.querySelectorAll('#supervisorAccompTableBody tr.supervisor-accomp-row').forEach((tr) => {
-    const ry = String(tr.getAttribute('data-year') || '').toLowerCase();
-    const rt = String(tr.textContent || '').toLowerCase();
-    tr.style.display = ((!query || rt.includes(query)) && matchesYearFilter(yearVal, ry)) ? '' : 'none';
-  });
-};
-
-window.supervisorViewAccomplishmentReport = function (journalId) {
-  const journals = Array.isArray(supervisorState.journals) ? supervisorState.journals : [];
-  const j = journals.find((x) => String(x.id) === String(journalId) || String(x.dbId) === String(journalId));
-  if (!j) {
-    showToast('Accomplishment report record could not be found.', 'warning');
-    return;
-  }
-
-  const students = Array.isArray(supervisorState.students) ? supervisorState.students : [];
-  const jIdNorm = String(j.studentId || '').replace(/^st-/, '').trim().toLowerCase();
-  const jNameNorm = String(j.studentName || '').trim().toLowerCase();
-  const jUserNorm = String(j.username || '').trim().toLowerCase();
-  const stu = students.find((s) =>
-    (j.studentId && String(s.id) === String(j.studentId)) ||
-    (jIdNorm && String(s.dbId || '') === jIdNorm) ||
-    (jUserNorm && String(s.username || '').trim().toLowerCase() === jUserNorm) ||
-    (jNameNorm && String(s.name || '').trim().toLowerCase() === jNameNorm)
-  ) || null;
-
-  const studentName = j.studentName || stu?.name || 'Student';
-  const lrn = stu?.lrn || '—';
-  const company = j.companyName || stu?.hostCompany || '—';
-  const parsedDate = j.entryDate ? new Date(j.entryDate) : null;
-  const formattedDate = parsedDate && !isNaN(parsedDate.getTime())
-    ? parsedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-    : (j.entryDate || '');
-  const dayLabel = j.dayNumber ? `Day ${j.dayNumber}` : '';
-  const period = [dayLabel, formattedDate].filter(Boolean).join(' — ') || 'Daily Report';
-  const tasks = j.tasksCompleted || j.reflectiveLearning || '—';
-  const skills = j.skillsApplied || '';
-  const reflection = j.reflectiveLearning || '';
-  const remarks = j.guidanceRemarks || j.teacherRemarks || '';
-  const hours = Number(j.hoursRendered) || 0;
-  const photoLabel = Array.isArray(j.photoAttachment)
-    ? j.photoAttachment.filter(Boolean).join(', ')
-    : String(j.photoAttachment || '').trim();
-
-  openModal(`Accomplishment Report — ${sanitizeHTML(studentName)}`, `
-    <div class="teacher-accomplishment-detail-modal">
-      <div class="tad-hero">
-        <div>
-          <h4 class="tad-period-title">${sanitizeHTML(period)}</h4>
-          <div class="tad-meta-chips">
-            <span class="tad-meta-chip"><i class="fa-solid fa-user-graduate" style="color:var(--c-info, #2563eb);"></i> <strong>${sanitizeHTML(studentName)}</strong></span>
-            <span class="tad-meta-chip"><i class="fa-solid fa-id-card" style="color:var(--c-text-muted, #64748b);"></i> LRN: <strong>${sanitizeHTML(lrn)}</strong></span>
-            ${company && company !== '—' ? `<span class="tad-meta-chip"><i class="fa-solid fa-building" style="color:var(--c-text-muted, #64748b);"></i> ${sanitizeHTML(company)}</span>` : ''}
-            ${hours > 0 ? `<span class="tad-meta-chip"><i class="fa-solid fa-clock" style="color:var(--c-success, #16a34a);"></i> <strong>${sanitizeHTML(String(hours))}h</strong> rendered</span>` : ''}
-          </div>
-        </div>
-      </div>
-
-      <div class="tad-section">
-        <p class="tad-section-label"><i class="fa-solid fa-list-check" style="color:var(--c-info, #2563eb);"></i> Summary of Tasks Accomplished</p>
-        <p class="tad-section-box">${sanitizeHTML(tasks)}</p>
-      </div>
-
-      ${skills ? `
-        <div class="tad-section">
-          <p class="tad-section-label"><i class="fa-solid fa-screwdriver-wrench" style="color:#10b981;"></i> Skills Applied</p>
-          <p class="tad-section-box is-skills">${sanitizeHTML(skills)}</p>
-        </div>
-      ` : ''}
-
-      ${reflection && reflection !== tasks ? `
-        <div class="tad-section">
-          <p class="tad-section-label"><i class="fa-solid fa-lightbulb" style="color:#8b5cf6;"></i> Reflection &amp; Insights</p>
-          <p class="tad-section-box is-reflection">${sanitizeHTML(reflection)}</p>
-        </div>
-      ` : ''}
-
-      ${photoLabel ? `
-        <div class="tad-section">
-          <p class="tad-section-label"><i class="fa-solid fa-image" style="color:#2563eb;"></i> Workplace Attachment</p>
-          <div style="margin-top:4px;">
-            <button class="btn btn-secondary btn-small" type="button" onclick="window.supervisorViewPhoto('${sanitizeHTML(photoLabel)}', '${sanitizeHTML(studentName)}')">
-              ${faIcon('image', 'solid')} View Workplace Photo (${sanitizeHTML(photoLabel)})
-            </button>
-          </div>
-        </div>
-      ` : ''}
-
-      ${remarks ? `
-        <div class="tad-section">
-          <p class="tad-section-label"><i class="fa-solid fa-comment-dots" style="color:#f59e0b;"></i> Remarks</p>
-          <p class="tad-section-box is-remarks">${sanitizeHTML(remarks)}</p>
-        </div>
-      ` : ''}
-
-      <div class="tad-footer" style="justify-content:flex-end;">
-        <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
-      </div>
-    </div>
-  `);
 };
 
 window.supervisorSetEvalYear = function (yearVal) {
