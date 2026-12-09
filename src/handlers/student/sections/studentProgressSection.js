@@ -2319,41 +2319,75 @@ export function renderStudentDigitalPortfolio(ctx = {}) {
                   </div>
                 </div>
               </section>
-              <section class="student-summary-card" onclick="window.changeStudentModuleView('Requirements &amp; Documents', 'uploads')" style="cursor:pointer;" title="Click to view Pre-Immersion Documents">
-                <div class="section-heading-row">
-                  <h4>Pillar I ? Pre-Immersion Compliance</h4>
-                  <span class="student-badge ${approvedRequirements >= totalRequirements ? 'student-badge-success' : 'student-badge-warning'}">${approvedRequirements}/${totalRequirements}</span>
-                </div>
-                <p class="progress-stat">${approvedRequirements} of ${totalRequirements} approved</p>
-                <p class="muted">Mandatory pre-immersion credentials &amp; DepEd compliance forms.</p>
-              </section>
+              <div class="portfolio-pillars-grid">
+                <section class="portfolio-pillar-card" onclick="window.changeStudentModuleView('Requirements &amp; Documents', 'uploads')" title="Click to view Pre-Immersion Documents">
+                  <div class="portfolio-pillar-head">
+                    <div class="portfolio-pillar-title-wrap">
+                      <span class="portfolio-pillar-icon is-docs"><i class="fa-solid fa-file-circle-check"></i></span>
+                      <h4 class="portfolio-pillar-title">Pillar I &mdash; Pre-Immersion Compliance</h4>
+                    </div>
+                    <span class="student-badge ${approvedRequirements >= totalRequirements ? 'student-badge-success' : 'student-badge-warning'}">${approvedRequirements}/${totalRequirements}</span>
+                  </div>
+                  <div class="portfolio-pillar-stat-row">
+                    <p class="portfolio-pillar-stat">${approvedRequirements} of ${totalRequirements} approved</p>
+                  </div>
+                  <div class="portfolio-pillar-bar">
+                    <div class="portfolio-pillar-bar-fill" style="width:${Math.min(100, Math.round((approvedRequirements / Math.max(1, totalRequirements)) * 100))}%; background:#10b981;"></div>
+                  </div>
+                  <p class="portfolio-pillar-desc">Mandatory pre-immersion credentials &amp; DepEd compliance forms.</p>
+                </section>
 
-              <section class="student-summary-card" onclick="window.changeStudentModuleView('Digital Portfolio', 'dtr')" style="cursor:pointer;" title="Click to view Appendix A DTR">
-                <div class="section-heading-row">
-                  <h4>Pillar II ? Attendance &amp; Timekeeping</h4>
-                  <span class="student-badge ${progress.completedHours >= 80 ? 'student-badge-success' : 'student-badge-warning'}">${progress.completedHours}h</span>
-                </div>
-                <p class="progress-stat">${progress.completedHours} / ${progress.requiredHours} Hours</p>
-                <p class="muted">Verified DTR shift logs and GPS geolocation timestamps.</p>
-              </section>
+                <section class="portfolio-pillar-card" onclick="window.changeStudentModuleView('Digital Portfolio', 'dtr')" title="Click to view Appendix A DTR">
+                  <div class="portfolio-pillar-head">
+                    <div class="portfolio-pillar-title-wrap">
+                      <span class="portfolio-pillar-icon is-attendance"><i class="fa-solid fa-clock"></i></span>
+                      <h4 class="portfolio-pillar-title">Pillar II &mdash; Attendance &amp; Timekeeping</h4>
+                    </div>
+                    <span class="student-badge ${effectiveRenderedHours >= 80 ? 'student-badge-success' : 'student-badge-warning'}">${effectiveRenderedHours}h</span>
+                  </div>
+                  <div class="portfolio-pillar-stat-row">
+                    <p class="portfolio-pillar-stat">${effectiveRenderedHours} / ${progress.requiredHours} Hours</p>
+                  </div>
+                  <div class="portfolio-pillar-bar">
+                    <div class="portfolio-pillar-bar-fill" style="width:${Math.min(100, Math.round((effectiveRenderedHours / Math.max(1, progress.requiredHours || 80)) * 100))}%; background:${effectiveRenderedHours >= 80 ? '#10b981' : '#f59e0b'};"></div>
+                  </div>
+                  <p class="portfolio-pillar-desc">Verified DTR shift logs and GPS geolocation timestamps.</p>
+                </section>
 
-              <section class="student-summary-card" onclick="window.changeStudentModuleView('Digital Portfolio', 'accomplishments')" style="cursor:pointer;" title="Click to view Accomplishment Reports">
-                <div class="section-heading-row">
-                  <h4>Pillar III ? Journals &amp; Accomplishment Reports</h4>
-                  <span class="student-badge student-badge-info">${verifiedJournals}</span>
-                </div>
-                <p class="progress-stat">${verifiedJournals} submitted entries</p>
-                <p class="muted">Daily accomplishment logs and skills application records.</p>
-              </section>
+                <section class="portfolio-pillar-card" onclick="window.changeStudentModuleView('Digital Portfolio', 'accomplishments')" title="Click to view Daily Learning Journals">
+                  <div class="portfolio-pillar-head">
+                    <div class="portfolio-pillar-title-wrap">
+                      <span class="portfolio-pillar-icon is-journals"><i class="fa-solid fa-book-open"></i></span>
+                      <h4 class="portfolio-pillar-title">Pillar III &mdash; Daily Learning Journals</h4>
+                    </div>
+                    <span class="student-badge ${verifiedJournals >= 10 ? 'student-badge-success' : 'student-badge-info'}">${verifiedJournals}/10</span>
+                  </div>
+                  <div class="portfolio-pillar-stat-row">
+                    <p class="portfolio-pillar-stat">${verifiedJournals} submitted ${verifiedJournals === 1 ? 'entry' : 'entries'}</p>
+                  </div>
+                  <div class="portfolio-pillar-bar">
+                    <div class="portfolio-pillar-bar-fill" style="width:${Math.min(100, Math.round((verifiedJournals / 10) * 100))}%; background:${verifiedJournals >= 10 ? '#10b981' : '#3b82f6'};"></div>
+                  </div>
+                  <p class="portfolio-pillar-desc">Daily learning journal logs and skills application records.</p>
+                </section>
 
-              <section class="student-summary-card" onclick="window.changeStudentModuleView('Evaluations', 'overall')" style="cursor:pointer;" title="Click to view Performance Evaluation">
-                <div class="section-heading-row">
-                  <h4>Pillar IV ? Performance Evaluation</h4>
-                  <span class="student-badge ${liveEval.finalGrade ? 'student-badge-primary' : 'student-badge-warning'}">${liveEval.finalGrade ? `${liveEval.finalGrade}%` : 'Pending'}</span>
-                </div>
-                <p class="progress-stat">${liveEval.finalGrade ? `${Number(liveEval.finalGrade).toFixed(2)}% Final Grade` : 'Awaiting Release'}</p>
-                <p class="muted">Official DepEd 60% Supervisor and 40% Teacher evaluation.</p>
-              </section>
+                <section class="portfolio-pillar-card" onclick="window.changeStudentModuleView('Digital Portfolio', 'checklist')" title="Click to view Performance Evaluation status">
+                  <div class="portfolio-pillar-head">
+                    <div class="portfolio-pillar-title-wrap">
+                      <span class="portfolio-pillar-icon is-eval"><i class="fa-solid fa-award"></i></span>
+                      <h4 class="portfolio-pillar-title">Pillar IV &mdash; Performance Evaluation</h4>
+                    </div>
+                    <span class="student-badge ${isEvalComplete ? 'student-badge-success' : 'student-badge-warning'}">${isEvalComplete ? `${Number(liveEval.finalGrade).toFixed(2)}%` : 'Pending'}</span>
+                  </div>
+                  <div class="portfolio-pillar-stat-row">
+                    <p class="portfolio-pillar-stat">${isEvalComplete ? `${Number(liveEval.finalGrade).toFixed(2)}% Final Grade` : 'Awaiting Release'}</p>
+                  </div>
+                  <div class="portfolio-pillar-bar">
+                    <div class="portfolio-pillar-bar-fill" style="width:${isEvalComplete ? 100 : 0}%; background:#8b5cf6;"></div>
+                  </div>
+                  <p class="portfolio-pillar-desc">Official DepEd 60% Supervisor and 40% Teacher evaluation.</p>
+                </section>
+              </div>
 
               ${workplacePhotos.length > 0 ? `
               <section class="student-summary-card" style="grid-column: 1 / -1;">

@@ -17,7 +17,7 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261209_v40';
+} from './handlers/studentHandler.js?v=20261209_v41';
 
 import {
   handleTeacherAction,

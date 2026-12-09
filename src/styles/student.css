@@ -943,3 +943,150 @@
   text-align: center;
   padding: 20px 12px;
 }
+
+/* Digital Portfolio Overview — 4 Pillars 2x2 Grid */
+.portfolio-pillars-grid {
+  grid-column: 1 / -1 !important;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.portfolio-pillar-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 22px;
+  border-radius: 12px;
+  background: var(--c-surface, #ffffff);
+  border: 1px solid var(--c-border, #e2e8f0);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.portfolio-pillar-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+  border-color: var(--c-primary, #2563eb);
+}
+
+.portfolio-pillar-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.portfolio-pillar-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.portfolio-pillar-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.portfolio-pillar-icon.is-docs {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+}
+
+.portfolio-pillar-icon.is-attendance {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}
+
+.portfolio-pillar-icon.is-journals {
+  background: rgba(59, 130, 246, 0.12);
+  color: #2563eb;
+}
+
+.portfolio-pillar-icon.is-eval {
+  background: rgba(139, 92, 246, 0.12);
+  color: #7c3aed;
+}
+
+.portfolio-pillar-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--c-text, #0f172a);
+  line-height: 1.3;
+}
+
+.portfolio-pillar-stat-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.portfolio-pillar-stat {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--c-text, #0f172a);
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.portfolio-pillar-bar {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--c-border-subtle, #e2e8f0);
+  overflow: hidden;
+}
+
+.portfolio-pillar-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.portfolio-pillar-desc {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--c-text-muted, #64748b);
+  line-height: 1.45;
+}
+
+[data-theme='dark'] .portfolio-pillar-card {
+  background: var(--c-surface, #1e293b);
+  border-color: var(--c-border, #334155);
+}
+
+[data-theme='dark'] .portfolio-pillar-bar {
+  background: #334155;
+}
+
+@media (max-width: 768px) {
+  .portfolio-pillars-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .portfolio-pillar-card {
+    padding: 16px;
+  }
+
+  .portfolio-pillar-stat {
+    font-size: 18px;
+  }
+}
