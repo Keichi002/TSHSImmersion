@@ -2424,10 +2424,15 @@
 /* ==========================================================================
    Global Mobile Responsiveness Hardening (All Roles, Modals, Tables & Grids)
    ========================================================================== */
-html,
+html {
+  overflow-y: auto;
+}
+
 body {
   overflow-x: clip;
+  overflow-y: auto;
   max-width: 100%;
+  -webkit-overflow-scrolling: touch;
 }
 
 @media (max-width: 768px) {
@@ -2439,7 +2444,6 @@ body {
   .dashboard-grid,
   .admin-dashboard-shell {
     max-width: 100%;
-    overflow-x: clip;
     box-sizing: border-box;
   }
 
@@ -2612,19 +2616,14 @@ body {
 /* ==========================================================================
    Mobile Pop-Out Sidebar Drawer Polish & Compact Boxes (All Roles)
    ========================================================================== */
-body.mobile-sidebar-open {
-  overflow: hidden !important;
-  touch-action: none;
-}
-
 @media (max-width: 1024px) {
   .sidebar-overlay {
     position: fixed !important;
     inset: 0 !important;
     z-index: 1190 !important;
-    background: rgba(15, 23, 42, 0.56) !important;
-    backdrop-filter: blur(3px) !important;
-    -webkit-backdrop-filter: blur(3px) !important;
+    background: rgba(15, 23, 42, 0.58) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 
   .sidebar {
@@ -2990,5 +2989,42 @@ body.mobile-sidebar-open {
     align-items: center;
     gap: 8px;
     margin-top: 12px;
+  }
+}
+
+/* ==========================================================================
+   Mobile Scroll Performance Fix (Disable Fixed BG Repaint & Heavy Blur)
+   ========================================================================== */
+@media (max-width: 1024px) {
+  html,
+  body {
+    overflow-y: auto !important;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  html.has-active-session[data-color-theme]:not([data-color-theme='default']) body,
+  :root[data-color-theme]:not([data-color-theme='default']) .app-page,
+  html.has-active-session[data-theme='dark'][data-color-theme]:not([data-color-theme='default']) body,
+  :root[data-theme='dark'][data-color-theme]:not([data-color-theme='default']) .app-page {
+    background-attachment: scroll !important;
+  }
+
+  :root[data-color-theme]:not([data-color-theme='default']) .topbar,
+  :root[data-color-theme]:not([data-color-theme='default']) .card,
+  :root[data-color-theme]:not([data-color-theme='default']) .dashboard-card,
+  :root[data-color-theme]:not([data-color-theme='default']) .teacher-card,
+  :root[data-color-theme]:not([data-color-theme='default']) .supervisor-card,
+  :root[data-color-theme]:not([data-color-theme='default']) .admin-panel-card,
+  :root[data-color-theme]:not([data-color-theme='default']) .admin-card,
+  :root[data-color-theme]:not([data-color-theme='default']) .kpi-card,
+  :root[data-color-theme]:not([data-color-theme='default']) .module-page-header,
+  :root[data-color-theme]:not([data-color-theme='default']) .table-container,
+  :root[data-color-theme]:not([data-color-theme='default']) .teacher-table-wrap,
+  :root[data-color-theme]:not([data-color-theme='default']) .attendance-history-card,
+  :root[data-color-theme]:not([data-color-theme='default']) .documents-unified-card,
+  .sidebar-overlay {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }

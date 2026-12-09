@@ -221,6 +221,7 @@ export function navigateToSection(section) {
     section = 'Dashboard';
   }
   closeMobileSidebar();
+  try { window.scrollTo(0, 0); } catch (e) {}
   if (section === 'Digital Portfolio' && ctx.getSection() === 'Digital Portfolio') {
     const wc = document.getElementById('workspaceContent');
     if (wc && wc.children && wc.children.length > 0) {
