@@ -929,7 +929,7 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
                 </button>
               </div>
               <div class="user-input-icon-wrap">
-                <input type="password" id="userPassword" name="password" minlength="8" autocomplete="new-password" placeholder="Enter password (min 8 chars)" value="${escapeHtml(initialValues.password || '')}" required />
+                <input type="password" id="userPassword" name="newAccountPassword" minlength="8" autocomplete="new-password" readonly placeholder="Enter password (min 8 chars)" value="${escapeHtml(initialValues.password || '')}" required />
                 <i class="fa-solid fa-lock input-icon"></i>
                 <button type="button" id="btnTogglePassword" class="btn-toggle-pass" aria-label="Toggle password visibility">
                   <i class="fa-solid fa-eye"></i>
@@ -1007,8 +1007,21 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
     }
 
     if (passInput) {
-      passInput.addEventListener('input', () => {
+      const unlockPassField = () => {
+        if (passInput.hasAttribute('readonly')) {
+          passInput.removeAttribute('readonly');
+        }
+      };
+      passInput.addEventListener('pointerdown', unlockPassField);
+      passInput.addEventListener('focus', unlockPassField);
+      passInput.addEventListener('keydown', () => {
+        unlockPassField();
         passInput.dataset.userEdited = '1';
+      });
+      passInput.addEventListener('input', (ev) => {
+        if (ev && ev.isTrusted && (ev.inputType || document.activeElement === passInput)) {
+          passInput.dataset.userEdited = '1';
+        }
       });
     }
 
@@ -1134,6 +1147,7 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
 
     if (genPassBtn && passInput) {
       genPassBtn.addEventListener('click', () => {
+        passInput.removeAttribute('readonly');
         const generatedPassword = generateComplexPassword();
         passInput.value = generatedPassword;
         passInput.dataset.userEdited = '1';
@@ -1182,12 +1196,12 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
       } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
         errors.push({ field: 'email', message: 'Please enter a valid email address (e.g. user@deped.gov.ph or user@gmail.com).' });
       }
-      const passVal = String(values.password || '').trim();
+      const passVal = String(values.newAccountPassword || values.password || '').trim();
       if (!passVal) {
-        errors.push({ field: 'password', message: 'Password is required.' });
+        errors.push({ field: 'newAccountPassword', message: 'Password is required.' });
       } else {
         const pwErr = validateComplexPassword(passVal);
-        if (pwErr) errors.push({ field: 'password', message: pwErr });
+        if (pwErr) errors.push({ field: 'newAccountPassword', message: pwErr });
       }
 
       const roleLower = String(values.role || selectedRole || 'teacher').toLowerCase();
@@ -1322,7 +1336,7 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
           username: targetUsername,
           email: values.email.trim(),
           role: roleLower,
-          password: values.password.trim(),
+          password: passVal,
           status: values.status || 'active',
           companyAssignment: resolvedCompanyAssignment,
           companyAssignments: isMoaMonitorRole ? selectedMonitorCompanies : undefined,
@@ -1386,7 +1400,7 @@ const openUserForm = async (mode = 'create', initialValues = {}) => {
 
         logAction('Created account', currentUser, 'user', savedRecord?.id || null, `User: ${computedFullName} (Username: ${targetUsername})`).catch(() => {});
         closeModal();
-        showToast(`Account created! Username: "${targetUsername}" &bull; Password: ${values.password}`, 'success');
+        showToast(`Account created! Username: "${targetUsername}" &bull; Password: ${passVal}`, 'success');
         refreshAdminWorkspace();
       } catch (err) {
         if (submitBtn) {
@@ -1488,7 +1502,7 @@ const openEditUserModal = async (initialValues = {}) => {
         </button>
       </div>
 
-      <form id="adminEditUserForm" class="user-modal-form" novalidate>
+      <form id="adminEditUserForm" class="user-modal-form" novalidate autocomplete="off">
         <!-- 1. Identity Profile Card -->
         <div class="edit-user-hero-card">
           ${(initialValues.photo && (!initialValues.photo.startsWith('data:image') || initialValues.photo.length >= 100))
@@ -1564,7 +1578,7 @@ const openEditUserModal = async (initialValues = {}) => {
             <div class="user-field-group">
               <label for="editUserEmail">Email Address <span class="required-star">*</span></label>
               <div class="user-input-icon-wrap">
-                <input type="email" id="editUserEmail" name="email" placeholder="e.g. user@deped.gov.ph or user@gmail.com" value="${escapeHtml(email)}" required />
+                <input type="email" id="editUserEmail" name="email" autocomplete="off" placeholder="e.g. user@deped.gov.ph or user@gmail.com" value="${escapeHtml(email)}" required />
                 <i class="fa-solid fa-envelope input-icon"></i>
               </div>
               <span class="user-field-hint">Enter any valid email address containing @ (e.g. @deped.gov.ph, @gmail.com)</span>
@@ -1573,7 +1587,7 @@ const openEditUserModal = async (initialValues = {}) => {
             <div class="user-field-group">
               <label for="editUserUsername">Login Username <span class="required-star">*</span></label>
               <div class="user-input-icon-wrap">
-                <input type="text" id="editUserUsername" name="username" placeholder="e.g. juan.delacruz" value="${escapeHtml(username)}" required />
+                <input type="text" id="editUserUsername" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. juan.delacruz" value="${escapeHtml(username)}" required />
                 <i class="fa-solid fa-at input-icon"></i>
               </div>
               <span class="user-field-hint">Unique system username used for authentication</span>
@@ -1650,7 +1664,7 @@ const openEditUserModal = async (initialValues = {}) => {
             </div>
             <p class="edit-user-security-note">Leave this field blank to keep the user's existing login password unchanged. Enter a new password (minimum 8 characters) only if you need to reset their credentials.</p>
             <div class="user-input-icon-wrap">
-              <input type="password" id="editUserPassword" name="password" minlength="8" placeholder="Enter new password (min 8 chars) or leave blank" />
+              <input type="password" id="editUserPassword" name="resetAccountPassword" minlength="8" autocomplete="new-password" readonly placeholder="Enter new password (min 8 chars) or leave blank" value="" />
               <i class="fa-solid fa-lock input-icon"></i>
               <button type="button" id="btnEditTogglePassword" class="btn-toggle-pass" aria-label="Toggle password visibility">
                 <i class="fa-solid fa-eye"></i>
@@ -1764,6 +1778,36 @@ const openEditUserModal = async (initialValues = {}) => {
       btn.addEventListener('click', closeModal);
     });
 
+    if (passInput) {
+      passInput.value = '';
+      delete passInput.dataset.userEdited;
+      const unlockEditPassField = () => {
+        if (passInput.hasAttribute('readonly')) {
+          passInput.removeAttribute('readonly');
+        }
+      };
+      passInput.addEventListener('pointerdown', unlockEditPassField);
+      passInput.addEventListener('focus', unlockEditPassField);
+      passInput.addEventListener('keydown', () => {
+        unlockEditPassField();
+        passInput.dataset.userEdited = '1';
+      });
+      passInput.addEventListener('input', (ev) => {
+        if (ev && ev.isTrusted && (ev.inputType || document.activeElement === passInput)) {
+          passInput.dataset.userEdited = '1';
+        }
+      });
+      const clearEditPassAutofill = () => {
+        if (passInput && passInput.dataset.userEdited !== '1' && passInput.value) {
+          passInput.value = '';
+        }
+      };
+      clearEditPassAutofill();
+      setTimeout(clearEditPassAutofill, 60);
+      setTimeout(clearEditPassAutofill, 250);
+      setTimeout(clearEditPassAutofill, 600);
+    }
+
     if (togglePassBtn && passInput) {
       togglePassBtn.addEventListener('click', () => {
         const isPass = passInput.type === 'password';
@@ -1774,8 +1818,10 @@ const openEditUserModal = async (initialValues = {}) => {
 
     if (genPassBtn && passInput) {
       genPassBtn.addEventListener('click', () => {
+        passInput.removeAttribute('readonly');
         const generatedPassword = generateComplexPassword();
         passInput.value = generatedPassword;
+        passInput.dataset.userEdited = '1';
         passInput.type = 'text';
         if (togglePassBtn) togglePassBtn.innerHTML = '<i class="fa-solid fa-eye-slash"></i>';
         showToast(`Generated reset password: ${generatedPassword}`, 'info');
@@ -1938,9 +1984,12 @@ const openEditUserModal = async (initialValues = {}) => {
         }
       }
 
-      if (values.password && values.password.trim()) {
-        const pwErr = validateComplexPassword(values.password.trim());
-        if (pwErr) errors.push({ field: 'password', message: pwErr });
+      const rawResetPassword = (passInput && passInput.dataset.userEdited === '1')
+        ? String(values.resetAccountPassword || values.password || passInput.value || '').trim()
+        : '';
+      if (rawResetPassword) {
+        const pwErr = validateComplexPassword(rawResetPassword);
+        if (pwErr) errors.push({ field: 'resetAccountPassword', message: pwErr });
       }
 
       if (errors.length) {
@@ -1990,8 +2039,8 @@ const openEditUserModal = async (initialValues = {}) => {
           sectionAssignment: isTeacherAdviser ? (values.sectionAssignment || '') : '',
           track: (isTeacherAdviser || roleLower === 'student') ? (values.track || '') : ''
         };
-        if (values.password && values.password.trim()) {
-          updatePayload.password = values.password.trim();
+        if (rawResetPassword) {
+          updatePayload.password = rawResetPassword;
           updatePayload.sendCredentials = true;
         }
 
