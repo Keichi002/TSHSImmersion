@@ -620,8 +620,8 @@ window.handleStudentTimeIn = async function() {
   const shiftStartTimeStr = currentUser.shiftStartTime || currentUser.config?.sections?.Profile?.shiftStartTime || '08:00:00';
   const startParts = shiftStartTimeStr.split(':').map(Number);
   const endParts = shiftEndTimeStr.split(':').map(Number);
-  const shiftStartSec = (startParts[0] || 8) * 3600 + (startParts[1] || 0) * 60;
-  const shiftEndSec = (endParts[0] || 17) * 3600 + (endParts[1] || 0) * 60;
+  const shiftStartSec = (Number.isFinite(startParts[0]) ? startParts[0] : 8) * 3600 + (Number.isFinite(startParts[1]) ? startParts[1] : 0) * 60;
+  const shiftEndSec = (Number.isFinite(endParts[0]) ? endParts[0] : 17) * 3600 + (Number.isFinite(endParts[1]) ? endParts[1] : 0) * 60;
   const currentTimeSec = (phNow.getHours() * 3600) + (phNow.getMinutes() * 60) + phNow.getSeconds();
 
   const todayStr = (typeof getPhilippinesDateString === 'function') ? getPhilippinesDateString(phNow) : `${phNow.getFullYear()}-${String(phNow.getMonth() + 1).padStart(2, '0')}-${String(phNow.getDate()).padStart(2, '0')}`;

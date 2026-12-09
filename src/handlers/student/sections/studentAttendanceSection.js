@@ -218,9 +218,9 @@ export function renderStudentAttendance(ctx = {}) {
             const shiftEndTimeStr = currentUser.shiftEndTime || currentUser.config?.sections?.Profile?.shiftEndTime || '17:00:00';
             const shiftStartTimeStr = currentUser.shiftStartTime || currentUser.config?.sections?.Profile?.shiftStartTime || '08:00:00';
             const startParts = shiftStartTimeStr.split(':').map(Number);
-            const shiftStartSec = (startParts[0] || 8) * 3600 + (startParts[1] || 0) * 60;
+            const shiftStartSec = (Number.isFinite(startParts[0]) ? startParts[0] : 8) * 3600 + (Number.isFinite(startParts[1]) ? startParts[1] : 0) * 60;
             const endParts = shiftEndTimeStr.split(':').map(Number);
-            const shiftEndSec = (endParts[0] || 17) * 3600 + (endParts[1] || 0) * 60;
+            const shiftEndSec = (Number.isFinite(endParts[0]) ? endParts[0] : 17) * 3600 + (Number.isFinite(endParts[1]) ? endParts[1] : 0) * 60;
             const isBeforeShift = currentTimeSec < shiftStartSec;
             const isPastShiftEnd = currentTimeSec >= shiftEndSec;
 

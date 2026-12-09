@@ -132,8 +132,8 @@ async function checkStudentLateStatus() {
   const endParts = shiftEndTimeStr.split(':').map(Number);
   
   const currentTimeSec = (phNow.getHours() * 3600) + (phNow.getMinutes() * 60) + phNow.getSeconds();
-  const shiftStartSec = (timeParts[0] || 8) * 3600 + (timeParts[1] || 0) * 60;
-  const shiftEndSec = (endParts[0] || 17) * 3600 + (endParts[1] || 0) * 60;
+  const shiftStartSec = (Number.isFinite(timeParts[0]) ? timeParts[0] : 8) * 3600 + (Number.isFinite(timeParts[1]) ? timeParts[1] : 0) * 60;
+  const shiftEndSec = (Number.isFinite(endParts[0]) ? endParts[0] : 17) * 3600 + (Number.isFinite(endParts[1]) ? endParts[1] : 0) * 60;
 
   // 5. If shift out time has passed without an active shift, Time In is closed for today
   if (!studentOpenAttendance && currentTimeSec >= shiftEndSec) {
