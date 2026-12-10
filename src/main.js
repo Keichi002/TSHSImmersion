@@ -17,21 +17,21 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261210_v59';
+} from './handlers/studentHandler.js?v=20261210_v60';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase,
   clearTeacherInMemoryCache
-} from './handlers/teacherHandler.js?v=20261210_v59';
+} from './handlers/teacherHandler.js?v=20261210_v60';
 
 import {
   handleSupervisorAction,
   renderSupervisorWorkspace,
   syncSupervisorDataFromDatabase,
   bindSupervisorWorkspaceActions
-} from './handlers/supervisorHandler.js?v=20261210_v58';
+} from './handlers/supervisorHandler.js?v=20261210_v60';
 
 import {
   handleAdminAction,

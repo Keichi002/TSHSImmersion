@@ -37,7 +37,7 @@ import {
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames,
   isMonitorRoleUser
-} from '../teacherData.js?v=20261210_v59';
+} from '../teacherData.js?v=20261210_v60';
 import {
   BRIDGE_EVENTS,
   emitBridgeEvent,
@@ -48,17 +48,17 @@ import {
 import {
   collectCheckedStudents,
   openTeacherBulkDeleteStudentsModal,
-} from './teacherStudentBulkDelete.js?v=20261210_v59';
+} from './teacherStudentBulkDelete.js?v=20261210_v60';
 
 
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261210_v59';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './teacherStudentBulkCreate.js?v=20261210_v60';
 import { invalidatePartnersCache } from '../../../storage/partnerStorage.js?v=20261210_v51';
 import {
   showBulkDeployStudentsModal,
   normalizeCompanyMatchKey,
   parseCompanyAssignmentsList,
   syncMonitorSelectForCompany
-} from './teacherStudentBulkDeploy.js?v=20261210_v59';
+} from './teacherStudentBulkDeploy.js?v=20261210_v60';
 
 export function initTeacherStudentActions() {
 if (typeof window !== 'undefined') {

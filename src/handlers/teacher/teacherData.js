@@ -984,6 +984,8 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
         const isRecVerified = isEarlyLeave
           ? (teacherStatusLower === 'verified')
           : (teacherStatusLower === 'verified' || ['approved', 'excused', 'make-up completed'].includes(rawStatus.toLowerCase()));
+        const isVerifiedEarlyLeave = isEarlyLeave && teacherStatusLower === 'verified';
+        const resolvedHours = isVerifiedEarlyLeave ? 8 : Number(dbRec.hoursRendered || dbRec.hours_rendered || 0);
         const normalizedStatus = (lateReason && !isRecVerified)
           ? 'Late'
           : (isRecVerified && rawStatus.toLowerCase() === 'late' ? 'Present' : rawStatus);
@@ -996,9 +998,9 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
           date: dbRec.date || dbRec.shift_date,
           timeIn: dbRec.timeIn || dbRec.time_in,
           timeOut: dbRec.timeOut || dbRec.time_out,
-          totalDuration: dbRec.totalDuration || dbRec.total_duration,
-          hours: Number(dbRec.hoursRendered || dbRec.hours_rendered || 0),
-          hoursRendered: Number(dbRec.hoursRendered || dbRec.hours_rendered || 0),
+          totalDuration: isVerifiedEarlyLeave ? '8h 0m' : (dbRec.totalDuration || dbRec.total_duration),
+          hours: resolvedHours,
+          hoursRendered: resolvedHours,
           locationIn: dbRec.locationIn || dbRec.location_in || 'Location unavailable',
           locationOut: dbRec.locationOut || dbRec.location_out || null,
           verificationMethod: dbRec.verificationMethod || dbRec.verification_method || 'standard',

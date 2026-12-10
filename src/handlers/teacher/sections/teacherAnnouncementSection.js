@@ -14,7 +14,7 @@ import {
   getTeacherLiveNotifications,
   setTeacherNotificationReadState,
   isMonitorRoleUser
-} from '../teacherData.js?v=20261210_v59';
+} from '../teacherData.js?v=20261210_v60';
 import { renderSectionShell, renderMetricCard } from './teacherSectionHelpers.js';
 
 export function renderTeacherAnnouncements(currentUser, sectionData) {

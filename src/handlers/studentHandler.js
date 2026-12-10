@@ -4,8 +4,8 @@ import {
   openStudentInfoSheetModal,
   viewStudentInfoSheet,
   showNeedHelpModal
-} from './student/studentInfoSheet.js?v=20261210_v59';
-import { renderStudentWorkspace, isStudentJournalFormActive } from './student/studentWorkspace.js?v=20261210_v59';
+} from './student/studentInfoSheet.js?v=20261210_v60';
+import { renderStudentWorkspace, isStudentJournalFormActive } from './student/studentWorkspace.js?v=20261210_v60';
 import {
   studentState,
   resetStudentState,
@@ -13,11 +13,11 @@ import {
   saveStudentState,
   syncStudentDataFromDatabase,
   getStudentStorageKey
-} from './student/studentState.js?v=20261210_v59';
+} from './student/studentState.js?v=20261210_v60';
 import {
   checkStudentCompliance
-} from './student/studentHelpers.js?v=20261210_v54';
-import { checkStudentLateStatus } from './student/studentActions.js?v=20261210_v59';
+} from './student/studentHelpers.js?v=20261210_v60';
+import { checkStudentLateStatus } from './student/studentActions.js?v=20261210_v60';
 
 
 const STUDENT_ACTION_MAP = {

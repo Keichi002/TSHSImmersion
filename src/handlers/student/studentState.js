@@ -210,7 +210,7 @@ export async function syncStudentDataFromDatabase(currentUser, force = false) {
     const filesUrl = typeof getApiEndpoint === 'function' ? getApiEndpoint(`api/files.php?userId=${encodeURIComponent(username)}&actorUsername=${encodeURIComponent(username)}&actorRole=student&_t=${now}`) : `api/files.php?userId=${encodeURIComponent(username)}&actorUsername=${encodeURIComponent(username)}&actorRole=student&_t=${now}`;
     const profUrl = typeof getApiEndpoint === 'function' ? getApiEndpoint(`api/students.php?me=1&username=${encodeURIComponent(username)}&userId=${encodeURIComponent(user.id || '')}&actorUsername=${encodeURIComponent(username)}&actorRole=student&_t=${now}`) : `api/students.php?me=1&username=${encodeURIComponent(username)}&userId=${encodeURIComponent(user.id || '')}&actorUsername=${encodeURIComponent(username)}&actorRole=student&_t=${now}`;
 
-    const pDtr = fetch(dtrUrl).then(r => (r.ok ? r.json() : null)).then((dtrJson) => {
+    const pDtr = fetch(dtrUrl, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then((dtrJson) => {
       if (!dtrJson) return;
       const rawRecords = Array.isArray(dtrJson.data)
         ? dtrJson.data
@@ -225,6 +225,8 @@ export async function syncStudentDataFromDatabase(currentUser, force = false) {
           const sStatus = String(d.supervisorStatus || d.supervisor_status || 'pending').toLowerCase();
           const stRaw = d.status ? (d.status.charAt(0).toUpperCase() + d.status.slice(1)) : 'Present';
           const stLower = stRaw.toLowerCase();
+          const isEarlyVerified = isEarly && tStatus === 'verified';
+          const resolvedHrs = isEarlyVerified ? 8 : Number(d.hoursRendered || d.hours_rendered || d.hours || 0);
           return {
             id: d.id,
             dbId: d.id,
@@ -232,8 +234,9 @@ export async function syncStudentDataFromDatabase(currentUser, force = false) {
             shiftDate: d.shiftDate || d.shift_date || d.date,
             timeIn: d.timeIn || d.time_in,
             timeOut: d.timeOut || d.time_out,
-            hours: Number(d.hoursRendered || d.hours_rendered || d.hours || 0),
-            hoursRendered: Number(d.hoursRendered || d.hours_rendered || d.hours || 0),
+            totalDuration: isEarlyVerified ? '8h 0m' : (d.totalDuration || d.total_duration || null),
+            hours: resolvedHrs,
+            hoursRendered: resolvedHrs,
             locationIn: d.locationIn || d.location_in || 'Location unavailable',
             locationOut: d.locationOut || d.location_out || null,
             verificationMethod: d.verificationMethod || d.verification_method || 'standard',

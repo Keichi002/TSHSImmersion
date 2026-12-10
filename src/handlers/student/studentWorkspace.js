@@ -1,22 +1,22 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey, normalizeStudentJournalEntry } from './studentState.js?v=20261210_v59';
-import { getHoursFromRange, areAllRequirementsApproved, areAllRequirementsSubmitted, getCurrentImmersionDay, getDocumentSummary, resolveAttendanceShiftInfo, formatTime, getLocalDateYYYYMMDD } from './studentHelpers.js?v=20261210_v54';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey, normalizeStudentJournalEntry } from './studentState.js?v=20261210_v60';
+import { getHoursFromRange, areAllRequirementsApproved, areAllRequirementsSubmitted, getCurrentImmersionDay, getDocumentSummary, resolveAttendanceShiftInfo, formatTime, getLocalDateYYYYMMDD } from './studentHelpers.js?v=20261210_v60';
 import { sanitizeHTML, showToast } from '../../utils/security.js?v=20261209_v32';
 import { avatarDataUri } from '../../utils/icons.js?v=20260922_v1';
 import { getFilesByUser } from '../../storage/fileStorage.js?v=20260922_v1';
-import { checkStudentLateStatus } from './studentActions.js?v=20261210_v59';
+import { checkStudentLateStatus } from './studentActions.js?v=20261210_v60';
 import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20261207_v2';
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20261205_v5';
 
-import { renderStudentDashboard, renderStudentExecutiveOverview } from './sections/studentDashboardSection.js?v=20261210_v59';
-import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261210_v59';
-import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261210_v59';
-import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261210_v59';
-import { renderStudentReports } from './sections/studentJournalSection.js?v=20261210_v59';
-import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261210_v59';
-import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261210_v59';
-import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261210_v59';
-import { renderStudentSettings } from './sections/studentSettingsSection.js?v=20261210_v59';
-import { renderStudentHelp } from './sections/studentHelpSection.js?v=20261210_v59';
+import { renderStudentDashboard, renderStudentExecutiveOverview } from './sections/studentDashboardSection.js?v=20261210_v60';
+import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261210_v60';
+import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261210_v60';
+import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261210_v60';
+import { renderStudentReports } from './sections/studentJournalSection.js?v=20261210_v60';
+import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261210_v60';
+import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261210_v60';
+import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261210_v60';
+import { renderStudentSettings } from './sections/studentSettingsSection.js?v=20261210_v60';
+import { renderStudentHelp } from './sections/studentHelpSection.js?v=20261210_v60';
 
 let currentUser = window.currentUser || null;
 let currentSection = window.currentSection || 'Dashboard';

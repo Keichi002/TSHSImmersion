@@ -261,6 +261,7 @@ export async function getAllDtrRecords(force = false) {
           qParams.set('actorUsername', supUser);
         }
         qParams.set('actorRole', 'supervisor');
+        qParams.set('_t', String(Date.now()));
         const json = await apiRequest(`api/dtr.php?${qParams.toString()}`);
         if (json && json.success && Array.isArray(json.data?.records || json.data)) {
           const rawList = json.data.records || json.data;
@@ -271,6 +272,7 @@ export async function getAllDtrRecords(force = false) {
             const parsedEarlyMatch = remarksText.match(/\bEarly Leave:\s*([^|\r\n]+)/i);
             const earlyLeaveReason = (r.earlyLeaveReason || r.early_leave_reason || (parsedEarlyMatch ? parsedEarlyMatch[1].trim() : '') || '').trim();
             const earlyLeave = Boolean(r.earlyLeave || r.early_leave || earlyLeaveReason || /\bEarly Leave\b/i.test(remarksText));
+            const isVerifiedEarly = earlyLeave && String(r.teacherStatus || r.teacher_status || '').toLowerCase() === 'verified';
 
             return {
               id: r.id,
@@ -282,7 +284,7 @@ export async function getAllDtrRecords(force = false) {
               schoolYear: r.schoolYear || r.school_year || '',
               timeIn: r.timeIn || r.time_in || '—',
               timeOut: r.timeOut || r.time_out || (r.timeIn ? 'In Progress' : '—'),
-              hours: Number(r.hoursRendered ?? r.hours_rendered ?? r.hours ?? 0) || 0,
+              hours: isVerifiedEarly ? 8 : (Number(r.hoursRendered ?? r.hours_rendered ?? r.hours ?? 0) || 0),
               shiftStatus: (r.status || 'Present').charAt(0).toUpperCase() + (r.status || 'Present').slice(1).toLowerCase(),
               verificationStatus: isApproved ? 'Approved' : (isFlagged ? 'Flagged' : 'Pending'),
               earlyLeave,

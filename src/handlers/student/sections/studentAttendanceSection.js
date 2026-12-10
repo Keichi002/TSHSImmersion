@@ -1,4 +1,4 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261210_v59';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261210_v60';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,
@@ -16,7 +16,7 @@ import {
   getJournalStatusLabel,
   getJournalStats,
   getHoursFromRange
-} from '../studentHelpers.js?v=20261210_v54';
+} from '../studentHelpers.js?v=20261210_v60';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261209_v32';
 import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
@@ -24,7 +24,7 @@ import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=2026
 import { getAnnouncementsForRole, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20261210_v56';
 import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
-import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261210_v59';
+import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261210_v60';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261207_v2';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20260922_v1';
 
@@ -348,7 +348,7 @@ export function renderStudentAttendance(ctx = {}) {
                           <strong style="display:inline-flex;align-items:center;gap:5px;"><i class="fa-solid fa-person-walking-arrow-right" style="color:${isTodayEarlyVerified ? '#16a34a' : '#d97706'};"></i> Early Leave Logged</strong>
                           <span class="student-badge ${isTodayEarlyVerified ? 'student-badge-success' : 'student-badge-warning'}" style="font-size:12px;">${isTodayEarlyVerified ? 'Verified' : 'Pending Verification'}</span>
                         </div>
-                        <div style="margin-top:4px;font-size:13px;">${isTodayEarlyVerified ? 'Your early leave shift has been reviewed and verified by your coordinator.' : 'Your shift was closed early and is awaiting coordinator verification.'}</div>
+                        <div style="margin-top:4px;font-size:13px;">${isTodayEarlyVerified ? 'Your early leave shift has been reviewed and verified by your coordinator (credited as 8 hours).' : 'Your shift was closed early and is awaiting coordinator verification.'}</div>
                         ${todayEarlyReason ? `<div style="margin-top:4px;"><strong>Reason:</strong> ${sanitizeHTML(todayEarlyReason)}</div>` : ''}
                       </div>
                     ` : ''}

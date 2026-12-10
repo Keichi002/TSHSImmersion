@@ -118,6 +118,9 @@ function formatTime(value) {
 function getHoursFromRecord(record) {
   if (!record) return 0;
   if (String(record.status || '').trim().toLowerCase() === 'absent') return 0;
+  const isEarlyLeaveRec = Boolean(record.earlyLeave || record.early_leave || record.earlyLeaveReason || record.early_leave_reason || /\bearly leave\b/i.test(String(record.remarks || '')));
+  const isTeacherVerified = String(record.teacherStatus || record.teacher_status || '').trim().toLowerCase() === 'verified';
+  if (isEarlyLeaveRec && isTeacherVerified) return 8;
   if (record.hoursRendered !== undefined && record.hoursRendered !== null && !isNaN(Number(record.hoursRendered)) && Number(record.hoursRendered) > 0) {
     return Math.round(Number(record.hoursRendered) * 100) / 100;
   }
@@ -335,7 +338,7 @@ export function resolveAttendanceShiftInfo(records, openAttendance, targetDate) 
   const { tIn, tOut } = pickTimes(chosen);
   const isClockedIn = Boolean(tIn);
   const isShiftFinished = Boolean(tIn && tOut);
-  const recHours = Number(chosen.hoursRendered ?? chosen.hours_rendered ?? 0);
+  const recHours = getHoursFromRecord(chosen);
   const hrs = isShiftFinished
     ? (recHours > 0 ? Math.round(recHours * 100) / 100 : getHoursFromRange(tIn, tOut))
     : 0;

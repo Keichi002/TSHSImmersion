@@ -3,8 +3,8 @@ import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20260
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20260921_v2';
 import { isOnline } from '../../storage/connectivityMonitor.js?v=20260921_v2';
 import { saveToQueue, STORES } from '../../storage/offlineDB.js?v=20260921_v2';
-import { studentState } from './studentState.js?v=20261210_v59';
-import { getStudentRenderedHours } from './studentHelpers.js?v=20261210_v54';
+import { studentState } from './studentState.js?v=20261210_v60';
+import { getStudentRenderedHours } from './studentHelpers.js?v=20261210_v60';
 
 function showNeedHelpModal(currentUser) {
   openModal('Request Support', `
@@ -1645,7 +1645,7 @@ window.openPortfolioCompletenessModal = async function() {
 if (typeof window.downloadOfficialPortfolioPdf !== 'function') {
   window.downloadOfficialPortfolioPdf = async function(triggerBtn = null) {
     try {
-      await import('./actions/studentPortfolioActions.js?v=20261210_v59');
+      await import('./actions/studentPortfolioActions.js?v=20261210_v60');
       if (typeof window.downloadOfficialPortfolioPdf === 'function') {
         return window.downloadOfficialPortfolioPdf(triggerBtn);
       }

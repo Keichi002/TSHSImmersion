@@ -44,8 +44,8 @@ import {
   isStudentAssignedToOtherMonitor,
   getTeacherStudentRenderedHours,
   isMonitorRoleUser
-} from './teacherData.js?v=20261210_v59';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261210_v59';
+} from './teacherData.js?v=20261210_v60';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261210_v60';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261210_v51';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v36';
@@ -60,9 +60,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261210_v59';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261210_v59';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261210_v59';
+} from './actions/teacherStudentBulkDelete.js?v=20261210_v60';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261210_v60';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261210_v60';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,
@@ -1931,7 +1931,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
 
         let totalHours = [...studentShifts, ...studentAbsences]
           .filter(r => String(r.status || '').trim().toLowerCase() !== 'absent')
-          .reduce((sum, r) => sum + Number(r.hoursRendered ?? r.hours ?? 0), 0);
+          .reduce((sum, r) => sum + ((isEarlyLeaveRecord(r) && String(r.teacherStatus || r.teacher_status || '').trim().toLowerCase() === 'verified') ? 8 : Number(r.hoursRendered ?? r.hours ?? 0)), 0);
         if (totalHours === 0) {
           totalHours = getTeacherStudentRenderedHours(name, attendanceRecords, data);
         }
@@ -2161,7 +2161,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                     const isEarly = isEarlyLeaveRecord(record);
                     const earlyReason = extractEarlyLeaveReason(record);
                     const lateReason = String(record.lateReason || (!isEarly ? (record.reason || '') : '')).trim();
-                    const recHours = Number(record.hoursRendered ?? record.hours ?? 0);
+                    const recHours = (isEarly && isVerified) ? 8 : Number(record.hoursRendered ?? record.hours ?? 0);
                     const recStatusLower = String(record.status || '').trim().toLowerCase();
                     const isMakeUpOrExcused = ['excused', 'make-up duty', 'make-up completed'].includes(recStatusLower);
                     const recYear = resolveTeacherStudentSy(record.studentName, null, null, [record.schoolYear, record.date]);
@@ -2190,7 +2190,7 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
                       ? `<span class="teacher-badge success">${isEarly ? 'Early Leave (Verified)' : (isLate ? 'Present (Verified)' : (isMakeUpOrExcused && recHours > 0 ? `${sanitizeHTML(record.status || 'Verified')} (${recHours}h Credited)` : 'Verified & Credited'))}</span>`
                       : `<span class="teacher-badge warning">${isEarly && isLate ? 'Late & Early Leave – Pending' : (isEarly ? 'Early Leave – Pending' : (isLate ? 'Late – Pending' : (record.status || 'Pending')))}</span>`;
                     const thirdCol = (isLate || isEarly)
-                      ? (record.timeOut ? `Out: ${sanitizeHTML(formatAttendanceTime(record.timeOut))}` : '—')
+                      ? `${record.timeOut ? `Out: ${sanitizeHTML(formatAttendanceTime(record.timeOut))}` : '—'}${(isEarly && isVerified) ? ' <span style="font-weight:700; color:#16a34a;">(8h)</span>' : ''}`
                       : `${sanitizeHTML(record.makeUpLocation || 'School Campus')}${recHours > 0 ? ` <span style="font-weight:700; color:#2563eb;">(${recHours}h)</span>` : ''}`;
                     return `
                       <tr class="absence-review-row" data-year="${sanitizeHTML(recYear).toLowerCase()}" data-student-name="${sanitizeHTML(record.studentName || '').toLowerCase()}" ${recVisible ? '' : 'style="display:none;"'}>
@@ -6072,7 +6072,11 @@ window.openStudentAttendanceModal = function(studentName, options = {}) {
 
   let totalHours = [...studentShifts, ...studentAbsences]
     .filter(r => String(r.status || '').trim().toLowerCase() !== 'absent')
-    .reduce((acc, r) => acc + Number(r.hoursRendered ?? r.hours ?? 0), 0);
+    .reduce((acc, r) => {
+      const isEarlyRow = Boolean(r.timeIn && (r.earlyLeave || r.early_leave || r.earlyLeaveReason || /\bEarly Leave\b/i.test(String(r.remarks || ''))));
+      const isVerEarly = isEarlyRow && String(r.teacherStatus || r.teacher_status || '').trim().toLowerCase() === 'verified';
+      return acc + (isVerEarly ? 8 : Number(r.hoursRendered ?? r.hours ?? 0));
+    }, 0);
   if (totalHours === 0 && data.hours) totalHours = Number(data.hours);
   totalHours = Math.round(totalHours * 10) / 10;
   const requiredHours = 80;
@@ -6172,13 +6176,15 @@ window.openStudentAttendanceModal = function(studentName, options = {}) {
             <tbody>
               ${studentShifts.length > 0 ? studentShifts.map(record => {
                 const isActive = !record.timeOut;
-                const hoursVal = Number(record.hoursRendered || record.hours || 0);
-                const durationText = record.totalDuration || (isActive ? '<span class="text-xs text-blue-600 font-semibold" style="white-space:nowrap;">Active Shift</span>' : `${hoursVal}h 0m`);
                 const isEarlyLeave = Boolean(record.timeIn && (record.earlyLeave || record.early_leave || record.earlyLeaveReason || /\bEarly Leave\b/i.test(String(record.remarks || ''))));
                 const teacherStatusLower = String(record.teacherStatus || record.teacher_status || '').trim().toLowerCase();
                 const isRowVerified = isEarlyLeave
                   ? (teacherStatusLower === 'verified')
                   : Boolean(record.verified || teacherStatusLower === 'verified' || ['approved', 'excused', 'make-up completed'].includes(String(record.status || '').trim().toLowerCase()));
+                const hoursVal = (isEarlyLeave && isRowVerified) ? 8 : Number(record.hoursRendered || record.hours || 0);
+                const durationText = (isEarlyLeave && isRowVerified)
+                  ? '8h 0m'
+                  : (record.totalDuration || (isActive ? '<span class="text-xs text-blue-600 font-semibold" style="white-space:nowrap;">Active Shift</span>' : `${hoursVal}h 0m`));
                 const earlyLeaveReasonText = (record.earlyLeaveReason || record.early_leave_reason || (String(record.remarks || '').match(/\bEarly Leave:\s*([^|\r\n]+)/i)?.[1] || '')).trim();
                 const displayStatus = (record.status === 'Late' && !isRowVerified) ? 'Late' : (isEarlyLeave && !isRowVerified ? 'Early Leave' : 'Present');
                 const loc = formatCoordinateLocation(record.locationIn || record.location);
@@ -9286,7 +9292,7 @@ window.verifyMakeUp = function(recordId) {
         ${isEarlyLeave ? `<p style="margin:0 0 4px 0;"><strong>Time Out:</strong> ${sanitizeHTML(record.timeOut ? formatAttendanceTime(record.timeOut) : '—')} &bull; <strong>Rendered:</strong> ${sanitizeHTML(String(record.hoursRendered || record.hours || 0))}h</p>` : ''}
         <p style="margin:0 0 4px 0;"><strong>${reasonLabel}:</strong> <em>${sanitizeHTML(reasonText)}</em></p>
         ${isEarlyLeave
-          ? `<p style="margin:0;"><strong>Result:</strong> Verifying confirms this early leave log and credits the ${sanitizeHTML(String(record.hoursRendered || record.hours || 0))}h rendered.</p>`
+          ? `<p style="margin:0;"><strong>Result:</strong> Verifying confirms this early leave log and credits a full <strong>8h</strong> shift.</p>`
           : isClockedInReview
             ? `<p style="margin:0;"><strong>Result:</strong> The student clocked in, so this shift will be counted as <strong>Present</strong> once verified.</p>`
             : `<p style="margin:0;"><strong>Make-Up Duty Location:</strong> ${sanitizeHTML(makeUpLoc)}</p>`}
@@ -9346,9 +9352,11 @@ window.verifyMakeUp = function(recordId) {
           ? (form.querySelector('input[name="absenceVerifyMode"]:checked')?.value || 'makeup')
           : null;
         const isCreditedAbsence = absenceMode === 'credited';
-        const creditedHours = !isClockedInReview
-          ? (isCreditedAbsence ? Math.max(0.5, Math.min(80, parseFloat(document.getElementById('makeUpHours')?.value) || 8)) : 0)
-          : Number(record.hoursRendered ?? record.hours ?? 0);
+        const creditedHours = isEarlyLeave
+          ? 8
+          : (!isClockedInReview
+            ? (isCreditedAbsence ? Math.max(0.5, Math.min(80, parseFloat(document.getElementById('makeUpHours')?.value) || 8)) : 0)
+            : Number(record.hoursRendered ?? record.hours ?? 0));
         const resolvedStatus = isClockedInReview
           ? 'approved'
           : (isCreditedAbsence ? 'Excused' : 'Make-up Duty');
@@ -9368,7 +9376,7 @@ window.verifyMakeUp = function(recordId) {
               actorRole: activeUser.role || 'teacher',
               actorId: activeUser.id || 0
             };
-            if (!isClockedInReview) {
+            if (!isClockedInReview || isEarlyLeave) {
               patchPayload.hoursRendered = creditedHours;
             }
             const resp = await fetch(getApiEndpoint('api/dtr.php'), {
@@ -9404,17 +9412,20 @@ window.verifyMakeUp = function(recordId) {
             record.hours = creditedHours;
           }
           record.remarks = remarks;
-          if (!isClockedInReview) {
-            record.hoursRendered = creditedHours;
-            record.hours = creditedHours;
+          if (isEarlyLeave) {
+            record.hoursRendered = 8;
+            record.hours = 8;
+            record.totalDuration = '8h 0m';
+            record.earlyLeave = true;
+            record.early_leave = 1;
+            if (earlyReasonText) record.earlyLeaveReason = earlyReasonText;
           }
-          if (isEarlyLeave && earlyReasonText) record.earlyLeaveReason = earlyReasonText;
           saveAttendanceRecord(record, activeUser);
         }
 
         showToast(
           isEarlyLeave
-            ? `${studentName}'s early leave verified and hours credited.`
+            ? `${studentName}'s early leave verified — credited as 8 hours.`
             : (isClockedInReview ? `${studentName}'s late arrival verified — counted as Present.` : `Make-up hours (${creditedHours}h) for ${studentName} verified and credited.`),
           'success'
         );

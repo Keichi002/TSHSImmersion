@@ -1,4 +1,4 @@
-import { studentState, saveStudentState, loadStudentState } from '../studentState.js?v=20261210_v59';
+import { studentState, saveStudentState, loadStudentState } from '../studentState.js?v=20261210_v60';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,
@@ -19,7 +19,7 @@ import {
   checkStudentCompliance,
   getHoursFromRange,
   getStudentRenderedHours
-} from '../studentHelpers.js?v=20261210_v54';
+} from '../studentHelpers.js?v=20261210_v60';
 import { sanitizeHTML, showToast, openModal, closeModal } from '../../../utils/security.js?v=20261209_v32';
 import { openFaceAttendanceModal, openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
