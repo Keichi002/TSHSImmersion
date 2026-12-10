@@ -510,6 +510,7 @@ export async function getJournals() {
       if (supUser) qParams.set('actorUsername', supUser);
       if (supId) qParams.set('actorId', supId);
       qParams.set('actorRole', 'supervisor');
+      qParams.set('_t', String(Date.now()));
       const json = await apiRequest(`api/reports.php?${qParams.toString()}`);
       if (json && json.success && Array.isArray(json.data)) {
         const journals = json.data.map((j) => {

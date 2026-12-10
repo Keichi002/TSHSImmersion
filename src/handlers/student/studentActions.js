@@ -1445,7 +1445,8 @@ window.handleStudentJournalSubmit = async function(event) {
   }
   const liveReports = Array.isArray(studentState.reports) ? studentState.reports : (Array.isArray(studentReports) ? studentReports : []);
   const editId = studentState.journalEditId ?? studentJournalEditId;
-  const existingEntry = liveReports.find((entry) => entry && String(entry.id) !== String(editId) && entry.date === date);
+  const targetDateOnly = String(date || '').trim().slice(0, 10);
+  const existingEntry = liveReports.find((entry) => entry && String(entry.id) !== String(editId) && String(entry.date || entry.journal_date || '').trim().slice(0, 10) === targetDateOnly);
   if (existingEntry) {
     showToast('A journal entry for this date already exists. Please edit it instead of creating a duplicate.', 'warning');
     return;
@@ -1459,6 +1460,7 @@ window.handleStudentJournalSubmit = async function(event) {
     typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1
   );
 
+  const skillsLearned = document.getElementById('journalSkills')?.value.trim() || '';
   const entry = {
     id: editId || `journal-${Date.now()}`,
     date,
@@ -1469,7 +1471,9 @@ window.handleStudentJournalSubmit = async function(event) {
     hoursRendered,
     company: document.getElementById('journalCompany')?.value || currentUser.config.sections?.Profile?.company || '',
     activitySummary,
-    skillsLearned: document.getElementById('journalSkills')?.value.trim() || '',
+    tasksCompleted: activitySummary,
+    skillsLearned,
+    skillsApplied: skillsLearned,
     problemsEncountered: document.getElementById('journalProblems')?.value.trim() || '',
     solutionsApplied: document.getElementById('journalSolutions')?.value.trim() || '',
     reflection,
@@ -1501,16 +1505,22 @@ window.handleStudentJournalSubmit = async function(event) {
   };
 
   const commitSubmittedEntry = () => {
-    studentReports = liveReports.filter((item) => item && String(item.id) !== String(entry.id));
+    studentReports = liveReports.filter((item) => item && String(item.id) !== String(entry.id) && String(item.date || item.journal_date || '').trim().slice(0, 10) !== targetDateOnly);
     studentReports.unshift(entry);
     studentJournalEditId = null;
     studentJournalDraft = null;
     studentJournalView = 'management';
+    studentJournalSearch = '';
+    studentJournalDateFilter = '';
+    studentJournalPage = 1;
     studentState.reports = studentReports;
     if (typeof window !== 'undefined') window.studentReports = studentReports;
     studentState.journalEditId = null;
     studentState.journalDraft = null;
     studentState.activeJournalEntry = null;
+    studentState.journalSearch = '';
+    studentState.journalDateFilter = '';
+    studentState.journalPage = 1;
     studentState.journalView = 'management';
     if (!studentState.moduleViews) studentState.moduleViews = {};
     studentState.moduleViews['Daily Learning Journal'] = 'management';
@@ -1565,6 +1575,7 @@ window.handleStudentJournalSubmit = async function(event) {
     try {
       const resp = await fetch('api/reports.php', {
         method: 'POST',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });

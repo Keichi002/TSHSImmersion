@@ -35,7 +35,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261210_v56';
+} from '../teacherData.js?v=20261210_v58';
 import { BRIDGE_EVENTS, emitBridgeEvent } from '../../../storage/connectivityBridge.js?v=20261209_v29';
 import { findJournalById, formatJournalPeriod, openAccomplishmentDetailModal } from '../../../utils/journalView.js?v=20261209_v2';
 

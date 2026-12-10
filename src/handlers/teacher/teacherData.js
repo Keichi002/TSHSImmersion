@@ -1035,7 +1035,7 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
   }).catch(() => {});
 
   // 3. Sync Daily Journals from MySQL for this Teacher's Assigned Students
-  const pReports = fetch(getApiEndpoint(`api/reports.php${teacherQuery}`)).then(r => r.json()).then(res => {
+  const pReports = fetch(getApiEndpoint(`api/reports.php${teacherQuery}&_t=${Date.now()}`), { cache: 'no-store' }).then(r => r.json()).then(res => {
     if (res.success && Array.isArray(res.data)) {
       const scopedJournalKey = teacherUserLower ? `${JOURNALS_KEY}_${teacherUserLower}` : JOURNALS_KEY;
       const prevRaw = localStorage.getItem(scopedJournalKey) || '';

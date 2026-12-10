@@ -44,8 +44,8 @@ import {
   isStudentAssignedToOtherMonitor,
   getTeacherStudentRenderedHours,
   isMonitorRoleUser
-} from './teacherData.js?v=20261210_v56';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261210_v56';
+} from './teacherData.js?v=20261210_v58';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261210_v58';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261210_v51';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v36';
@@ -60,9 +60,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261210_v56';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261210_v56';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261210_v56';
+} from './actions/teacherStudentBulkDelete.js?v=20261210_v58';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261210_v58';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261210_v58';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,
@@ -2228,12 +2228,30 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       });
       const advisoryNameSet = new Set(allAdvisoryStudentNames.map(n => String(n).toLowerCase().trim()));
       const advisoryUserSet = new Set();
+      const addAdvUser = (val) => { const clean = String(val || '').toLowerCase().trim(); if (clean) advisoryUserSet.add(clean); };
       allAdvisoryStudentNames.forEach(name => {
         const p = studentProfiles[name]?.profile || {};
-        if (p.username) advisoryUserSet.add(String(p.username).toLowerCase().trim());
-        const paUser = studentProfiles[name]?.portalAccount?.username;
-        if (paUser) advisoryUserSet.add(String(paUser).toLowerCase().trim());
+        addAdvUser(p.username);
+        addAdvUser(p.portal_username);
+        addAdvUser(p.portalUsername);
+        addAdvUser(p.email);
+        addAdvUser(studentProfiles[name]?.portalAccount?.username);
       });
+      if (Array.isArray(window.__teacherLiveStudents)) {
+        window.__teacherLiveStudents.forEach(s => {
+          const fn = String(s?.full_name || s?.fullName || '').toLowerCase().trim();
+          const sTId = Number(s?.teacher_id || s?.teacherId || 0);
+          const sTUser = String(s?.teacher_username || s?.teacherUsername || '').toLowerCase().trim();
+          const matchesTeacher = (sTUser && curTeacherUserLower && sTUser === curTeacherUserLower) || (sTId > 0 && curTeacherId > 0 && sTId === curTeacherId);
+          if ((fn && advisoryNameSet.has(fn)) || (!isMonitorUser(currentUser) && matchesTeacher)) {
+            if (fn) advisoryNameSet.add(fn);
+            addAdvUser(s?.username);
+            addAdvUser(s?.portal_username);
+            addAdvUser(s?.portalUsername);
+            addAdvUser(s?.email);
+          }
+        });
+      }
       const journals = getTeacherJournals(currentUser).filter(j => {
         const sName = String(j.studentName || '').toLowerCase().trim();
         const uName = String(j.username || '').toLowerCase().trim();
@@ -2485,13 +2503,48 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         ? getTeacherMonitoringStudentNames(currentUser)
         : getTeacherAdvisoryStudentsWithAccounts(currentUser).filter(name => !isStudentAssignedToOtherMonitor(studentProfiles[name]?.profile || {}, currentUser));
       const advisoryNameSet = new Set(advisoryStudentNames.map(n => String(n).toLowerCase().trim()));
-      const isAdvisoryStudent = (name) => Boolean(name && !isDummyStudent(null, name) && advisoryNameSet.has(String(name).toLowerCase().trim()));
+      const advisoryUserSet = new Set();
+      const userToProfileName = {};
+      const addAdvisoryUser = (val, profName = '') => {
+        const clean = String(val || '').toLowerCase().trim();
+        if (clean) {
+          advisoryUserSet.add(clean);
+          if (profName && !userToProfileName[clean]) userToProfileName[clean] = profName;
+        }
+      };
+      advisoryStudentNames.forEach(name => {
+        const p = studentProfiles[name]?.profile || {};
+        addAdvisoryUser(p.username, name);
+        addAdvisoryUser(p.portal_username, name);
+        addAdvisoryUser(p.portalUsername, name);
+        addAdvisoryUser(p.email, name);
+        addAdvisoryUser(studentProfiles[name]?.portalAccount?.username, name);
+      });
+      if (Array.isArray(window.__teacherLiveStudents)) {
+        window.__teacherLiveStudents.forEach(s => {
+          const fn = String(s?.full_name || s?.fullName || '').trim();
+          const fnLower = fn.toLowerCase();
+          if (fnLower && advisoryNameSet.has(fnLower)) {
+            addAdvisoryUser(s?.username, fn);
+            addAdvisoryUser(s?.portal_username, fn);
+            addAdvisoryUser(s?.portalUsername, fn);
+            addAdvisoryUser(s?.email, fn);
+          }
+        });
+      }
+      const isAdvisoryJournal = (item) => {
+        if (!item || isDummyStudent(item.username, item.studentName)) return false;
+        const n = String(item.studentName || '').toLowerCase().trim();
+        const u = String(item.username || '').toLowerCase().trim();
+        return Boolean((n && advisoryNameSet.has(n)) || (u && advisoryUserSet.has(u)));
+      };
 
-      const storedReports = getTeacherAccomplishments().filter(r => isAdvisoryStudent(r.studentName));
-      const journalReports = getTeacherJournals()
-        .filter(j => isAdvisoryStudent(j.studentName))
+      const storedReports = getTeacherAccomplishments().filter(r => isAdvisoryJournal(r));
+      const journalReports = getTeacherJournals(currentUser)
+        .filter(j => isAdvisoryJournal(j))
         .map(j => {
-          const prof = studentProfiles[j.studentName]?.profile || {};
+          const resolvedName = (j.studentName && studentProfiles[j.studentName]) ? j.studentName : (userToProfileName[String(j.username || '').toLowerCase().trim()] || j.studentName);
+          const prof = studentProfiles[resolvedName]?.profile || studentProfiles[j.studentName]?.profile || {};
           const dayLabel = j.dayNumber ? `Day ${j.dayNumber}` : '';
           const dateLabel = j.date ? formatAttendanceDate(j.date) : '';
           const period = [dayLabel, dateLabel].filter(Boolean).join(' — ') || 'Daily Learning Journal';
@@ -2499,19 +2552,29 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
             id: `journal-${j.id}`,
             journalId: j.id,
             fromJournal: true,
-            studentName: j.studentName,
+            studentName: j.studentName || resolvedName,
             lrn: prof.lrn || '—',
             period,
-            tasks: j.tasksCompleted || j.reflection || '—',
+            tasks: j.tasksCompleted || j.activitySummary || j.reflection || '—',
             skillsApplied: j.skillsApplied || '',
             reflection: j.reflection || '',
             version: 'v1',
             status: j.status || 'pending',
-            schoolYear: resolveTeacherStudentSy(j.studentName, null, prof, [j.schoolYear, j.date]),
+            schoolYear: resolveTeacherStudentSy(resolvedName, null, prof, [j.schoolYear, j.date]),
             remarks: j.supervisorRemarks || ''
           };
         });
-      const reports = storedReports.length > 0 ? storedReports : journalReports;
+      const seenReportKeys = new Set();
+      const reports = [];
+      [...journalReports, ...storedReports].forEach(item => {
+        if (!item) return;
+        const idKey = item.id != null ? `id:${String(item.id).toLowerCase()}` : '';
+        const namePeriodKey = `${String(item.studentName || '').toLowerCase().trim()}|${String(item.period || '').toLowerCase().trim()}`;
+        if ((idKey && seenReportKeys.has(idKey)) || (namePeriodKey !== '|' && seenReportKeys.has(namePeriodKey))) return;
+        if (idKey) seenReportKeys.add(idKey);
+        if (namePeriodKey !== '|') seenReportKeys.add(namePeriodKey);
+        reports.push(item);
+      });
       window.__teacherDisplayedAccomplishments = reports;
       if (typeof window !== 'undefined') {
         window.filterTeacherAccomplishments = function() {

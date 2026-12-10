@@ -35,7 +35,7 @@ import {
   getTeacherLiveNotifications,
   syncTeacherDataFromDatabase,
   getTeacherAdvisoryStudentNames
-} from '../teacherData.js?v=20261210_v56';
+} from '../teacherData.js?v=20261210_v58';
 
 const TEACHER_EVAL_CRITERIA_A = [
   { key: 'nature_of_business', label: 'Nature of the business', desc: 'Written narrative of industry profile' },
