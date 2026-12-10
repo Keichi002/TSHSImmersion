@@ -1,4 +1,4 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261209_v1';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261210_v59';
 import { getApiEndpoint } from '../../../storage/apiClient.js?v=20260921_v2';
 import {
   STUDENT_DOCUMENTS,
@@ -25,9 +25,9 @@ import { faIcon, avatarDataUri } from '../../../utils/icons.js?v=20260922_v1';
 import { createFileUploadHTML } from '../../../components/fileUpload.js?v=20260922_v1';
 import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=20260922_v1';
 import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAttendanceStorage.js?v=20260922_v1';
-import '../actions/studentPortfolioActions.js?v=20261210_v56';
+import '../actions/studentPortfolioActions.js?v=20261210_v59';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
-import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261210_v56';
+import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261210_v59';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261205_v5';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20261205_v5';
 

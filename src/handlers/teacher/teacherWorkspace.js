@@ -44,8 +44,8 @@ import {
   isStudentAssignedToOtherMonitor,
   getTeacherStudentRenderedHours,
   isMonitorRoleUser
-} from './teacherData.js?v=20261210_v58';
-import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261210_v58';
+} from './teacherData.js?v=20261210_v59';
+import { renderTeacherPortfolioSection, renderTeacherActivityBankSection } from './teacherPortfolio.js?v=20261210_v59';
 import { getAllPartners, createPartner, updatePartner, normalizeMoaStatusCode, isPartnerMoaExpired, computeAutoMoaStatus } from '../../storage/partnerStorage.js?v=20261210_v51';
 import { getMoaSubmissions, sendMoaSubmission } from '../../storage/moaStorage.js';
 import { renderUnifiedProfilePage } from '../../components/profileEditor.js?v=20261209_v36';
@@ -60,9 +60,9 @@ import {
   toggleStudentCheckboxGroup,
   updateStudentSelectionUI,
   openTeacherBulkDeleteStudentsModal
-} from './actions/teacherStudentBulkDelete.js?v=20261210_v58';
-import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261210_v58';
-import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261210_v58';
+} from './actions/teacherStudentBulkDelete.js?v=20261210_v59';
+import { showBulkCreateStudentAccountsModal, cacheImportedRosterStudents } from './actions/teacherStudentBulkCreate.js?v=20261210_v59';
+import { showBulkDeployStudentsModal } from './actions/teacherStudentBulkDeploy.js?v=20261210_v59';
 import {
   collectSchoolYearOptions,
   resolveRecordSchoolYear,
@@ -1833,11 +1833,6 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
       };
       const absenceRecords = attendanceRecords.filter(r => isAbsenceRecord(r) && !isDummyStudent(r.username, r.studentName));
       const shiftLogs = attendanceRecords.filter(r => !isAbsenceRecord(r) && !isDummyStudent(r.username, r.studentName));
-      const isVerifiedRecord = (r) => Boolean(
-        r.verified ||
-        String(r.teacherStatus || '').toLowerCase() === 'verified' ||
-        ['approved', 'excused', 'make-up completed'].includes(String(r.status || '').trim().toLowerCase())
-      );
       // Late arrivals are NOT absences: they clocked in. They are listed for review only so the
       // teacher can verify the late reason; once verified they count as Present.
       const isLateArrival = (r) => Boolean(r.timeIn) && (String(r.status || '').trim().toLowerCase() === 'late' || Boolean(r.lateReason));
@@ -1848,6 +1843,17 @@ export function renderTeacherWorkspace(currentUser, currentSection) {
         return m ? m[1].trim() : '';
       };
       const isEarlyLeaveRecord = (r) => Boolean(r && r.timeIn && (r.earlyLeave || r.early_leave || r.earlyLeaveReason || /\bEarly Leave\b/i.test(String(r.remarks || ''))));
+      const isVerifiedRecord = (r) => {
+        const tStatus = String(r?.teacherStatus || r?.teacher_status || '').trim().toLowerCase();
+        if (isEarlyLeaveRecord(r)) {
+          return tStatus === 'verified';
+        }
+        return Boolean(
+          r?.verified ||
+          tStatus === 'verified' ||
+          ['approved', 'excused', 'make-up completed'].includes(String(r?.status || '').trim().toLowerCase())
+        );
+      };
       const reviewRecords = attendanceRecords
         .filter(r => (isAbsenceRecord(r) || isLateArrival(r) || isEarlyLeaveRecord(r)) && !isDummyStudent(r.username, r.studentName))
         .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
@@ -6168,8 +6174,11 @@ window.openStudentAttendanceModal = function(studentName, options = {}) {
                 const isActive = !record.timeOut;
                 const hoursVal = Number(record.hoursRendered || record.hours || 0);
                 const durationText = record.totalDuration || (isActive ? '<span class="text-xs text-blue-600 font-semibold" style="white-space:nowrap;">Active Shift</span>' : `${hoursVal}h 0m`);
-                const isRowVerified = Boolean(record.verified || String(record.teacherStatus || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(String(record.status || '').trim().toLowerCase()));
                 const isEarlyLeave = Boolean(record.timeIn && (record.earlyLeave || record.early_leave || record.earlyLeaveReason || /\bEarly Leave\b/i.test(String(record.remarks || ''))));
+                const teacherStatusLower = String(record.teacherStatus || record.teacher_status || '').trim().toLowerCase();
+                const isRowVerified = isEarlyLeave
+                  ? (teacherStatusLower === 'verified')
+                  : Boolean(record.verified || teacherStatusLower === 'verified' || ['approved', 'excused', 'make-up completed'].includes(String(record.status || '').trim().toLowerCase()));
                 const earlyLeaveReasonText = (record.earlyLeaveReason || record.early_leave_reason || (String(record.remarks || '').match(/\bEarly Leave:\s*([^|\r\n]+)/i)?.[1] || '')).trim();
                 const displayStatus = (record.status === 'Late' && !isRowVerified) ? 'Late' : (isEarlyLeave && !isRowVerified ? 'Early Leave' : 'Present');
                 const loc = formatCoordinateLocation(record.locationIn || record.location);

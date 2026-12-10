@@ -17,14 +17,14 @@ import {
   loadStudentState,
   saveStudentState,
   syncStudentDataFromDatabase
-} from './handlers/studentHandler.js?v=20261210_v58';
+} from './handlers/studentHandler.js?v=20261210_v59';
 
 import {
   handleTeacherAction,
   renderTeacherWorkspace,
   syncTeacherDataFromDatabase,
   clearTeacherInMemoryCache
-} from './handlers/teacherHandler.js?v=20261210_v58';
+} from './handlers/teacherHandler.js?v=20261210_v59';
 
 import {
   handleSupervisorAction,

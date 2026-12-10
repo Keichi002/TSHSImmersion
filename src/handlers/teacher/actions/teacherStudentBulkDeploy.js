@@ -1,6 +1,6 @@
 import { openModal, closeModal, sanitizeHTML, showToast } from '../../../utils/security.js?v=20261209_v32';
 import { studentProfiles } from '../../../data/profiles.js?v=20260921_v2';
-import { getTeacherAdvisoryStudentNames, isDummyStudent, syncTeacherDataFromDatabase } from '../teacherData.js?v=20261210_v58';
+import { getTeacherAdvisoryStudentNames, isDummyStudent, syncTeacherDataFromDatabase } from '../teacherData.js?v=20261210_v59';
 import { getAllPartners, invalidatePartnersCache } from '../../../storage/partnerStorage.js?v=20261210_v51';
 
 let cachedPartnersList = [];

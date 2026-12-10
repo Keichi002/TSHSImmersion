@@ -216,27 +216,42 @@ export async function syncStudentDataFromDatabase(currentUser, force = false) {
         ? dtrJson.data
         : (Array.isArray(dtrJson.data?.records) ? dtrJson.data.records : null);
       if (dtrJson.success && Array.isArray(rawRecords)) {
-        studentState.attendanceRecords = rawRecords.map(d => ({
-          id: d.id,
-          dbId: d.id,
-          date: d.date || d.shiftDate || d.shift_date,
-          timeIn: d.timeIn || d.time_in,
-          timeOut: d.timeOut || d.time_out,
-          hours: Number(d.hoursRendered || d.hours_rendered || d.hours || 0),
-          hoursRendered: Number(d.hoursRendered || d.hours_rendered || d.hours || 0),
-          locationIn: d.locationIn || d.location_in || 'Location unavailable',
-          locationOut: d.locationOut || d.location_out || null,
-          verificationMethod: d.verificationMethod || d.verification_method || 'standard',
-          status: d.status ? (d.status.charAt(0).toUpperCase() + d.status.slice(1)) : 'Present',
-          lateReason: d.lateReason || d.late_reason || null,
-          reason: d.lateReason || d.late_reason || null,
-          earlyLeave: Boolean(d.earlyLeave || d.early_leave),
-          earlyLeaveReason: d.earlyLeaveReason || d.early_leave_reason || null,
-          remarks: d.remarks || '',
-          teacherStatus: d.teacherStatus || d.teacher_status || 'pending',
-          supervisorStatus: d.supervisorStatus || d.supervisor_status || 'pending',
-          verified: d.teacherStatus === 'verified' || d.supervisorStatus === 'approved' || String(d.status || '').toLowerCase() === 'approved'
-        }));
+        studentState.attendanceRecords = rawRecords.map(d => {
+          const remarksText = String(d.remarks || '');
+          const parsedEarlyMatch = remarksText.match(/\bEarly Leave:\s*([^|\r\n]+)/i);
+          const earlyLeaveReason = String(d.earlyLeaveReason || d.early_leave_reason || (parsedEarlyMatch ? parsedEarlyMatch[1].trim() : '') || '').trim() || null;
+          const isEarly = Boolean(d.earlyLeave || d.early_leave || earlyLeaveReason || /\bEarly Leave\b/i.test(remarksText));
+          const tStatus = String(d.teacherStatus || d.teacher_status || 'pending').toLowerCase();
+          const sStatus = String(d.supervisorStatus || d.supervisor_status || 'pending').toLowerCase();
+          const stRaw = d.status ? (d.status.charAt(0).toUpperCase() + d.status.slice(1)) : 'Present';
+          const stLower = stRaw.toLowerCase();
+          return {
+            id: d.id,
+            dbId: d.id,
+            date: d.date || d.shiftDate || d.shift_date,
+            shiftDate: d.shiftDate || d.shift_date || d.date,
+            timeIn: d.timeIn || d.time_in,
+            timeOut: d.timeOut || d.time_out,
+            hours: Number(d.hoursRendered || d.hours_rendered || d.hours || 0),
+            hoursRendered: Number(d.hoursRendered || d.hours_rendered || d.hours || 0),
+            locationIn: d.locationIn || d.location_in || 'Location unavailable',
+            locationOut: d.locationOut || d.location_out || null,
+            verificationMethod: d.verificationMethod || d.verification_method || 'standard',
+            status: stRaw,
+            lateReason: d.lateReason || d.late_reason || null,
+            reason: d.lateReason || d.late_reason || null,
+            earlyLeave: isEarly,
+            early_leave: isEarly ? 1 : 0,
+            earlyLeaveReason,
+            early_leave_reason: earlyLeaveReason,
+            remarks: remarksText,
+            teacherStatus: d.teacherStatus || d.teacher_status || 'pending',
+            supervisorStatus: d.supervisorStatus || d.supervisor_status || 'pending',
+            verified: isEarly
+              ? (tStatus === 'verified')
+              : (tStatus === 'verified' || sStatus === 'approved' || stLower === 'approved')
+          };
+        });
         saveStudentState(user);
 
         const todayStr = (typeof window.getPhilippinesDateString === 'function')

@@ -1,5 +1,5 @@
 import { logAction } from '../../storage/auditStorage.js';
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey, normalizeStudentJournalEntry } from './studentState.js?v=20261209_v1';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey, normalizeStudentJournalEntry } from './studentState.js?v=20261210_v59';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,
@@ -744,7 +744,7 @@ window.handleStudentTimeIn = async function() {
         status: isLateWithReason ? 'Late' : 'Present',
         reason: window.__studentSubmittedLateReason || null,
         lateReason: window.__studentSubmittedLateReason || null,
-        verified: true,
+        verified: false,
         teacherStatus: 'pending',
         supervisorStatus: 'pending'
       };
@@ -961,6 +961,7 @@ async function completeStudentTimeOut({
   try {
     const res = await fetch('api/dtr.php', {
       method: 'POST',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'timeout',
@@ -1015,6 +1016,18 @@ async function completeStudentTimeOut({
     }
     if (json?.data?.status) {
       completedAttendance.status = json.data.status;
+    }
+    if (completedAttendance.earlyLeave) {
+      completedAttendance.teacherStatus = 'pending';
+      completedAttendance.supervisorStatus = 'pending';
+      completedAttendance.verified = false;
+    } else {
+      if (json?.data?.teacherStatus) completedAttendance.teacherStatus = json.data.teacherStatus;
+      if (json?.data?.supervisorStatus) completedAttendance.supervisorStatus = json.data.supervisorStatus;
+      completedAttendance.verified = Boolean(
+        json?.data?.verified ||
+        String(completedAttendance.teacherStatus || '').toLowerCase() === 'verified'
+      );
     }
   } catch (e) {
     console.error('[completeStudentTimeOut] Network error:', e);

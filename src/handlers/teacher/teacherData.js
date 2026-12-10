@@ -960,7 +960,7 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
   }).catch(() => {});
 
   // 2. Sync DTR Records from MySQL for this Teacher's / Monitor's Assigned Students
-  const pDtr = fetch(getApiEndpoint(`api/dtr.php${teacherQuery}`)).then(r => r.json()).then(res => {
+  const pDtr = fetch(getApiEndpoint(`api/dtr.php${teacherQuery}&_t=${Date.now()}`), { cache: 'no-store' }).then(r => r.json()).then(res => {
     const dtrRows = Array.isArray(res?.data) ? res.data : (Array.isArray(res?.data?.records) ? res.data.records : null);
     if (res?.success && Array.isArray(dtrRows)) {
       const scopedStorageKey = teacherUser ? `${ATTENDANCE_RECORDS_KEY}_${teacherUser}` : '';
@@ -980,7 +980,10 @@ export function syncTeacherDataFromDatabase(currentUser, force = false) {
         const parsedEarlyMatch = remarksText.match(/\bEarly Leave:\s*([^|\r\n]+)/i);
         const earlyLeaveReason = (dbRec.earlyLeaveReason || dbRec.early_leave_reason || (parsedEarlyMatch ? parsedEarlyMatch[1].trim() : '') || '').trim() || null;
         const isEarlyLeave = Boolean(dbRec.earlyLeave || dbRec.early_leave || earlyLeaveReason || /\bEarly Leave\b/i.test(remarksText));
-        const isRecVerified = String(dbRec.teacherStatus || dbRec.teacher_status || '').toLowerCase() === 'verified' || ['approved', 'excused', 'make-up completed'].includes(rawStatus.toLowerCase());
+        const teacherStatusLower = String(dbRec.teacherStatus || dbRec.teacher_status || '').toLowerCase();
+        const isRecVerified = isEarlyLeave
+          ? (teacherStatusLower === 'verified')
+          : (teacherStatusLower === 'verified' || ['approved', 'excused', 'make-up completed'].includes(rawStatus.toLowerCase()));
         const normalizedStatus = (lateReason && !isRecVerified)
           ? 'Late'
           : (isRecVerified && rawStatus.toLowerCase() === 'late' ? 'Present' : rawStatus);

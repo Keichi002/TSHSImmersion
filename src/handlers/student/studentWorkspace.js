@@ -1,22 +1,22 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey, normalizeStudentJournalEntry } from './studentState.js?v=20261209_v1';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey, normalizeStudentJournalEntry } from './studentState.js?v=20261210_v59';
 import { getHoursFromRange, areAllRequirementsApproved, areAllRequirementsSubmitted, getCurrentImmersionDay, getDocumentSummary, resolveAttendanceShiftInfo, formatTime, getLocalDateYYYYMMDD } from './studentHelpers.js?v=20261210_v54';
 import { sanitizeHTML, showToast } from '../../utils/security.js?v=20261209_v32';
 import { avatarDataUri } from '../../utils/icons.js?v=20260922_v1';
 import { getFilesByUser } from '../../storage/fileStorage.js?v=20260922_v1';
-import { checkStudentLateStatus } from './studentActions.js?v=20261210_v58';
+import { checkStudentLateStatus } from './studentActions.js?v=20261210_v59';
 import { openFaceRegistrationModal } from '../../components/faceModal.js?v=20261207_v2';
 import { getStudentFaceInfo } from '../../utils/faceRecognition.js?v=20261205_v5';
 
-import { renderStudentDashboard, renderStudentExecutiveOverview } from './sections/studentDashboardSection.js?v=20261210_v56';
-import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261210_v56';
-import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261210_v56';
-import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261210_v56';
-import { renderStudentReports } from './sections/studentJournalSection.js?v=20261210_v57';
-import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261210_v56';
-import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261210_v56';
-import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261210_v56';
-import { renderStudentSettings } from './sections/studentSettingsSection.js?v=20261210_v56';
-import { renderStudentHelp } from './sections/studentHelpSection.js?v=20261210_v52';
+import { renderStudentDashboard, renderStudentExecutiveOverview } from './sections/studentDashboardSection.js?v=20261210_v59';
+import { renderStudentProfile } from './sections/studentProfileSection.js?v=20261210_v59';
+import { renderStudentDocuments } from './sections/studentDocumentSection.js?v=20261210_v59';
+import { renderStudentAttendance } from './sections/studentAttendanceSection.js?v=20261210_v59';
+import { renderStudentReports } from './sections/studentJournalSection.js?v=20261210_v59';
+import { renderStudentProgress, renderStudentDigitalPortfolio } from './sections/studentProgressSection.js?v=20261210_v59';
+import { renderStudentEvaluations, renderStudentCertificate } from './sections/studentEvaluationSection.js?v=20261210_v59';
+import { renderStudentAnnouncements, renderStudentNotifications } from './sections/studentAnnouncementSection.js?v=20261210_v59';
+import { renderStudentSettings } from './sections/studentSettingsSection.js?v=20261210_v59';
+import { renderStudentHelp } from './sections/studentHelpSection.js?v=20261210_v59';
 
 let currentUser = window.currentUser || null;
 let currentSection = window.currentSection || 'Dashboard';
@@ -255,34 +255,47 @@ function renderStudentWorkspace(user = null, sec = null, shouldFetch = false) {
           }
         }
         if (Array.isArray(dtrRes.data?.records)) {
-          studentState.attendanceRecords = dtrRes.data.records.map(r => ({
-            id: r.id,
-            date: r.date || r.shiftDate,
-            shiftDate: r.shiftDate || r.date,
-            timeIn: r.timeIn,
-            timeOut: r.timeOut,
-            amTimeIn: r.amTimeIn || null,
-            amTimeOut: r.amTimeOut || null,
-            pmTimeIn: r.pmTimeIn || null,
-            pmTimeOut: r.pmTimeOut || null,
-            hoursRendered: Number(r.hoursRendered) || 0,
-            locationIn: r.locationIn,
-            locationOut: r.locationOut,
-            status: r.status,
-            teacherStatus: r.teacherStatus,
-            supervisorStatus: r.supervisorStatus || r.supervisor_status || 'pending',
-            verified: Boolean(r.verified || String(r.teacherStatus || '').toLowerCase() === 'verified' || String(r.supervisorStatus || '').toLowerCase() === 'approved' || String(r.status || '').toLowerCase() === 'approved'),
-            lateReason: r.lateReason || r.late_reason || r.reason || '',
-            late_reason: r.lateReason || r.late_reason || r.reason || '',
-            reason: r.lateReason || r.late_reason || r.reason || '',
-            earlyLeave: Boolean(r.earlyLeave || r.early_leave),
-            earlyLeaveReason: r.earlyLeaveReason || r.early_leave_reason || '',
-            timeoutReason: r.timeoutReason || r.timeout_reason || '',
-            timeout_reason: r.timeoutReason || r.timeout_reason || '',
-            isAutoTimedOut: !!r.isAutoTimedOut,
-            needsTimeoutReason: !!r.needsTimeoutReason,
-            remarks: r.remarks || ''
-          }));
+          studentState.attendanceRecords = dtrRes.data.records.map(r => {
+            const remarksText = String(r.remarks || '');
+            const parsedEarlyMatch = remarksText.match(/\bEarly Leave:\s*([^|\r\n]+)/i);
+            const earlyLeaveReason = String(r.earlyLeaveReason || r.early_leave_reason || (parsedEarlyMatch ? parsedEarlyMatch[1].trim() : '') || '').trim();
+            const isEarly = Boolean(r.earlyLeave || r.early_leave || earlyLeaveReason || /\bearly leave\b/i.test(remarksText));
+            const tStatus = String(r.teacherStatus || r.teacher_status || '').toLowerCase();
+            const sStatus = String(r.supervisorStatus || r.supervisor_status || '').toLowerCase();
+            const stLower = String(r.status || '').toLowerCase();
+            return {
+              id: r.id,
+              date: r.date || r.shiftDate,
+              shiftDate: r.shiftDate || r.date,
+              timeIn: r.timeIn,
+              timeOut: r.timeOut,
+              amTimeIn: r.amTimeIn || null,
+              amTimeOut: r.amTimeOut || null,
+              pmTimeIn: r.pmTimeIn || null,
+              pmTimeOut: r.pmTimeOut || null,
+              hoursRendered: Number(r.hoursRendered) || 0,
+              locationIn: r.locationIn,
+              locationOut: r.locationOut,
+              status: r.status,
+              teacherStatus: r.teacherStatus,
+              supervisorStatus: r.supervisorStatus || r.supervisor_status || 'pending',
+              verified: isEarly
+                ? (tStatus === 'verified')
+                : Boolean(r.verified || tStatus === 'verified' || sStatus === 'approved' || stLower === 'approved'),
+              lateReason: r.lateReason || r.late_reason || r.reason || '',
+              late_reason: r.lateReason || r.late_reason || r.reason || '',
+              reason: r.lateReason || r.late_reason || r.reason || '',
+              earlyLeave: isEarly,
+              early_leave: isEarly ? 1 : 0,
+              earlyLeaveReason,
+              early_leave_reason: earlyLeaveReason,
+              timeoutReason: r.timeoutReason || r.timeout_reason || '',
+              timeout_reason: r.timeoutReason || r.timeout_reason || '',
+              isAutoTimedOut: !!r.isAutoTimedOut,
+              needsTimeoutReason: !!r.needsTimeoutReason,
+              remarks: remarksText
+            };
+          });
         }
 
         const todayDateStr = (typeof window.getPhilippinesDateString === 'function')
@@ -316,7 +329,7 @@ function renderStudentWorkspace(user = null, sec = null, shouldFetch = false) {
             status: activeRecord.status || 'Present',
             reason: activeRecord.lateReason || activeRecord.reason || null,
             lateReason: activeRecord.lateReason || activeRecord.reason || null,
-            verified: true,
+            verified: String(activeRecord.teacherStatus || '').toLowerCase() === 'verified',
             teacherStatus: activeRecord.teacherStatus || 'pending',
             supervisorStatus: activeRecord.supervisorStatus || 'pending'
           };

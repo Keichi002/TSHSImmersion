@@ -1,4 +1,4 @@
-import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261209_v1';
+import { studentState, saveStudentState, loadStudentState, getStudentStorageKey } from '../studentState.js?v=20261210_v59';
 import {
   STUDENT_DOCUMENTS,
   getDownloadUrl,
@@ -24,7 +24,7 @@ import { getFilesByUser, saveFile } from '../../../storage/fileStorage.js?v=2026
 import { getAnnouncementsForRole, getInboxAnnouncements } from '../../../storage/announcementStorage.js?v=20261210_v56';
 import { getFlaggedAttendanceForStudentCached } from '../../../storage/flaggedAttendanceStorage.js?v=20260922_v1';
 import { renderThemeSettingsCard } from '../../../utils/theme.js?v=20260922_v1';
-import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261210_v56';
+import { checkStudentInfoSheetStatus, openStudentInfoSheetModal, viewStudentInfoSheet } from '../studentInfoSheet.js?v=20261210_v59';
 import { openFaceRegistrationModal } from '../../../components/faceModal.js?v=20261207_v2';
 import { getStudentFaceInfo } from '../../../utils/faceRecognition.js?v=20260922_v1';
 
@@ -152,7 +152,7 @@ export function renderStudentAttendance(ctx = {}) {
                     const reasonText = (record.lateReason || record.late_reason || record.reason || '').trim();
                     const isEarlyLeaveRec = Boolean(record.earlyLeave || record.early_leave || record.earlyLeaveReason || /\bearly leave\b/i.test(String(record.remarks || '')));
                     const earlyLeaveReasonText = (record.earlyLeaveReason || record.early_leave_reason || (String(record.remarks || '').match(/\bEarly Leave:\s*([^|\r\n]+)/i)?.[1] || '')).trim();
-                    const isEarlyVerified = Boolean(record.verified || String(record.teacherStatus || '').toLowerCase() === 'verified' || String(record.supervisorStatus || '').toLowerCase() === 'approved' || String(record.status || '').toLowerCase() === 'approved');
+                    const isEarlyVerified = String(record.teacherStatus || record.teacher_status || '').trim().toLowerCase() === 'verified';
                     const recDate = record.date || record.shiftDate || '';
                     return `
                     <tr class="table-row">
@@ -163,8 +163,8 @@ export function renderStudentAttendance(ctx = {}) {
                       <td class="table-cell" data-label="Location">${sanitizeHTML(record.locationIn || record.location || '—')}</td>
                       <td class="table-cell text-center" data-label="Status">
                         <div class="attendance-status-stack" style="display:flex; flex-direction:column; align-items:center; gap:4px;">
-                          <span class="student-badge ${record.status === 'Verified' || record.status === 'Present' || record.status === 'approved' || record.status === 'Approved' ? 'student-badge-success' : record.status === 'Late' ? 'student-badge-warning' : record.status === 'Absent' || record.status === 'Flagged' ? 'student-badge-danger' : 'student-badge-info'}">
-                            ${sanitizeHTML(record.status || (record.timeOut ? 'Present' : 'Active'))}
+                          <span class="student-badge ${(isEarlyLeaveRec && !isEarlyVerified) ? 'student-badge-warning' : (record.status === 'Verified' || record.status === 'Present' || record.status === 'approved' || record.status === 'Approved' ? 'student-badge-success' : record.status === 'Late' ? 'student-badge-warning' : record.status === 'Absent' || record.status === 'Flagged' ? 'student-badge-danger' : 'student-badge-info')}">
+                            ${isEarlyLeaveRec ? (isEarlyVerified ? 'Early Leave (Verified)' : (record.status === 'Late' ? 'Late / Early Leave' : 'Early Leave')) : sanitizeHTML(record.status || (record.timeOut ? 'Present' : 'Active'))}
                           </span>
                           ${isEarlyLeaveRec ? `
                             <div style="font-size:12.5px; color:${isEarlyVerified ? '#166534' : '#92400e'}; max-width:220px; text-align:left; background:${isEarlyVerified ? '#f0fdf4' : '#fffbeb'}; border:1px solid ${isEarlyVerified ? '#bbf7d0' : '#fde68a'}; border-radius:4px; padding:3px 6px; line-height:1.25; word-break:break-word;">
@@ -228,7 +228,11 @@ export function renderStudentAttendance(ctx = {}) {
             const isTodayAttRec = (r) => r && (r.date === todayStr || r.shiftDate === todayStr || String(r.timeIn || '').startsWith(todayStr));
             const openTodayFromList = (studentAttendanceRecords || []).find(r => isTodayAttRec(r) && !!r.timeIn && !r.timeOut);
             const activeShift = (current && isTodayAttRec(current)) ? current : (current || openTodayFromList || null);
-            const alreadyCompletedToday = (studentAttendanceRecords || []).some(r => isTodayAttRec(r) && !!r.timeOut);
+            const todayCompletedRec = (studentAttendanceRecords || []).find(r => isTodayAttRec(r) && !!r.timeOut) || null;
+            const alreadyCompletedToday = Boolean(todayCompletedRec);
+            const isTodayEarlyLeave = Boolean(todayCompletedRec && (todayCompletedRec.earlyLeave || todayCompletedRec.early_leave || todayCompletedRec.earlyLeaveReason || /\bearly leave\b/i.test(String(todayCompletedRec.remarks || ''))));
+            const todayEarlyReason = (todayCompletedRec?.earlyLeaveReason || todayCompletedRec?.early_leave_reason || (String(todayCompletedRec?.remarks || '').match(/\bEarly Leave:\s*([^|\r\n]+)/i)?.[1] || '')).trim();
+            const isTodayEarlyVerified = String(todayCompletedRec?.teacherStatus || todayCompletedRec?.teacher_status || '').trim().toLowerCase() === 'verified';
             const absentTodayRec = (studentAttendanceRecords || []).find(r => isTodayAttRec(r) && String(r.status || '').trim().toLowerCase() === 'absent') || null;
             const isAbsentToday = !activeShift && !alreadyCompletedToday && Boolean(absentTodayRec);
             const uname = String(currentUser.username || '').trim().toLowerCase();
@@ -245,7 +249,7 @@ export function renderStudentAttendance(ctx = {}) {
                 <h4 style="margin:0;">Today's Attendance</h4>
                 <span class="student-badge student-badge-info" style="font-size:13px; font-weight:700;">Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} of 10</span>
               </div>
-              <span class="student-badge ${activeShift ? 'student-badge-warning' : (alreadyCompletedToday ? 'student-badge-success' : (isAbsentToday ? 'student-badge-danger' : (isPastShiftEnd && !isWeekend && !isUndeployed ? 'student-badge-secondary' : 'student-badge-success')))}">${activeShift ? 'Active Shift' : (alreadyCompletedToday ? 'Completed' : (isAbsentToday ? 'Absent' : (isPastShiftEnd && !isWeekend && !isUndeployed ? 'Shift Closed' : 'Ready')))}</span>
+              <span class="student-badge ${activeShift ? 'student-badge-warning' : (alreadyCompletedToday ? ((isTodayEarlyLeave && !isTodayEarlyVerified) ? 'student-badge-warning' : 'student-badge-success') : (isAbsentToday ? 'student-badge-danger' : (isPastShiftEnd && !isWeekend && !isUndeployed ? 'student-badge-secondary' : 'student-badge-success')))}">${activeShift ? 'Active Shift' : (alreadyCompletedToday ? (isTodayEarlyLeave ? (isTodayEarlyVerified ? 'Early Leave (Verified)' : 'Pending Verification') : 'Completed') : (isAbsentToday ? 'Absent' : (isPastShiftEnd && !isWeekend && !isUndeployed ? 'Shift Closed' : 'Ready')))}</span>
             </div>
             <p class="muted">Log your daily attendance securely for Day ${typeof window.__studentCurrentDay === 'number' ? window.__studentCurrentDay : 1} with biometric Face Capture (80%–100% profile match).</p>
             
@@ -310,15 +314,18 @@ export function renderStudentAttendance(ctx = {}) {
                   })()}
                 </div>
               ` : alreadyCompletedToday ? (() => {
-                const todayRec = (studentAttendanceRecords || []).find(r => isTodayAttRec(r) && !!r.timeOut) || (studentAttendanceRecords || []).find(isTodayAttRec);
+                const todayRec = todayCompletedRec;
                 const todayStatus = todayRec?.status || 'Present';
                 const todayHrs = todayRec ? getHoursFromRecord(todayRec) : 0;
+                const isTodayLate = todayRec && (todayRec.status === 'Late' || todayRec.status === 'Flagged');
+                const todayReason = isTodayLate ? (todayRec.lateReason || todayRec.late_reason || todayRec.reason || '').trim() : '';
+                const todayDateStr = todayRec ? (todayRec.date || todayStr) : todayStr;
                 return `
                   <div style="display:flex;flex-direction:column;gap:8px;">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                       <span style="color:var(--text-muted, #64748b);font-size:15px;">Status:</span>
-                      <strong style="color:${(todayStatus === 'Late' || todayStatus === 'Flagged') ? '#d97706' : '#16a34a'};display:inline-flex;align-items:center;gap:6px;">
-                        <i class="fa-solid ${(todayStatus === 'Late' || todayStatus === 'Flagged') ? 'fa-triangle-exclamation' : 'fa-circle-check'}"></i> ${sanitizeHTML(todayStatus)} (Completed)
+                      <strong style="color:${(isTodayEarlyLeave && !isTodayEarlyVerified) || (todayStatus === 'Late' || todayStatus === 'Flagged') ? '#d97706' : '#16a34a'};display:inline-flex;align-items:center;gap:6px;">
+                        <i class="fa-solid ${(isTodayEarlyLeave && !isTodayEarlyVerified) ? 'fa-clock' : ((todayStatus === 'Late' || todayStatus === 'Flagged') ? 'fa-triangle-exclamation' : 'fa-circle-check')}"></i> ${isTodayEarlyLeave ? (isTodayEarlyVerified ? 'Early Leave (Verified)' : 'Early Leave (Pending Verification)') : `${sanitizeHTML(todayStatus)} (Completed)`}
                       </strong>
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -331,8 +338,51 @@ export function renderStudentAttendance(ctx = {}) {
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;">
                       <span style="color:var(--text-muted, #64748b);font-size:15px;">Hours Rendered:</span>
-                      <strong style="color:#16a34a;">${sanitizeHTML(String(todayHrs))}h</strong>
+                      <strong style="color:${(isTodayEarlyLeave && !isTodayEarlyVerified) ? '#d97706' : '#16a34a'};">${sanitizeHTML(String(todayHrs))}h</strong>
                     </div>
+                  </div>
+                  <div style="margin-top:14px;">
+                    ${isTodayEarlyLeave ? `
+                      <div style="background:${isTodayEarlyVerified ? '#f0fdf4' : '#fffbeb'};border:1px solid ${isTodayEarlyVerified ? '#86efac' : '#fde68a'};border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px;color:${isTodayEarlyVerified ? '#166534' : '#92400e'};">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                          <strong style="display:inline-flex;align-items:center;gap:5px;"><i class="fa-solid fa-person-walking-arrow-right" style="color:${isTodayEarlyVerified ? '#16a34a' : '#d97706'};"></i> Early Leave Logged</strong>
+                          <span class="student-badge ${isTodayEarlyVerified ? 'student-badge-success' : 'student-badge-warning'}" style="font-size:12px;">${isTodayEarlyVerified ? 'Verified' : 'Pending Verification'}</span>
+                        </div>
+                        <div style="margin-top:4px;font-size:13px;">${isTodayEarlyVerified ? 'Your early leave shift has been reviewed and verified by your coordinator.' : 'Your shift was closed early and is awaiting coordinator verification.'}</div>
+                        ${todayEarlyReason ? `<div style="margin-top:4px;"><strong>Reason:</strong> ${sanitizeHTML(todayEarlyReason)}</div>` : ''}
+                      </div>
+                    ` : ''}
+                    ${isTodayLate ? `
+                      <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px;color:#92400e;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                          <strong style="display:inline-flex;align-items:center;gap:5px;"><i class="fa-solid fa-triangle-exclamation" style="color:#d97706;"></i> Flagged Late for Today</strong>
+                          <button type="button" class="btn btn-warning btn-small" style="padding:2px 8px;font-size:13px;font-weight:600;" onclick="window.openLateReasonModalForRecord(${todayRec ? (todayRec.id || 0) : 0}, '${todayDateStr}')">
+                            ${todayReason ? '<i class="fa-solid fa-pen"></i> Edit Reason' : '<i class="fa-solid fa-pen"></i> Submit Reason'}
+                          </button>
+                        </div>
+                        ${todayReason ? `<div style="margin-top:4px;"><strong>Reason:</strong> ${sanitizeHTML(todayReason)}</div>` : ''}
+                      </div>
+                    ` : ''}
+                    ${(todayRec && (todayRec.isAutoTimedOut || todayRec.needsTimeoutReason || (typeof todayRec.remarks === 'string' && todayRec.remarks.includes('Auto-timed out')))) ? `
+                      <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px;color:#92400e;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                          <strong style="display:inline-flex;align-items:center;gap:5px;">
+                            <i class="fa-solid fa-triangle-exclamation" style="color:#d97706;"></i> Auto-Timed Out (Forgot to Time Out)
+                          </strong>
+                          <button type="button" class="btn btn-warning btn-small" style="padding:2px 8px;font-size:13px;font-weight:600;" onclick="window.openForgotTimeoutModal(${todayRec.id || 0}, '${todayDateStr}')">
+                            ${(todayRec.timeoutReason || todayRec.timeout_reason) ? '<i class="fa-solid fa-pen"></i> Edit Reason' : '<i class="fa-solid fa-pen"></i> Submit Reason'}
+                          </button>
+                        </div>
+                        ${(todayRec.timeoutReason || todayRec.timeout_reason) ? `
+                          <div style="margin-top:4px;color:#78350f;"><strong>Reason:</strong> ${sanitizeHTML(todayRec.timeoutReason || todayRec.timeout_reason)}</div>
+                        ` : `
+                          <p style="margin:4px 0 0 0;font-size:13.5px;color:#b45309;">Your shift auto-timed out at 5:00 PM after the 30-minute grace window. Please provide your reason for missing time-out.</p>
+                        `}
+                      </div>
+                    ` : ''}
+                    <button class="btn btn-secondary" type="button" disabled style="width:100%;justify-content:center;padding:12px;font-weight:700;display:inline-flex;align-items:center;gap:8px;background:#cbd5e1;color:#475569;cursor:not-allowed;">
+                      <i class="fa-solid fa-lock"></i> Attendance Completed Today
+                    </button>
                   </div>
                 `;
               })() : `
@@ -370,64 +420,6 @@ export function renderStudentAttendance(ctx = {}) {
                         </div>
                         <button class="btn btn-secondary" type="button" onclick="showToast('Cannot Time In: You must be deployed to an accredited partner company first. Please contact your Work Immersion teacher.', 'error')" style="width:100%;justify-content:center;padding:12px;font-weight:700;display:inline-flex;align-items:center;gap:8px;background:#cbd5e1;color:#475569;cursor:not-allowed;">
                           <i class="fa-solid fa-lock"></i> Time In Locked (Undeployed)
-                        </button>
-                      `;
-                    }
-
-                    if (alreadyCompletedToday) {
-                      const todayRec = (studentAttendanceRecords || []).find(r => (r.date === todayStr || String(r.timeIn || '').startsWith(todayStr)));
-                      const isTodayLate = todayRec && (todayRec.status === 'Late' || todayRec.status === 'Flagged');
-                      const todayReason = isTodayLate ? (todayRec.lateReason || todayRec.late_reason || todayRec.reason || '').trim() : '';
-                      const isTodayEarlyLeave = Boolean(todayRec && (todayRec.earlyLeave || todayRec.early_leave || todayRec.earlyLeaveReason || /\bearly leave\b/i.test(String(todayRec.remarks || ''))));
-                      const todayEarlyReason = (todayRec?.earlyLeaveReason || todayRec?.early_leave_reason || (String(todayRec?.remarks || '').match(/\bEarly Leave:\s*([^|\r\n]+)/i)?.[1] || '')).trim();
-                      const isTodayVerified = Boolean(todayRec?.verified || String(todayRec?.teacherStatus || '').toLowerCase() === 'verified' || String(todayRec?.supervisorStatus || '').toLowerCase() === 'approved' || String(todayRec?.status || '').toLowerCase() === 'approved');
-                      const todayDateStr = todayRec ? (todayRec.date || todayStr) : todayStr;
-                      return `
-                        <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:12px 14px;margin-bottom:10px;font-size:14px;color:#166534;display:flex;align-items:flex-start;gap:8px;">
-                          <i class="fa-solid fa-circle-check" style="margin-top:2px;font-size:15.5px;color:#16a34a;"></i>
-                          <div>
-                            <strong>${isTodayEarlyLeave ? 'Early Leave Submitted &amp; Shift Closed:' : 'Shift Completed for Today:'}</strong> You have recorded both Time In and Time Out for today's immersion session.
-                          </div>
-                        </div>
-                        ${isTodayEarlyLeave ? `
-                          <div style="background:${isTodayVerified ? '#f0fdf4' : '#fffbeb'};border:1px solid ${isTodayVerified ? '#86efac' : '#fde68a'};border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px;color:${isTodayVerified ? '#166534' : '#92400e'};">
-                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                              <strong style="display:inline-flex;align-items:center;gap:5px;"><i class="fa-solid fa-person-walking-arrow-right" style="color:${isTodayVerified ? '#16a34a' : '#d97706'};"></i> Early Leave Logged</strong>
-                              <span class="student-badge ${isTodayVerified ? 'student-badge-success' : 'student-badge-warning'}" style="font-size:12px;">${isTodayVerified ? 'Verified' : 'Pending Verification'}</span>
-                            </div>
-                            ${todayEarlyReason ? `<div style="margin-top:4px;"><strong>Reason:</strong> ${sanitizeHTML(todayEarlyReason)}</div>` : ''}
-                          </div>
-                        ` : ''}
-                        ${isTodayLate ? `
-                          <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px;color:#92400e;">
-                            <div style="display:flex;justify-content:space-between;align-items:center;">
-                              <strong style="display:inline-flex;align-items:center;gap:5px;"><i class="fa-solid fa-triangle-exclamation" style="color:#d97706;"></i> Flagged Late for Today</strong>
-                              <button type="button" class="btn btn-warning btn-small" style="padding:2px 8px;font-size:13px;font-weight:600;" onclick="window.openLateReasonModalForRecord(${todayRec ? (todayRec.id || 0) : 0}, '${todayDateStr}')">
-                                ${todayReason ? '<i class=\"fa-solid fa-pen\"></i> Edit Reason' : '<i class=\"fa-solid fa-pen\"></i> Submit Reason'}
-                              </button>
-                            </div>
-                            ${todayReason ? `<div style="margin-top:4px;"><strong>Reason:</strong> ${sanitizeHTML(todayReason)}</div>` : ''}
-                          </div>
-                        ` : ''}
-                        ${(todayRec && (todayRec.isAutoTimedOut || todayRec.needsTimeoutReason || (typeof todayRec.remarks === 'string' && todayRec.remarks.includes('Auto-timed out')))) ? `
-                          <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:14px;color:#92400e;">
-                            <div style="display:flex;justify-content:space-between;align-items:center;">
-                              <strong style="display:inline-flex;align-items:center;gap:5px;">
-                                <i class="fa-solid fa-triangle-exclamation" style="color:#d97706;"></i> Auto-Timed Out (Forgot to Time Out)
-                              </strong>
-                              <button type="button" class="btn btn-warning btn-small" style="padding:2px 8px;font-size:13px;font-weight:600;" onclick="window.openForgotTimeoutModal(${todayRec.id || 0}, '${todayDateStr}')">
-                                ${(todayRec.timeoutReason || todayRec.timeout_reason) ? '<i class=\"fa-solid fa-pen\"></i> Edit Reason' : '<i class=\"fa-solid fa-pen\"></i> Submit Reason'}
-                              </button>
-                            </div>
-                            ${(todayRec.timeoutReason || todayRec.timeout_reason) ? `
-                              <div style="margin-top:4px;color:#78350f;"><strong>Reason:</strong> ${sanitizeHTML(todayRec.timeoutReason || todayRec.timeout_reason)}</div>
-                            ` : `
-                              <p style="margin:4px 0 0 0;font-size:13.5px;color:#b45309;">Your shift auto-timed out at 5:00 PM after the 30-minute grace window. Please provide your reason for missing time-out.</p>
-                            `}
-                          </div>
-                        ` : ''}
-                        <button class="btn btn-secondary" type="button" disabled style="width:100%;justify-content:center;padding:12px;font-weight:700;display:inline-flex;align-items:center;gap:8px;background:#cbd5e1;color:#475569;cursor:not-allowed;">
-                          <i class="fa-solid fa-lock"></i> Attendance Completed Today
                         </button>
                       `;
                     }
